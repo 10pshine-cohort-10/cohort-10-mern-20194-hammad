@@ -222,7 +222,7 @@ I read [github.com/ajawad06/jotter](https://github.com/ajawad06/jotter). It's a 
 | Monorepo       | npm workspaces (`backend`, `frontend`)                                                                                                                                              |
 | Language       | **TypeScript 5** (strict mode), `typescript-eslint`                                                                                                                                 |
 | Backend        | Node.js 24 LTS, **Express 4** (`express@4` + `@types/express@4`), `tsx` for dev, `tsc` build to `dist/` (CommonJS output)                                                           |
-| Database       | MongoDB (Atlas M0 or Docker `mongo:7`), **Mongoose 8**                                                                                                                              |
+| Database       | MongoDB (Atlas M0 or Docker `mongo:7`), **Mongoose 9** (9.13.4+; every 8.x bundles a MongoDB driver with critical advisories)                                                       |
 | Validation     | `zod` (schemas also give the TypeScript types via `z.infer`)                                                                                                                        |
 | Auth           | `bcryptjs`, `jsonwebtoken`, httpOnly cookie, `cookie-parser`                                                                                                                        |
 | Logging        | `pino`, `pino-http`, `pino-pretty` (dev only)                                                                                                                                       |
@@ -813,7 +813,7 @@ Directory structure: use ROADMAP.md section 5 exactly.
 
 ```text
 Branch chore/backend-foundation. Follow CLAUDE.md.
-1. Install: express@4, mongoose@8, dotenv, zod, pino, pino-http, cors, cookie-parser;
+1. Install: express@4, mongoose@^9.13.4, dotenv, zod, pino, pino-http, cors, cookie-parser;
    dev: tsx, pino-pretty, @types/express@4, @types/cors, @types/cookie-parser,
    @types/node. tsconfig.build.json extends tsconfig.json with rootDir src, include src
    only, so the build output is dist/server.js (not dist/src/server.js).
