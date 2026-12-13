@@ -1,0 +1,21 @@
+# Optional local MongoDB for development (an alternative to MongoDB Atlas).
+# Start:  docker compose up -d mongo
+# Stop:   docker compose down          (data is kept in the mongo-data volume)
+# Then set MONGODB_URI=mongodb://localhost:27017/inkwell in backend/.env
+services:
+  mongo:
+    image: mongo:7
+    container_name: inkwell-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo-data:

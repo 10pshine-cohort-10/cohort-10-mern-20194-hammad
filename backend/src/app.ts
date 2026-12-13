@@ -1,0 +1,23 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import { env } from './config/env';
+import { requestLogger } from './middlewares/requestLogger';
+import { createApiRouter } from './routes';
+
+/** Builds the Express app without listening, so tests can drive it with supertest. */
+export function createApp(): Express {
+  const app = express();
+
+  app.disable('x-powered-by');
+
+  // First, so every request (even one with a malformed body) is logged with a request id.
+  app.use(requestLogger);
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+
+  app.use('/api', createApiRouter());
+
+  return app;
+}
