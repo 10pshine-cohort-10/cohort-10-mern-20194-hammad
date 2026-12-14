@@ -6,9 +6,22 @@ import { logger } from '../config/logger';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
-/** Requests that are not logged (health checks would flood the logs). */
+const HEALTH_PATH = '/api/health';
+
+/**
+ * The URL without its query string, for logs: query values can hold secrets
+ * (e.g. ?token=...) that property-based redaction cannot reach inside a string.
+ */
+export function stripQuery(url: string | undefined): string {
+  if (!url) return '';
+  const queryStart = url.indexOf('?');
+  return queryStart === -1 ? url : url.slice(0, queryStart);
+}
+
+/** Requests that are not logged (health checks would flood the logs). Exact path only. */
 export function shouldSkipLogging(req: IncomingMessage): boolean {
-  return req.url?.startsWith('/api/health') ?? false;
+  const path = stripQuery(req.url);
+  return path === HEALTH_PATH || path === `${HEALTH_PATH}/`;
 }
 
 /** 5xx and thrown errors -> error, 4xx -> warn, everything else -> info. */
@@ -42,10 +55,10 @@ export const requestLogger = pinoHttp({
     req: (req: { id: string; method: string; url: string }) => ({
       id: req.id,
       method: req.method,
-      url: req.url,
+      url: stripQuery(req.url),
     }),
     res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
   },
-  customSuccessMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
-  customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode} failed`,
+  customSuccessMessage: (req, res) => `${req.method} ${stripQuery(req.url)} ${res.statusCode}`,
+  customErrorMessage: (req, res) => `${req.method} ${stripQuery(req.url)} ${res.statusCode} failed`,
 });
