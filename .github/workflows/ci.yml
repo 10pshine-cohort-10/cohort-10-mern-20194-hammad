@@ -17,6 +17,10 @@ jobs:
     name: Typecheck, lint, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # One fixed folder for the mongod binary that mongodb-memory-server downloads, so the
+      # cache step below saves and restores exactly where the tests look.
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/../mongodb-binaries
 
     steps:
       - uses: actions/checkout@v4
@@ -26,18 +30,17 @@ jobs:
           node-version: 24
           cache: npm
 
-      # Skip the mongod download during install; the cache below (or the first test) provides it.
+      - name: Cache MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
+          key: mongodb-binary-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Skip the mongod download during install; the cache (or the first test) provides it.
       - run: npm ci
         env:
           MONGOMS_DISABLE_POSTINSTALL: '1'
 
-      # mongodb-memory-server keeps its mongod binary here. Restored after `npm ci`,
-      # which deletes node_modules.
-      - name: Cache MongoDB binary
-        uses: actions/cache@v4
-        with:
-          path: node_modules/.cache/mongodb-memory-server
-          key: mongodb-binary-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
