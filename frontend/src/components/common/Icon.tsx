@@ -13,6 +13,14 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   chevronLeft: 'M15 6l-6 6 6 6',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  bulletList: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  orderedList:
+    'M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 0c0 1-3 2-3 4h3',
+  quote: 'M7 7h4v4H8v1a2 2 0 0 0 2 2M15 7h4v4h-3v1a2 2 0 0 0 2 2',
+  codeBlock: 'M9 8l-4 4 4 4M15 8l4 4-4 4',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
 } as const;
 
 export type IconName = keyof typeof PATHS;

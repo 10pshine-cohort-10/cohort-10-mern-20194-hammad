@@ -18,6 +18,28 @@
   font-size: var(--text-2xl);
 }
 
+.takeNote {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 38rem;
+  min-height: 3rem;
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: text;
+}
+
+.takeNote:hover {
+  color: var(--color-text);
+}
+
 .content {
   min-height: 12rem;
 }

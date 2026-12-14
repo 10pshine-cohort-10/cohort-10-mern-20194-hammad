@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
+import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Icon } from '../components/common/Icon';
 import { EmptyState } from '../components/notes/EmptyState';
 import { NoteGrid, NoteGridSkeleton } from '../components/notes/NoteGrid';
-import { TakeNoteBar, type TakeNoteBarHandle } from '../components/notes/TakeNoteBar';
 import { useNotes } from '../hooks/useNotes';
 import type { Note } from '../types/models';
 import styles from './DashboardPage.module.css';
@@ -12,7 +12,7 @@ import styles from './DashboardPage.module.css';
 /** Spec Screen 2: the user's notes, with a way to add one. */
 export function DashboardPage(): ReactElement {
   const { notes, total, status, error, loadingMore, reload, loadMore, deleteNote } = useNotes();
-  const takeNoteRef = useRef<TakeNoteBarHandle>(null);
+  const navigate = useNavigate();
   const [pendingDelete, setPendingDelete] = useState<Note | null>(null);
 
   const askDelete = useCallback((note: Note) => setPendingDelete(note), []);
@@ -22,7 +22,9 @@ export function DashboardPage(): ReactElement {
     setPendingDelete(null);
   };
 
-  const newNote = (): void => takeNoteRef.current?.open();
+  const newNote = (): void => {
+    void navigate('/notes/new');
+  };
 
   return (
     <div className={styles.page}>
@@ -33,7 +35,9 @@ export function DashboardPage(): ReactElement {
         </Button>
       </div>
 
-      <TakeNoteBar ref={takeNoteRef} />
+      <Link to="/notes/new" className={styles.takeNote}>
+        Take a note…
+      </Link>
 
       <section className={styles.content} aria-busy={status === 'loading'}>
         <p className="visually-hidden" role="status">
@@ -89,6 +93,9 @@ export function DashboardPage(): ReactElement {
       >
         “{pendingDelete?.title.trim() || 'Untitled note'}” will be deleted permanently.
       </ConfirmDialog>
+
+      {/* The note editor (/notes/new, /notes/:id). */}
+      <Outlet />
     </div>
   );
 }
