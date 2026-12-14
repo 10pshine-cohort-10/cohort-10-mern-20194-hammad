@@ -51,7 +51,11 @@ export function Modal({
     if (!open) return undefined;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
-    if (dialog) (focusableIn(dialog)[0] ?? dialog).focus();
+    if (dialog) {
+      // An element marked data-autofocus wins; otherwise the first focusable one.
+      const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]');
+      (preferred ?? focusableIn(dialog)[0] ?? dialog).focus();
+    }
 
     // Stop the page behind the dialog from scrolling.
     const { overflow } = document.body.style;
