@@ -1,6 +1,8 @@
-import { memo, type ReactElement } from 'react';
+import { memo, useMemo, type ReactElement } from 'react';
+import { Link } from 'react-router';
 import type { Note } from '../../types/models';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
+import { sanitizePreviewHtml } from '../../utils/sanitizeHtml';
 import { Icon } from '../common/Icon';
 import styles from './NoteCard.module.css';
 
@@ -10,20 +12,26 @@ type Props = {
 };
 
 /**
- * One note in the grid: title, a clamped plain-text preview and the last-updated date.
- * The preview uses contentText, so no HTML is rendered here.
+ * One note in the grid: title, a formatted preview (sanitized again with DOMPurify, links
+ * flattened to text) and the last-updated date. The title and preview open the editor.
  */
 export const NoteCard = memo(function NoteCard({ note, onDelete }: Props): ReactElement {
   const title = note.title.trim();
   const label = title || 'Untitled note';
   const titleId = `note-${note.id}-title`;
+  const preview = useMemo(() => sanitizePreviewHtml(note.content), [note.content]);
 
   return (
     <article className={styles.card} aria-labelledby={titleId}>
-      <h2 id={titleId} className={title ? styles.title : 'visually-hidden'}>
-        {label}
-      </h2>
-      {note.contentText && <p className={styles.preview}>{note.contentText}</p>}
+      <Link to={`/notes/${note.id}`} className={styles.open} aria-label={`Open note: ${label}`}>
+        <h2 id={titleId} className={title ? styles.title : 'visually-hidden'}>
+          {label}
+        </h2>
+        {preview && (
+          // Safe: sanitizePreviewHtml (DOMPurify) allows formatting tags only.
+          <div className={styles.preview} dangerouslySetInnerHTML={{ __html: preview }} />
+        )}
+      </Link>
       <footer className={styles.footer}>
         <time
           className={styles.date}

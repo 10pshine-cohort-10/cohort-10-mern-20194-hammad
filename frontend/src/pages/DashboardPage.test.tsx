@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { authApi } from '../api/auth.api';
 import { notesApi } from '../api/notes.api';
@@ -6,6 +6,11 @@ import { apiError, buildNote, demoUser, pageOf, renderAt } from '../test-utils/r
 
 jest.mock('../api/auth.api');
 jest.mock('../api/notes.api');
+jest.mock('../components/editor/RichTextEditor', () =>
+  jest.requireActual<typeof import('../test-utils/mockRichTextEditor')>(
+    '../test-utils/mockRichTextEditor',
+  ),
+);
 const mockedNotes = jest.mocked(notesApi);
 
 async function openDashboard(): Promise<ReturnType<typeof userEvent.setup>> {
@@ -30,8 +35,8 @@ describe('DashboardPage', () => {
   it('renders each note with its title, preview and date', async () => {
     mockedNotes.list.mockResolvedValue(
       pageOf([
-        buildNote({ title: 'Groceries', contentText: 'Milk\nEggs' }),
-        buildNote({ title: '', contentText: 'No title here' }),
+        buildNote({ title: 'Groceries', content: '<p>Milk</p><p>Eggs</p>' }),
+        buildNote({ title: '', content: '<p>No title here</p>' }),
       ]),
     );
     await openDashboard();
@@ -50,13 +55,17 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2 notes');
   });
 
-  it('shows the empty state, whose button opens the quick-add bar', async () => {
+  it('shows the empty state; its button and New note open the editor', async () => {
     mockedNotes.list.mockResolvedValue(pageOf([]));
     const user = await openDashboard();
 
     expect(await screen.findByRole('heading', { name: 'No notes yet' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create your first note' }));
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus());
+    expect(await screen.findByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'New note' }));
+    expect(await screen.findByRole('dialog', { name: 'New note' })).toBeInTheDocument();
   });
 
   it('shows an error with a working Try again button', async () => {
@@ -102,49 +111,28 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('heading', { name: 'No notes yet' })).toBeInTheDocument();
   });
 
-  it('adds a note from the quick-add bar', async () => {
-    mockedNotes.list.mockResolvedValue(pageOf([]));
-    mockedNotes.create.mockResolvedValue(buildNote({ title: 'Ideas', contentText: 'One' }));
-    const user = await openDashboard();
+  it('previews formatted note HTML, sanitized, with links as plain text', async () => {
+    mockedNotes.list.mockResolvedValue(
+      pageOf([
+        buildNote({
+          title: 'Rich',
+          content:
+            '<h2>Heading</h2><p><strong>bold</strong> <a href="https://a.test">link</a></p>' +
+            '<img src=x onerror="alert(1)"><script>alert(1)</script>',
+        }),
+      ]),
+    );
+    await openDashboard();
 
-    await user.click(screen.getByRole('button', { name: 'Take a note…' }));
-    const form = screen.getByRole('form', { name: 'New note' });
-    const save = within(form).getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
-
-    await user.type(within(form).getByRole('textbox', { name: 'Title' }), ' Ideas ');
-    await user.type(within(form).getByRole('textbox', { name: 'Note' }), 'One{Enter}<two>');
-    await user.click(save);
-
-    expect(mockedNotes.create).toHaveBeenCalledWith({
-      title: 'Ideas',
-      content: '<p>One</p><p>&lt;two&gt;</p>',
-    });
-    expect(await screen.findByRole('heading', { name: 'Ideas' })).toBeInTheDocument();
-    expect(screen.getByText('Note saved')).toBeInTheDocument();
-    // The bar collapses again.
-    expect(screen.getByRole('button', { name: 'Take a note…' })).toBeInTheDocument();
-  });
-
-  it('keeps the quick-add text when saving fails, and Esc closes an empty bar', async () => {
-    mockedNotes.list.mockResolvedValue(pageOf([]));
-    mockedNotes.create.mockRejectedValue(apiError(400, 'NOTE_EMPTY', 'Server said no'));
-    const user = await openDashboard();
-
-    await user.click(screen.getByRole('button', { name: 'New note' }));
-    const title = await screen.findByRole('textbox', { name: 'Title' });
-    await user.type(title, 'Draft');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(await screen.findByText('Server said no')).toBeInTheDocument();
-    expect(title).toHaveValue('Draft');
-
-    // Esc only closes the bar when it is empty.
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('form', { name: 'New note' })).toBeInTheDocument();
-    await user.clear(title);
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('form', { name: 'New note' })).not.toBeInTheDocument();
+    const card = await screen.findByRole('article', { name: 'Rich' });
+    expect(card.querySelector('strong')).toHaveTextContent('bold');
+    expect(card).toHaveTextContent('link');
+    expect(card.querySelector('a[href="https://a.test"]')).toBeNull();
+    expect(card.querySelector('img, script, [onerror]')).toBeNull();
+    expect(within(card).getByRole('link', { name: 'Open note: Rich' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/notes\/note-\d+$/),
+    );
   });
 
   it('offers Load more while some notes are not loaded yet', async () => {
