@@ -1,0 +1,112 @@
+/* Inkwell design tokens. Components use only these variables, so the dark theme
+   is just a second set of values. Accent: a calm ink teal (deliberately not orange). */
+
+:root {
+  color-scheme: light;
+
+  /* Color */
+  --color-bg: #f7f6f3; /* warm paper */
+  --color-surface: #ffffff;
+  --color-surface-2: #f1efea;
+  --color-border: #e3e0d9;
+  --color-border-strong: #cdc8bd;
+  --color-text: #1f2a30;
+  --color-text-muted: #5b6b73;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #2b5f75; /* ink teal */
+  --color-accent-hover: #224d60;
+  --color-accent-soft: #e2eef2;
+  --color-accent-text: #ffffff;
+  --color-highlight: #f2c14e; /* quill gold, used sparingly */
+
+  --color-danger: #b42318;
+  --color-danger-hover: #931c13;
+  --color-danger-soft: #fdecea;
+  --color-success: #1f7a4d;
+  --color-success-soft: #e6f4ec;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff4d6;
+
+  --color-focus: #2b5f75;
+  --color-backdrop: rgb(20 28 32 / 0.45);
+
+  /* Spacing (4px scale) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgb(31 42 48 / 0.06);
+  --shadow-md: 0 4px 12px rgb(31 42 48 / 0.08), 0 1px 3px rgb(31 42 48 / 0.06);
+  --shadow-lg: 0 16px 40px rgb(31 42 48 / 0.16), 0 4px 12px rgb(31 42 48 / 0.08);
+
+  /* Type */
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+
+  /* Motion and layers */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --z-dropdown: 100;
+  --z-modal: 1000;
+  --z-toast: 1100;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #11171a;
+  --color-surface: #192125;
+  --color-surface-2: #20292e;
+  --color-border: #2b363c;
+  --color-border-strong: #3c4a51;
+  --color-text: #e6ecee;
+  --color-text-muted: #9aabb3;
+  --color-text-inverse: #11171a;
+
+  --color-accent: #6fb3cc;
+  --color-accent-hover: #8cc5da;
+  --color-accent-soft: #1d3440;
+  --color-accent-text: #0e1a20;
+
+  --color-danger: #f0857a;
+  --color-danger-hover: #f6a69d;
+  --color-danger-soft: #3a1f1c;
+  --color-success: #6fcf97;
+  --color-success-soft: #18321f;
+  --color-warning: #f2c14e;
+  --color-warning-soft: #3a2f12;
+
+  --color-focus: #8cc5da;
+  --color-backdrop: rgb(0 0 0 / 0.6);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
+}
