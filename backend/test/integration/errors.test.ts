@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import type { ApiErrorBody } from '../../src/types/api';
 
 describe('Error handling (integration)', () => {
@@ -30,8 +31,27 @@ describe('Error handling (integration)', () => {
     expect(body.error.code).to.equal('INVALID_JSON');
   });
 
+  it('returns 415 UNSUPPORTED_MEDIA_TYPE for an unsupported charset or encoding', async () => {
+    const charset = await request(app)
+      .post('/api/health')
+      .set('Content-Type', 'application/json; charset=iso-8859-1')
+      .send('{"a":1}')
+      .expect(415);
+    const encoding = await request(app)
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'compress')
+      .send('{"a":1}')
+      .expect(415);
+
+    for (const res of [charset, encoding]) {
+      expect((res.body as ApiErrorBody).error.code).to.equal('UNSUPPORTED_MEDIA_TYPE');
+    }
+  });
+
   it('keeps CORS headers on the error response for a malformed JSON body', async () => {
-    const origin = process.env.CLIENT_URL ?? 'http://localhost:5173';
+    // The configured origin after normalization (a trailing slash in CLIENT_URL is removed).
+    const origin = env.CLIENT_URL;
     const res = await request(app)
       .post('/api/health')
       .set('Origin', origin)
