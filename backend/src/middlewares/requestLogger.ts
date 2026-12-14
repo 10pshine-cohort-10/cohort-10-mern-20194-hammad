@@ -3,20 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LevelWithSilent } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { logger } from '../config/logger';
+import { stripQuery } from '../utils/url';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
 const HEALTH_PATH = '/api/health';
-
-/**
- * The URL without its query string, for logs: query values can hold secrets
- * (e.g. ?token=...) that property-based redaction cannot reach inside a string.
- */
-export function stripQuery(url: string | undefined): string {
-  if (!url) return '';
-  const queryStart = url.indexOf('?');
-  return queryStart === -1 ? url : url.slice(0, queryStart);
-}
 
 /** Requests that are not logged (health checks would flood the logs). Exact path only. */
 export function shouldSkipLogging(req: IncomingMessage): boolean {

@@ -654,8 +654,9 @@ Ship this step:
 ### 9.3 CodeRabbit fix
 
 ```text
-CodeRabbit reviewed PR #<N> on <UPSTREAM>. Stash anything uncommitted first, then
-check out that PR's branch.
+CodeRabbit reviewed PR #<N> on <UPSTREAM>. If `git status --porcelain` shows uncommitted
+changes, stash them with a unique message (git stash push -u -m "coderabbit-<N>") and
+remember that you did; if the tree is clean, create no stash. Then check out that PR's branch.
 1. Fetch the review:
    gh api repos/<UPSTREAM>/pulls/<N>/comments --jq '.[] | {id, path, line, body}'
    gh pr view <N> --repo <UPSTREAM> --comments
@@ -667,7 +668,9 @@ check out that PR's branch.
 5. Commit "fix: address CodeRabbit review (#<N>)" and push to the same branch.
 6. Mode B: merge the branch into main again and push main.
 7. Return to the branch I was on (rebase or merge main into it if it was branched from
-   main) and pop the stash. Show the table with a "fixed in commit" column.
+   main). Only if you created a stash above, find its stash@{n} by the "coderabbit-<N>"
+   message in git stash list and pop exactly that entry (never a bare git stash pop, which
+   could apply an older, unrelated stash). Show the table with a "fixed in commit" column.
 Don't reply to or resolve GitHub comments unless I ask.
 ```
 

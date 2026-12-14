@@ -17,4 +17,18 @@ describe('notFound middleware', () => {
     expect(err.code).to.equal('ROUTE_NOT_FOUND');
     expect(err.message).to.equal('Route POST /api/nope not found');
   });
+
+  it('leaves the query string (which may hold secrets) out of the message', () => {
+    const next = mockNext();
+
+    notFound(
+      mockRequest({ method: 'GET', originalUrl: '/api/nope?token=example-secret' }),
+      mockResponse(),
+      next,
+    );
+
+    const err = next.firstCall.args[0] as NotFoundError;
+    expect(err.message).to.equal('Route GET /api/nope not found');
+    expect(err.message).not.to.include('example-secret');
+  });
 });

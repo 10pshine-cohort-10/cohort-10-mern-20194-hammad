@@ -1,10 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { expect } from 'chai';
-import {
-  levelForResponse,
-  shouldSkipLogging,
-  stripQuery,
-} from '../../../src/middlewares/requestLogger';
+import { levelForResponse, shouldSkipLogging } from '../../../src/middlewares/requestLogger';
+import { stripQuery } from '../../../src/utils/url';
 
 const reqWithUrl = (url: string | undefined): IncomingMessage => ({ url }) as IncomingMessage;
 const resWithStatus = (statusCode: number): ServerResponse => ({ statusCode }) as ServerResponse;
