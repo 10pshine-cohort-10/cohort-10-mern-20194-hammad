@@ -1,10 +1,14 @@
 import type { RequestHandler } from 'express';
 import { env } from './config/env';
 import { createAuthController, type AuthController } from './controllers/auth.controller';
+import { createNoteController, type NoteController } from './controllers/note.controller';
 import { createRequireAuth } from './middlewares/auth';
+import { Note } from './models/note.model';
 import { User } from './models/user.model';
+import { createNoteRepository } from './repositories/note.repository';
 import { createUserRepository } from './repositories/user.repository';
 import { createAuthService } from './services/auth.service';
+import { createNoteService } from './services/note.service';
 import { durationToMs } from './utils/duration';
 import { createTokenService } from './utils/jwt';
 import { createPasswordHasher } from './utils/password';
@@ -13,6 +17,7 @@ import { createPasswordHasher } from './utils/password';
 export interface Container {
   requireAuth: RequestHandler;
   authController: AuthController;
+  noteController: NoteController;
 }
 
 export function createContainer(): Container {
@@ -33,6 +38,9 @@ export function createContainer(): Container {
         secure: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
         maxAgeMs: sessionMs,
       },
+    }),
+    noteController: createNoteController({
+      noteService: createNoteService({ notes: createNoteRepository(Note) }),
     }),
   };
 }

@@ -37,13 +37,57 @@ Indexes: `{ email: 1 }` unique.
   without keeping a list of active sessions.
 - **Preferences are embedded.** They are a few small fields that are always read with the user.
 
+## notes
+
+Created in step 8 (`backend/src/models/note.model.ts`). Every field the later steps need exists
+from the start with a default, so no data migration is needed when those features arrive.
+
+| Field            | Type             | Rules                                                                       |
+| ---------------- | ---------------- | --------------------------------------------------------------------------- |
+| `user`           | ObjectId → users | Required, indexed. The owner; every query filters on it                     |
+| `title`          | String           | Trimmed, at most 255 characters, default `''`                               |
+| `content`        | String           | Sanitized HTML (`utils/sanitize.ts`), at most 100,000 chars                 |
+| `contentText`    | String           | Plain text of `content`, for search, previews and export                    |
+| `type`           | String           | `text` \| `checklist`, default `text` (checklists: step 19)                 |
+| `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }` (step 19)                      |
+| `color`          | String           | Palette key, default `default` (step 17)                                    |
+| `labels`         | ObjectId[]       | References `labels`, default `[]` (step 18)                                 |
+| `isPinned`       | Boolean          | Default `false` (step 15)                                                   |
+| `isArchived`     | Boolean          | Default `false` (step 15)                                                   |
+| `trashedAt`      | Date \| null     | Default `null`; set when moved to the trash (step 15)                       |
+| `position`       | Number           | Default `0`; manual ordering (step 17)                                      |
+| `reminderAt`     | Date \| null     | Default `null` (step 20)                                                    |
+| `reminderSentAt` | Date \| null     | Default `null` (step 20)                                                    |
+| `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }` (step 26) |
+
+Indexes:
+
+- `{ user: 1, isArchived: 1, trashedAt: 1, isPinned: -1, position: 1 }`: the dashboard query.
+- `{ user: 1, reminderAt: 1 }`: due reminders.
+- `{ user: 1, labels: 1 }`: notes with a label.
+- Text index on `title` and `contentText` (title weighted 5×) for search (step 14).
+
+### Design notes
+
+- **Ownership is enforced in one place.** The note repository is the only code that queries
+  notes, and every query includes `{ user: <logged-in user id> }`. A note that belongs to someone
+  else is treated exactly like a note that doesn't exist (404 `NOTE_NOT_FOUND`), so ids can't be
+  probed.
+- **HTML is cleaned before it is stored.** The server keeps only the tags the editor produces
+  and only `http`, `https` and `mailto` links, and it adds `rel="noopener noreferrer"` to every
+  link. Scripts, event handlers such as `onerror`, and styles are removed even if a client skips
+  the editor. The frontend sanitizes again before rendering.
+- **`contentText` is derived, never sent by clients.** The server computes it from the cleaned
+  HTML on every save, so search and previews never see markup.
+- **The storage `publicId` of an attachment is not returned** by the API. The server only needs
+  it to delete the file.
+
 ## Collections still to come
 
 These arrive with their features; the full plan is in [ROADMAP.md](ROADMAP.md#6-mongodb-data-model).
 
 | Collection   | Step | Purpose                                              |
 | ------------ | ---- | ---------------------------------------------------- |
-| `notes`      | 8    | Notes, with embedded checklist items and attachments |
 | `labels`     | 18   | Per-user labels, referenced from notes               |
 | `authtokens` | 24   | Hashed, expiring email-verification and reset tokens |
 
