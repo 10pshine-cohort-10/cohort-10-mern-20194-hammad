@@ -29,4 +29,17 @@ describe('Error handling (integration)', () => {
 
     expect(body.error.code).to.equal('INVALID_JSON');
   });
+
+  it('keeps CORS headers on the error response for a malformed JSON body', async () => {
+    const origin = process.env.CLIENT_URL ?? 'http://localhost:5173';
+    const res = await request(app)
+      .post('/api/health')
+      .set('Origin', origin)
+      .set('Content-Type', 'application/json')
+      .send('{')
+      .expect(400);
+
+    expect(res.headers['access-control-allow-origin']).to.equal(origin);
+    expect(res.headers['access-control-allow-credentials']).to.equal('true');
+  });
 });
