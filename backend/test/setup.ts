@@ -8,6 +8,7 @@ import sinonChai from 'sinon-chai';
 process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 process.env.MONGODB_URI ??= 'mongodb://127.0.0.1:27017/inkwell-test';
+process.env.JWT_SECRET ??= 'test-only-jwt-secret-that-is-at-least-32-chars';
 
 // expect(promise).to.be.rejectedWith(...) and expect(stub).to.have.been.calledWith(...)
 chai.use(chaiAsPromised);
