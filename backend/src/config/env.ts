@@ -6,6 +6,8 @@ dotenv.config({ quiet: true });
 
 /** True for "http://host:port" with at most a trailing slash: nothing a CORS origin lacks. */
 function isOriginOnly(value: string): boolean {
+  // zod still runs this refinement after z.url() has failed, so the value may not parse.
+  if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return url.pathname === '/' && url.search === '' && url.hash === '';
 }

@@ -75,6 +75,12 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, COOKIE_SECURE: 'yes' })).to.throw(/COOKIE_SECURE/);
   });
 
+  it('reports an unparseable CLIENT_URL as a config error instead of crashing', () => {
+    expect(() => parseEnv({ ...valid, CLIENT_URL: 'not-a-url' })).to.throw(
+      /Invalid environment configuration[\s\S]*CLIENT_URL/,
+    );
+  });
+
   it('rejects a MONGODB_URI with the wrong scheme', () => {
     expect(() => parseEnv({ ...valid, MONGODB_URI: 'http://localhost:27017' })).to.throw(
       /MONGODB_URI must start with mongodb:\/\/ or mongodb\+srv:\/\//,

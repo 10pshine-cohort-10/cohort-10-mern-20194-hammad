@@ -1423,7 +1423,9 @@ Branch feat/security-hardening. Follow CLAUDE.md.
 2. rateLimiter.ts: auth (10 / 15 min per IP on login, register, forgot, reset), ai
    (20 / min per user), api (300 / 15 min). 429 via TooManyRequestsError, log
    rate_limit.hit, off in tests unless a test enables it.
-3. CORS allowlist from CLIENT_URL (comma-separated), credentials.
+3. CORS allowlist from a new CORS_ORIGINS env var (comma-separated origins, each validated
+   like CLIENT_URL; defaults to CLIENT_URL), credentials. CLIENT_URL stays ONE public
+   frontend origin, because email links (steps 24, 25) are built from it.
 4. npm audit: fix high/critical. Test that logger redaction hides passwords/tokens/cookies.
 5. Tests.
 ```
