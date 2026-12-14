@@ -598,7 +598,7 @@ gh pr create --repo UPSTREAM --base main --head HammadAjmal10:feat/notes-crud-ap
   --title "feat(notes): notes CRUD API" --body-file .github/pr-body.md
 ```
 
-**5. Start the next step right away.** CodeRabbit takes a few minutes, so you don't need to wait. In Mode B, the Ship prompt has already merged the branch into your `main`, so the next step builds on it.
+**5. Start the next step right away.** CodeRabbit does **not** review automatically on the original repo (it skips repos with fewer than 10 stars), so the Ship prompt comments `@coderabbitai review` on each new PR. The review takes a few minutes, so you don't need to wait. In Mode B, the Ship prompt has already merged the branch into your `main`, so the next step builds on it.
 
 **6. When CodeRabbit has commented:** paste the CodeRabbit fix prompt (9.3) for that PR. It checks out that branch, fixes HIGH and CRITICAL issues, pushes, and comes back to where you were. MEDIUM issues are optional but encouraged.
 
@@ -636,7 +636,7 @@ Don't code yet.
 
 ```text
 Ship this step:
-1. Run npm run lint and npm test from the root. Fix anything that fails.
+1. Run npm run typecheck, npm run lint and npm test from the root. Fix anything that fails.
 2. Commit the remaining work with Conventional Commit messages (split into logical commits).
 3. Push the branch to origin with upstream tracking.
 4. Write .github/pr-body.md from .github/pull_request_template.md, filled with what this
@@ -644,7 +644,9 @@ Ship this step:
 5. Open the PR from my fork to UPSTREAM:
    gh pr create --repo <UPSTREAM> --base main --head HammadAjmal10:<branch> --title "<title from docs/ROADMAP.md>" --body-file .github/pr-body.md
 6. Delete .github/pr-body.md and print the PR URL.
-7. Mode B: checkout main, merge this branch with --no-ff, push origin main.
+7. Trigger CodeRabbit (it doesn't auto-review this repo):
+   gh pr comment <N> --repo <UPSTREAM> --body "@coderabbitai review"
+8. Mode B: checkout main, merge this branch with --no-ff, push origin main.
 ```
 
 ### 9.3 CodeRabbit fix

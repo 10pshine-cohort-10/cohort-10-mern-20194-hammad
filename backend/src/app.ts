@@ -2,6 +2,8 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import { env } from './config/env';
+import { errorHandler } from './middlewares/errorHandler';
+import { notFound } from './middlewares/notFound';
 import { requestLogger } from './middlewares/requestLogger';
 import { createApiRouter } from './routes';
 
@@ -18,6 +20,10 @@ export function createApp(): Express {
   app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 
   app.use('/api', createApiRouter());
+
+  // Anything no route handled becomes a 404; the global error handler must stay last.
+  app.use(notFound);
+  app.use(errorHandler);
 
   return app;
 }

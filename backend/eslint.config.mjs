@@ -30,6 +30,9 @@ export default defineConfig(
     rules: {
       // chai assertions such as expect(x).to.be.true are expressions.
       '@typescript-eslint/no-unused-expressions': 'off',
+      // Passing sinon stubs that replace methods (res.status, req.log.warn) to sinon.assert
+      // is safe; the rule can't tell a stub from a real method.
+      '@typescript-eslint/unbound-method': 'off',
     },
   },
   {

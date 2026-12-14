@@ -11,6 +11,9 @@ Standing rules for every step of the Inkwell Notes App. The full plan is in
   `gh pr create --repo 10pshine-cohort-10/cohort-10-mern-20194-hammad --base main --head HammadAjmal10:<branch>`
 - Merge mode: **B**. Merge finished branches into my fork's `main` with `--no-ff` and branch the
   next step from it, until I say otherwise.
+- CodeRabbit does not auto-review UPSTREAM (it has fewer than 10 stars). Right after opening a
+  PR, comment `@coderabbitai review` on it:
+  `gh pr comment <N> --repo 10pshine-cohort-10/cohort-10-mern-20194-hammad --body "@coderabbitai review"`
 - Never edit `.coderabbit.yaml` (it belongs to the original repo).
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`).
 
