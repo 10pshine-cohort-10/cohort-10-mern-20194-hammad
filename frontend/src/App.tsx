@@ -1,29 +1,19 @@
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
+import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
+import { AuthPage } from './pages/AuthPage';
+import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 
 export function App(): ReactElement {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={
-          <PlaceholderPage
-            title="Your notes"
-            description="The dashboard arrives in step 9. The app shell, theme and API client are ready."
-          />
-        }
-      />
-      <Route
-        path="/auth"
-        element={
-          <PlaceholderPage
-            title="Sign in to Inkwell"
-            description="Sign up and log in arrive in step 7."
-          />
-        }
-      />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<HomePage />} />
+      </Route>
+      <Route element={<GuestRoute />}>
+        <Route path="/auth" element={<AuthPage />} />
+      </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
