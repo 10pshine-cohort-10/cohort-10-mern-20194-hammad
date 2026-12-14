@@ -1,6 +1,6 @@
-import type { UserRepository } from '../repositories/user.repository';
+import { emailTakenError, type UserRepository } from '../repositories/user.repository';
 import { toPublicUser, type PublicUser } from '../types/user';
-import { ConflictError, UnauthorizedError } from '../utils/AppError';
+import { UnauthorizedError } from '../utils/AppError';
 import type { TokenService } from '../utils/jwt';
 import type { PasswordHasher } from '../utils/password';
 import type { LoginBody, RegisterBody } from '../validators/auth.schemas';
@@ -33,11 +33,7 @@ export function createAuthService({ users, passwords, tokens }: AuthServiceDeps)
 
   return {
     async register({ name, email, password }) {
-      if (await users.findByEmail(email)) {
-        throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN', [
-          { field: 'email', location: 'body', message: 'Email is already registered' },
-        ]);
-      }
+      if (await users.findByEmail(email)) throw emailTakenError();
       const passwordHash = await passwords.hash(password);
       const user = await users.create({ name, email, passwordHash });
       const token = tokens.sign({ sub: user.id, tv: user.tokenVersion });

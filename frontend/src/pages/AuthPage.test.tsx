@@ -22,6 +22,12 @@ describe('AuthPage', () => {
     const loginTab = screen.getByRole('tab', { name: 'Log in' });
     expect(loginTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('form', { name: 'Log in' })).toBeInTheDocument();
+    // aria-controls only points at a panel that exists.
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'id',
+      loginTab.getAttribute('aria-controls'),
+    );
+    expect(screen.getByRole('tab', { name: 'Sign up' })).not.toHaveAttribute('aria-controls');
 
     await user.click(screen.getByRole('tab', { name: 'Sign up' }));
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
