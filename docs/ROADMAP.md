@@ -82,12 +82,20 @@ In your repo folder, create `.claude/settings.local.json` (this file stays on yo
       "PowerShell(winget *)"
     ],
     "deny": [
-      "Bash(git push --force *)",
-      "Bash(git push -f *)",
-      "Bash(git reset --hard *)",
-      "PowerShell(git push --force *)",
-      "PowerShell(git push -f *)",
-      "PowerShell(git reset --hard *)",
+      "Bash(git push --force*)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push *+*)",
+      "Bash(git reset --hard*)",
+      "Bash(git reset *--hard*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push *+*)",
+      "PowerShell(git reset --hard*)",
+      "PowerShell(git reset *--hard*)",
       "Read(./.env)",
       "Read(./backend/.env)"
     ]
@@ -99,8 +107,8 @@ What this does:
 
 - `acceptEdits` lets Claude Code create and edit files in the repo without asking each time.
 - The `allow` list lets it run npm, git, gh, docker, node and winget commands without asking.
-- The `deny` list blocks force-pushes and hard resets (the two git commands that can lose your work), and stops Claude Code reading your real `.env` secrets.
-- The `Read` rules only hide secrets from Claude Code. What keeps `.env` files **out of git** is `.gitignore`, which step 1 sets up. Check `git status` never lists a `.env` file before you commit.
+- The `deny` list blocks force-pushes (`--force`, `-f` or a `+branch` refspec anywhere in the command) and hard resets, the git commands that can lose your work. Pattern rules are a safety net, not a guarantee: still review any push or reset Claude Code proposes.
+- The `Read` rules stop Claude Code's file-reading tool from opening `.env`, but they are **not** a secret boundary: allowed commands such as `node` or `npm` can still read the file. Never paste secrets into the chat, and keep production secrets out of this machine's `.env`. What keeps `.env` files **out of git** is `.gitignore`, which step 1 sets up. Check `git status` never lists a `.env` file before you commit.
 
 Rule syntax is from the [Claude Code permissions docs](https://code.claude.com/docs/en/permissions). Restart the Claude Code session after saving. Claude Code also has a "bypass permissions" mode with zero prompts, but the docs recommend it only inside containers or VMs, so I don't recommend it on your own laptop.
 
@@ -231,7 +239,7 @@ I read [github.com/ajawad06/jotter](https://github.com/ajawad06/jotter). It's a 
 | Drag and drop  | `@dnd-kit/core`, `@dnd-kit/sortable`                                                                                                                                                |
 | Real-time      | `socket.io`, `socket.io-client`                                                                                                                                                     |
 | Scheduled jobs | `node-cron` (trash purge, reminders)                                                                                                                                                |
-| Email          | `nodemailer` (logs the link instead if SMTP isn't set)                                                                                                                              |
+| Email          | `nodemailer` (dev uses a local mail catcher; links are never logged)                                                                                                                |
 | Uploads        | `multer` + `cloudinary`                                                                                                                                                             |
 | AI             | Groq API (OpenAI-compatible, tool calling)                                                                                                                                          |
 | Security       | `helmet`, `express-rate-limit`, `cors`                                                                                                                                              |
@@ -744,7 +752,8 @@ Shine internship. Create branch chore/project-skeleton.
 1. Root package.json "inkwell" (private), workspaces ["backend","frontend"], scripts:
    dev (both via concurrently), dev:backend, dev:frontend, build, typecheck (tsc --noEmit in
    both workspaces), lint, format, test (backend then frontend), test:coverage, seed,
-   sonar:up, sonar:scan, sonar:down. Scripts for things that
+   sonar:up, sonar:scan, sonar:down (until step 13 they only print "Sonar setup is not
+   available yet (step 13)" and exit 1). Scripts for things that
    don't exist yet use `npm run <x> -w <ws> --if-present`. Do NOT add typecheck/build
    scripts inside the workspaces yet (tsc fails with "No inputs were found" while there
    are no .ts files); step 2 adds them for backend and step 6 for frontend.
@@ -1116,7 +1125,9 @@ Branch chore/sonarqube-setup. Follow CLAUDE.md.
    backend/test + frontend/src/**/*.test.tsx, exclusions (node_modules, coverage, dist,
    db/seed.ts), lcov paths for both workspaces.
 3. scripts/sonar-scan.ps1 (Windows) and .sh: run test:coverage then the scanner.
-4. Root scripts sonar:up, sonar:scan, sonar:down.
+4. Replace the placeholder root scripts with real ones: sonar:up
+   (`docker compose -f docker-compose.sonar.yml up -d sonarqube`), sonar:scan
+   (`powershell -ExecutionPolicy Bypass -File scripts/sonar-scan.ps1`), sonar:down.
 5. README "Code quality": start SonarQube, log in (admin/admin, then change it), create a
    token, run a scan; Quality Profile "Sonar way" for TypeScript (and JavaScript) with cognitive complexity
    15; Quality Gate "Sonar way".
@@ -1308,8 +1319,10 @@ Branch feat/realtime-sync. Follow CLAUDE.md.
 Branch feat/email-verification. Follow CLAUDE.md.
 1. models/authToken.model.ts with the TTL index (ROADMAP section 6). utils/tokens.ts:
    32-byte random token, sha256 hash, timingSafeEqual compare.
-2. config/mailer.ts (nodemailer from SMTP_* env); email.service logs the link at info
-   level when SMTP isn't configured. HTML + text templates.
+2. config/mailer.ts (nodemailer from SMTP_* env). In development, point SMTP_* at a local
+   mail catcher (Mailpit in docker-compose.yml, web UI on :8025) and open the email there.
+   If SMTP isn't configured, log only "email.skipped" with the template name: NEVER log
+   the link, token or recipient address. HTML + text templates.
 3. On register: verify_email token (24 h) and email CLIENT_URL/verify-email?token=...
    GET /api/auth/verify-email?token= (single use, expiry checked) sets isVerified.
    POST /api/auth/resend-verification (auth, 1/min per user, invalidates older tokens).
