@@ -1,10 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { authApi } from '../api/auth.api';
+import { notesApi } from '../api/notes.api';
 import { apiError, demoUser, renderAt } from '../test-utils/renderApp';
 
 jest.mock('../api/auth.api');
+jest.mock('../api/notes.api');
 const mockedAuth = jest.mocked(authApi);
+
+beforeEach(() => {
+  // After logging in, the dashboard loads the (empty) notes list.
+  jest.mocked(notesApi).list.mockResolvedValue({ items: [], page: 1, limit: 100, total: 0 });
+});
 
 async function openAuthPage(path = '/auth'): Promise<ReturnType<typeof userEvent.setup>> {
   mockedAuth.me.mockRejectedValue(apiError(401, 'AUTH_REQUIRED', 'Log in'));
@@ -64,7 +71,7 @@ describe('AuthPage', () => {
     await user.type(screen.getByLabelText('Password'), 'Demo1234');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Hello, Ada Lovelace' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Notes', level: 1 })).toBeInTheDocument();
     expect(mockedAuth.login).toHaveBeenCalledWith({
       email: 'ada@example.com',
       password: 'Demo1234',
@@ -124,7 +131,7 @@ describe('AuthPage', () => {
     mockedAuth.register.mockResolvedValueOnce(demoUser);
     await user.click(within(form).getByRole('button', { name: 'Create account' }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Hello, Ada Lovelace' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Notes', level: 1 })).toBeInTheDocument(),
     );
   });
 

@@ -5,7 +5,7 @@ import { App } from '../App';
 import { ApiRequestError } from '../api/client';
 import { AuthProvider } from '../context/AuthContext';
 import { ToastProvider } from '../context/ToastContext';
-import type { ApiErrorDetail, User } from '../types/models';
+import type { ApiErrorDetail, Note, Page, User } from '../types/models';
 
 export const demoUser: User = {
   id: 'u1',
@@ -17,6 +17,37 @@ export const demoUser: User = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
+
+let noteCounter = 0;
+
+/** A note as the API sends it; override any field. */
+export function buildNote(overrides: Partial<Note> = {}): Note {
+  noteCounter += 1;
+  return {
+    id: `note-${noteCounter}`,
+    title: `Note ${noteCounter}`,
+    content: `<p>Body ${noteCounter}</p>`,
+    contentText: `Body ${noteCounter}`,
+    type: 'text',
+    checklist: [],
+    color: 'default',
+    labels: [],
+    isPinned: false,
+    isArchived: false,
+    trashedAt: null,
+    position: 0,
+    reminderAt: null,
+    reminderSentAt: null,
+    attachments: [],
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function pageOf(items: Note[], total = items.length, page = 1): Page<Note> {
+  return { items, page, limit: 100, total };
+}
 
 export function apiError(
   status: number,
