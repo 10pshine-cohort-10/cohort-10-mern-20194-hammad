@@ -1,6 +1,7 @@
 import { isValidObjectId } from 'mongoose';
 import type { IUserPreferences, LeanUser, UserModel } from '../models/user.model';
 import type { UserRecord, UserWithPassword } from '../types/user';
+import { ConflictError } from '../utils/AppError';
 
 export interface CreateUserData {
   name: string;
@@ -25,6 +26,17 @@ export interface UserRepository {
   deleteById(id: string): Promise<boolean>;
 }
 
+/** The 409 for an email that already has an account (from the service check or the index). */
+export function emailTakenError(): ConflictError {
+  return new ConflictError('An account with this email already exists', 'EMAIL_TAKEN', [
+    { field: 'email', location: 'body', message: 'Email is already registered' },
+  ]);
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 11000;
+}
+
 /** Maps a lean Mongoose document to plain data with `id`, leaving the password hash out. */
 export function toUserRecord(doc: LeanUser): UserRecord {
   return {
@@ -43,8 +55,14 @@ export function toUserRecord(doc: LeanUser): UserRecord {
 export function createUserRepository(UserModel: UserModel): UserRepository {
   return {
     async create(data) {
-      const doc = await UserModel.create(data);
-      return toUserRecord(doc.toObject<LeanUser>());
+      try {
+        const doc = await UserModel.create(data);
+        return toUserRecord(doc.toObject<LeanUser>());
+      } catch (err) {
+        // Two signups with the same email at once: the unique index stops the second.
+        if (isDuplicateKeyError(err)) throw emailTakenError();
+        throw err;
+      }
     },
 
     async findByEmail(email) {

@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import type { UserModel } from '../../../src/models/user.model';
 import { createUserRepository, toUserRecord } from '../../../src/repositories/user.repository';
+import { ConflictError } from '../../../src/utils/AppError';
 import { buildLeanUser, newId } from '../../helpers/factories';
 
 /** A chainable stand-in for a Mongoose query: select()/lean() return itself, exec() resolves. */
@@ -63,6 +64,25 @@ describe('user repository', () => {
     });
     expect(record.id).to.equal(lean._id.toString());
     expect(record).to.not.have.property('passwordHash');
+  });
+
+  it('create() turns a duplicate-key error into a 409 EMAIL_TAKEN', async () => {
+    model.create.rejects(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+
+    const err: unknown = await repo
+      .create({ name: 'Ada', email: 'ada@example.com', passwordHash: 'h' })
+      .catch((e: unknown) => e);
+
+    expect(err).to.be.instanceOf(ConflictError);
+    expect(err).to.include({ statusCode: 409, code: 'EMAIL_TAKEN' });
+  });
+
+  it('create() rethrows other errors unchanged', async () => {
+    const boom = new Error('connection lost');
+    model.create.rejects(boom);
+    await expect(
+      repo.create({ name: 'Ada', email: 'ada@example.com', passwordHash: 'h' }),
+    ).to.be.rejectedWith(boom);
   });
 
   it('findByEmail() normalizes the email, selects the hash and returns it', async () => {

@@ -112,6 +112,20 @@ describe('Auth API (integration)', () => {
     expect((res.body as ApiErrorBody).error.code).to.equal('EMAIL_TAKEN');
   });
 
+  it('gives simultaneous signups with one email a single 201 and a 409 EMAIL_TAKEN', async () => {
+    const input = buildRegisterInput();
+    const responses = await Promise.all(
+      [1, 2, 3].map(() => request(app).post('/api/auth/register').send(input)),
+    );
+
+    const statuses = responses.map((res) => res.status).sort();
+    expect(statuses).to.deep.equal([201, 409, 409]);
+    for (const res of responses.filter((r) => r.status === 409)) {
+      expect((res.body as ApiErrorBody).error.code).to.equal('EMAIL_TAKEN');
+    }
+    expect(await User.countDocuments({ email: input.email.toLowerCase() })).to.equal(1);
+  });
+
   it('rejects invalid registration input with 400 and field details', async () => {
     const res = await request(app)
       .post('/api/auth/register')

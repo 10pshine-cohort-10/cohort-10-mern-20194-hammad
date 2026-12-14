@@ -66,7 +66,8 @@ export function AuthPage(): ReactElement {
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
-                aria-controls={`panel-${id}`}
+                // Only the selected tab's panel is rendered, so only it can be referenced.
+                aria-controls={tab === id ? `panel-${id}` : undefined}
                 tabIndex={tab === id ? 0 : -1}
                 className={`${styles.tab} ${tab === id ? styles.active : ''}`}
                 onClick={() => setTab(id)}
