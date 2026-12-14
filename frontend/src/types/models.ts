@@ -43,3 +43,51 @@ export interface User {
   createdAt: string;
   updatedAt: string;
 }
+
+export type NoteType = 'text' | 'checklist';
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  isChecked: boolean;
+  position: number;
+}
+
+export interface Attachment {
+  id: string;
+  url: string;
+  kind: 'image' | 'file';
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+/** A note as the API sends it (backend/src/types/note.ts). Dates are ISO strings. */
+export interface Note {
+  id: string;
+  title: string;
+  /** Sanitized HTML. Render it only through utils/sanitizeHtml.ts. */
+  content: string;
+  contentText: string;
+  type: NoteType;
+  checklist: ChecklistItem[];
+  color: string;
+  labels: string[];
+  isPinned: boolean;
+  isArchived: boolean;
+  trashedAt: string | null;
+  position: number;
+  reminderAt: string | null;
+  reminderSentAt: string | null;
+  attachments: Attachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One page of a list: { items, page, limit, total }. */
+export interface Page<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+}
