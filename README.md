@@ -22,10 +22,21 @@ scripts/    Helper scripts (SonarQube scan)
 
 ## Scripts (from the repo root)
 
-| Command             | What it does                       |
-| ------------------- | ---------------------------------- |
-| `npm run dev`       | Runs backend and frontend together |
-| `npm run typecheck` | Type-checks both workspaces        |
-| `npm run lint`      | Lints both workspaces              |
-| `npm run format`    | Formats the repo with Prettier     |
-| `npm test`          | Runs backend then frontend tests   |
+| Command                 | What it does                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `npm run dev`           | Runs backend and frontend together                                                |
+| `npm run typecheck`     | Type-checks both workspaces                                                       |
+| `npm run lint`          | Lints both workspaces                                                             |
+| `npm run format`        | Formats the repo with Prettier                                                    |
+| `npm test`              | Runs backend then frontend tests                                                  |
+| `npm run test:coverage` | Tests with coverage (`backend/coverage/lcov.info`, `frontend/coverage/lcov.info`) |
+
+## Testing
+
+- **Backend:** Mocha + Chai (with chai-as-promised and sinon-chai), Sinon and Supertest, running
+  TypeScript through `tsx`; coverage by c8. Integration tests use `mongodb-memory-server`
+  (`useMemoryDb()` in `backend/test/helpers/memoryDb.ts`). The first run downloads a `mongod`
+  binary into `node_modules/.cache/mongodb-memory-server`, which can take several minutes.
+- **Frontend:** Jest + React Testing Library in jsdom, with Babel stripping the types.
+- **CI:** `.github/workflows/ci.yml` runs typecheck, lint, format check, tests with coverage and
+  the build on every pull request and every push to `main`.
