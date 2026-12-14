@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { DURATION_PATTERN } from '../utils/duration';
 
 dotenv.config({ quiet: true });
 
@@ -28,6 +29,19 @@ export const envSchema = z.object({
   MONGODB_URI: z
     .string({ error: 'MONGODB_URI is required (see backend/.env.example)' })
     .regex(/^mongodb(\+srv)?:\/\//, 'MONGODB_URI must start with mongodb:// or mongodb+srv://'),
+  JWT_SECRET: z
+    .string({ error: 'JWT_SECRET is required (see backend/.env.example)' })
+    .min(32, 'JWT_SECRET must be at least 32 characters'),
+  // A number and a unit: s (seconds), m (minutes), h (hours) or d (days).
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(DURATION_PATTERN, 'JWT_EXPIRES_IN must look like 30m, 12h or 1d')
+    .default('1d'),
+  // Secure (HTTPS-only) auth cookie. Unset: on in production, off otherwise.
+  COOKIE_SECURE: z
+    .enum(['true', 'false'], { error: 'COOKIE_SECURE must be true or false' })
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
 });
 
 export type Env = z.infer<typeof envSchema>;

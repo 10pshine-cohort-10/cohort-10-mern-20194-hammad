@@ -2,7 +2,10 @@ import { expect } from 'chai';
 import { parseEnv } from '../../../src/config/env';
 
 describe('parseEnv', () => {
-  const valid = { MONGODB_URI: 'mongodb://localhost:27017/inkwell' };
+  const valid = {
+    MONGODB_URI: 'mongodb://localhost:27017/inkwell',
+    JWT_SECRET: 'a-test-secret-that-is-at-least-32-characters',
+  };
 
   it('applies defaults for optional settings', () => {
     const env = parseEnv(valid);
@@ -13,11 +16,14 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       CLIENT_URL: 'http://localhost:5173',
       MONGODB_URI: valid.MONGODB_URI,
+      JWT_EXPIRES_IN: '1d',
     });
+    expect(env.COOKIE_SECURE).to.equal(undefined);
   });
 
   it('coerces PORT to a number and accepts mongodb+srv URIs', () => {
     const env = parseEnv({
+      ...valid,
       PORT: '8080',
       MONGODB_URI: 'mongodb+srv://cluster.example.net/inkwell',
     });
@@ -34,7 +40,9 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ PORT: 'abc', NODE_ENV: 'staging' }))
       .to.throw(/Invalid environment configuration/)
       .and.satisfy((err: Error) =>
-        ['PORT', 'NODE_ENV', 'MONGODB_URI'].every((field) => err.message.includes(field)),
+        ['PORT', 'NODE_ENV', 'MONGODB_URI', 'JWT_SECRET'].every((field) =>
+          err.message.includes(field),
+        ),
       );
   });
 
@@ -53,8 +61,22 @@ describe('parseEnv', () => {
     );
   });
 
+  it('requires a JWT_SECRET of at least 32 characters', () => {
+    expect(() => parseEnv({ ...valid, JWT_SECRET: 'too-short' })).to.throw(
+      /JWT_SECRET must be at least 32 characters/,
+    );
+  });
+
+  it('validates JWT_EXPIRES_IN and parses COOKIE_SECURE', () => {
+    expect(parseEnv({ ...valid, JWT_EXPIRES_IN: '12h' }).JWT_EXPIRES_IN).to.equal('12h');
+    expect(() => parseEnv({ ...valid, JWT_EXPIRES_IN: 'forever' })).to.throw(/JWT_EXPIRES_IN/);
+    expect(parseEnv({ ...valid, COOKIE_SECURE: 'true' }).COOKIE_SECURE).to.equal(true);
+    expect(parseEnv({ ...valid, COOKIE_SECURE: 'false' }).COOKIE_SECURE).to.equal(false);
+    expect(() => parseEnv({ ...valid, COOKIE_SECURE: 'yes' })).to.throw(/COOKIE_SECURE/);
+  });
+
   it('rejects a MONGODB_URI with the wrong scheme', () => {
-    expect(() => parseEnv({ MONGODB_URI: 'http://localhost:27017' })).to.throw(
+    expect(() => parseEnv({ ...valid, MONGODB_URI: 'http://localhost:27017' })).to.throw(
       /MONGODB_URI must start with mongodb:\/\/ or mongodb\+srv:\/\//,
     );
   });
