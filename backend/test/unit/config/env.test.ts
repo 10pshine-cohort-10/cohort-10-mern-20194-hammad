@@ -1,0 +1,46 @@
+import { expect } from 'chai';
+import { parseEnv } from '../../../src/config/env';
+
+describe('parseEnv', () => {
+  const valid = { MONGODB_URI: 'mongodb://localhost:27017/inkwell' };
+
+  it('applies defaults for optional settings', () => {
+    const env = parseEnv(valid);
+
+    expect(env).to.include({
+      NODE_ENV: 'development',
+      PORT: 5000,
+      LOG_LEVEL: 'info',
+      CLIENT_URL: 'http://localhost:5173',
+      MONGODB_URI: valid.MONGODB_URI,
+    });
+  });
+
+  it('coerces PORT to a number and accepts mongodb+srv URIs', () => {
+    const env = parseEnv({
+      PORT: '8080',
+      MONGODB_URI: 'mongodb+srv://cluster.example.net/inkwell',
+    });
+
+    expect(env.PORT).to.equal(8080);
+    expect(env.MONGODB_URI).to.match(/^mongodb\+srv:/);
+  });
+
+  it('returns a frozen object', () => {
+    expect(Object.isFrozen(parseEnv(valid))).to.equal(true);
+  });
+
+  it('lists every problem in one error', () => {
+    expect(() => parseEnv({ PORT: 'abc', NODE_ENV: 'staging' }))
+      .to.throw(/Invalid environment configuration/)
+      .and.satisfy((err: Error) =>
+        ['PORT', 'NODE_ENV', 'MONGODB_URI'].every((field) => err.message.includes(field)),
+      );
+  });
+
+  it('rejects a MONGODB_URI with the wrong scheme', () => {
+    expect(() => parseEnv({ MONGODB_URI: 'http://localhost:27017' })).to.throw(
+      /MONGODB_URI must start with mongodb:\/\/ or mongodb\+srv:\/\//,
+    );
+  });
+});
