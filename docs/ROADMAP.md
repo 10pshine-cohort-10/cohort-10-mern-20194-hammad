@@ -955,8 +955,13 @@ Show me curl examples for each endpoint.
 ```text
 Branch chore/frontend-foundation. Follow CLAUDE.md.
 1. Set up Vite + React with the react-ts template (TypeScript) in frontend without deleting existing folders or the
-   Jest config from step 4. Install react-router-dom, axios.
-2. src/config.ts: API_URL (VITE_API_URL, default /api), SOCKET_URL.
+   Jest config from step 4 (jest.config.cjs, jest.resolver.cjs, babel.config.cjs, jest.setup.ts,
+   __mocks__). Merge the template's tsconfig settings into the existing frontend/tsconfig.json
+   (keep "types": jest + @testing-library/jest-dom; add vite/client). React 19 is already
+   installed. Install react-router-dom, axios.
+2. src/config.ts: API_URL (VITE_API_URL, default /api), SOCKET_URL. Keep
+   __mocks__/config.ts exporting the same names; add src/config.test.ts proving Jest loads
+   the stand-in (jest.resolver.cjs).
 3. types/models.ts: ApiError and the shared shapes (User now, Note later).
    api/client.ts: typed axios helpers (get<T>, post<T>...), withCredentials, 10s timeout, interceptor that unwraps
    { success, data } and normalizes errors to { code, message, details };
