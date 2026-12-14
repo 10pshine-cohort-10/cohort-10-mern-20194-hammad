@@ -15,9 +15,10 @@ export function createApp(): Express {
 
   // First, so every request (even one with a malformed body) is logged with a request id.
   app.use(requestLogger);
+  // Before the body parser, so error responses (e.g. malformed JSON) still carry CORS headers.
+  app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 
   app.use('/api', createApiRouter());
 
