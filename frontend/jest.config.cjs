@@ -4,7 +4,15 @@ module.exports = {
   roots: ['<rootDir>/src'],
   testMatch: ['**/*.test.{ts,tsx}'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
+  setupFiles: ['<rootDir>/jest.polyfills.cjs'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  // react-router 8 and its dependencies ship only ES modules; let Babel compile them
+  // (and nothing else in node_modules) to CommonJS for Jest.
+  transformIgnorePatterns: ['/node_modules/(?!(react-router|@remix-run/route-pattern|cookie-es)/)'],
+  // .mjs too: cookie-es (used by react-router) ships .mjs files.
+  transform: { '\\.(mjs|[jt]sx?)$': 'babel-jest' },
+  // Each jsdom worker is memory-hungry; more than two can exhaust RAM on a laptop.
+  maxWorkers: 2,
   // Swaps src/config.ts for __mocks__/config.ts (see jest.resolver.cjs).
   resolver: '<rootDir>/jest.resolver.cjs',
   moduleNameMapper: {

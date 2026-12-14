@@ -41,6 +41,12 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    // Runs in Node and is type-checked by tsconfig.node.json, not the app's tsconfig.
+    files: ['vite.config.ts'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { parserOptions: { projectService: false }, globals: { ...globals.node } },
+  },
+  {
     // CommonJS config files (Jest, Babel) load modules with require().
     files: ['**/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
