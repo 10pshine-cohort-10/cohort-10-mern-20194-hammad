@@ -1,5 +1,7 @@
 import { Types } from 'mongoose';
+import type { LeanNote } from '../../src/models/note.model';
 import type { LeanUser } from '../../src/models/user.model';
+import type { NoteRecord } from '../../src/types/note';
 import type { UserRecord } from '../../src/types/user';
 
 /**
@@ -52,6 +54,57 @@ export function buildLeanUser(overrides: Partial<LeanUser> = {}): LeanUser {
     preferences: { theme: 'system', viewMode: 'grid' },
     isVerified: false,
     tokenVersion: 0,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+/** A note as Mongoose's .lean() returns it. */
+export function buildLeanNote(overrides: Partial<LeanNote> = {}): LeanNote {
+  const now = new Date('2027-01-01T00:00:00.000Z');
+  return {
+    _id: new Types.ObjectId(),
+    user: new Types.ObjectId(),
+    title: 'Shopping list',
+    content: '<p>Milk and <strong>bread</strong></p>',
+    contentText: 'Milk and bread',
+    type: 'text',
+    checklist: [],
+    color: 'default',
+    labels: [],
+    isPinned: false,
+    isArchived: false,
+    trashedAt: null,
+    position: 0,
+    reminderAt: null,
+    reminderSentAt: null,
+    attachments: [],
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+/** A note as the repository returns it. */
+export function buildNoteRecord(overrides: Partial<NoteRecord> = {}): NoteRecord {
+  const now = new Date('2027-01-01T00:00:00.000Z');
+  return {
+    id: newId(),
+    title: 'Shopping list',
+    content: '<p>Milk and <strong>bread</strong></p>',
+    contentText: 'Milk and bread',
+    type: 'text',
+    checklist: [],
+    color: 'default',
+    labels: [],
+    isPinned: false,
+    isArchived: false,
+    trashedAt: null,
+    position: 0,
+    reminderAt: null,
+    reminderSentAt: null,
+    attachments: [],
     createdAt: now,
     updatedAt: now,
     ...overrides,
