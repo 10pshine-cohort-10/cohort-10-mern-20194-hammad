@@ -38,6 +38,21 @@ describe('parseEnv', () => {
       );
   });
 
+  it('normalizes CLIENT_URL to a bare origin for CORS', () => {
+    expect(parseEnv({ ...valid, CLIENT_URL: 'http://localhost:5173/' }).CLIENT_URL).to.equal(
+      'http://localhost:5173',
+    );
+  });
+
+  it('rejects a CLIENT_URL with a path or a non-http(s) scheme', () => {
+    expect(() => parseEnv({ ...valid, CLIENT_URL: 'http://localhost:5173/app' })).to.throw(
+      /CLIENT_URL must be an origin only/,
+    );
+    expect(() => parseEnv({ ...valid, CLIENT_URL: 'ftp://example.com' })).to.throw(
+      /CLIENT_URL must be an http\(s\) URL/,
+    );
+  });
+
   it('rejects a MONGODB_URI with the wrong scheme', () => {
     expect(() => parseEnv({ MONGODB_URI: 'http://localhost:27017' })).to.throw(
       /MONGODB_URI must start with mongodb:\/\/ or mongodb\+srv:\/\//,
