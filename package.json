@@ -22,9 +22,9 @@
     "test": "npm run test -w backend --if-present && npm run test -w frontend --if-present",
     "test:coverage": "npm run test:coverage -w backend --if-present && npm run test:coverage -w frontend --if-present",
     "seed": "npm run seed -w backend --if-present",
-    "sonar:up": "docker compose -f docker-compose.sonar.yml up -d sonarqube",
-    "sonar:scan": "powershell -ExecutionPolicy Bypass -File scripts/sonar-scan.ps1",
-    "sonar:down": "docker compose -f docker-compose.sonar.yml down"
+    "sonar:up": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\"",
+    "sonar:scan": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\"",
+    "sonar:down": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\""
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
