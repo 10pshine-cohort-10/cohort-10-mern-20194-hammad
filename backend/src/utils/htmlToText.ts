@@ -2,7 +2,11 @@ import sanitizeHtml from 'sanitize-html';
 
 /** Tags that end a line of text, so "<p>a</p><p>b</p>" becomes "a\nb", not "ab". */
 const LINE_BREAK_BEFORE = /<\s*(br)\b[^>]*>/gi;
-const LINE_BREAK_AFTER = /<\s*\/\s*(p|h[1-6]|li|blockquote|pre|div|ul|ol)\s*>/gi;
+/**
+ * A run of closing block tags ends one line: "<li><p>a</p></li>" (how the editor writes list
+ * items) gives one break, not a blank line.
+ */
+const LINE_BREAK_AFTER = /(?:<\s*\/\s*(?:p|h[1-6]|li|blockquote|pre|div|ul|ol)\s*>\s*)+/gi;
 
 /**
  * sanitize-html decodes every entity while parsing and, in its text output, escapes only these

@@ -66,6 +66,10 @@ describe('htmlToText', () => {
     expect(htmlToText('<p>&amp;lt; &quot;q&quot;</p>')).to.equal('&lt; "q"');
   });
 
+  it('gives each editor list item (<li><p>...</p></li>) one line', () => {
+    expect(htmlToText('<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p>')).to.equal('a\nb\nc');
+  });
+
   it('keeps at most one blank line between paragraphs', () => {
     expect(htmlToText('<p>a</p><p></p><p></p><p>b</p>')).to.equal('a\n\nb');
   });

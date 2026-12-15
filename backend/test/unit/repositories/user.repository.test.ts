@@ -18,7 +18,7 @@ function fakeQuery<T>(result: T): {
 }
 
 function fakeModel(): Record<
-  'create' | 'findOne' | 'findById' | 'findByIdAndUpdate' | 'deleteOne',
+  'create' | 'findOne' | 'findById' | 'findByIdAndUpdate' | 'updateOne' | 'deleteOne',
   sinon.SinonStub
 > {
   return {
@@ -26,6 +26,7 @@ function fakeModel(): Record<
     findOne: sinon.stub(),
     findById: sinon.stub(),
     findByIdAndUpdate: sinon.stub(),
+    updateOne: sinon.stub(),
     deleteOne: sinon.stub(),
   };
 }
@@ -141,6 +142,23 @@ describe('user repository', () => {
     });
     expect(updated?.tokenVersion).to.equal(1);
     expect(await repo.incrementTokenVersion('bad')).to.equal(null);
+  });
+
+  it('setPasswordHash() replaces the hash and reports whether the user exists', async () => {
+    const id = newId();
+    model.updateOne.returns({ exec: sinon.stub().resolves({ matchedCount: 1 }) });
+    expect(await repo.setPasswordHash(id, 'new-hash')).to.equal(true);
+    expect(model.updateOne).to.have.been.calledOnceWithExactly(
+      { _id: id },
+      { $set: { passwordHash: 'new-hash' } },
+    );
+
+    model.updateOne.returns({ exec: sinon.stub().resolves({ matchedCount: 0 }) });
+    expect(await repo.setPasswordHash(id, 'new-hash')).to.equal(false);
+
+    model.updateOne.resetHistory();
+    expect(await repo.setPasswordHash('bad', 'new-hash')).to.equal(false);
+    expect(model.updateOne).to.not.have.been.called;
   });
 
   it('deleteById() reports whether a user was deleted', async () => {

@@ -23,6 +23,8 @@ export interface UserRepository {
   findById(id: string): Promise<UserRecord | null>;
   updateById(id: string, update: UpdateUserData): Promise<UserRecord | null>;
   incrementTokenVersion(id: string): Promise<UserRecord | null>;
+  /** Replaces the password hash. Returns false if there is no such user. */
+  setPasswordHash(id: string, passwordHash: string): Promise<boolean>;
   deleteById(id: string): Promise<boolean>;
 }
 
@@ -101,6 +103,12 @@ export function createUserRepository(UserModel: UserModel): UserRepository {
         .lean<LeanUser>()
         .exec();
       return doc ? toUserRecord(doc) : null;
+    },
+
+    async setPasswordHash(id, passwordHash) {
+      if (!isValidObjectId(id)) return false;
+      const result = await UserModel.updateOne({ _id: id }, { $set: { passwordHash } }).exec();
+      return result.matchedCount === 1;
     },
 
     async deleteById(id) {
