@@ -7,6 +7,8 @@ mongoose.set('strictQuery', true);
 mongoose.set('sanitizeFilter', true);
 
 let listenersAttached = false;
+/** True while disconnect() runs, so a planned shutdown is not logged as a lost connection. */
+let closing = false;
 
 function attachConnectionListeners(): void {
   if (listenersAttached) return;
@@ -15,7 +17,10 @@ function attachConnectionListeners(): void {
   const connection = mongoose.connection;
   connection.on('connected', () => logger.info({ dbName: connection.name }, 'db.connected'));
   connection.on('reconnected', () => logger.info('db.reconnected'));
-  connection.on('disconnected', () => logger.warn('db.disconnected'));
+  connection.on('disconnected', () => {
+    if (closing) logger.info('db.disconnected');
+    else logger.warn('db.disconnected');
+  });
   connection.on('error', (err: Error) => logger.error({ err }, 'db.error'));
 }
 
@@ -26,7 +31,12 @@ export async function connect(uri: string): Promise<void> {
 }
 
 export async function disconnect(): Promise<void> {
-  await mongoose.disconnect();
+  closing = true;
+  try {
+    await mongoose.disconnect();
+  } finally {
+    closing = false;
+  }
 }
 
 export function isDbConnected(): boolean {

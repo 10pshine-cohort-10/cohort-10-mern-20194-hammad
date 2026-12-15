@@ -27,6 +27,8 @@ export interface NoteRepository {
     update: Partial<NoteContentData>,
   ): Promise<NoteRecord | null>;
   deleteForUser(id: string, userId: string): Promise<boolean>;
+  /** Deletes every note of the user; returns how many. */
+  deleteAllByUser(userId: string): Promise<number>;
 }
 
 /** Maps a lean Mongoose document to plain data with string ids. The owner id is left out. */
@@ -111,6 +113,12 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       if (!isValidObjectId(id) || !isValidObjectId(userId)) return false;
       const result = await NoteModel.deleteOne({ _id: id, user: userId }).exec();
       return result.deletedCount === 1;
+    },
+
+    async deleteAllByUser(userId) {
+      if (!isValidObjectId(userId)) return 0;
+      const result = await NoteModel.deleteMany({ user: userId }).exec();
+      return result.deletedCount;
     },
   };
 }

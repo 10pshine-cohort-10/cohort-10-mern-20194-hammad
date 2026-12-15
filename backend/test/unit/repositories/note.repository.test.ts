@@ -22,7 +22,13 @@ function fakeQuery<T>(
 
 function setup(): {
   model: Record<
-    'find' | 'countDocuments' | 'findOne' | 'create' | 'findOneAndUpdate' | 'deleteOne',
+    | 'find'
+    | 'countDocuments'
+    | 'findOne'
+    | 'create'
+    | 'findOneAndUpdate'
+    | 'deleteOne'
+    | 'deleteMany',
     sinon.SinonStub
   >;
   repo: ReturnType<typeof createNoteRepository>;
@@ -34,6 +40,7 @@ function setup(): {
     create: sinon.stub(),
     findOneAndUpdate: sinon.stub(),
     deleteOne: sinon.stub(),
+    deleteMany: sinon.stub(),
   };
   return { model, repo: createNoteRepository(model as unknown as NoteModel) };
 }
@@ -155,6 +162,16 @@ describe('note repository', () => {
 
     model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 0 }) });
     expect(await repo.deleteForUser(id, userId)).to.equal(false);
+  });
+
+  it('deleteAllByUser() deletes only that user’s notes and returns the count', async () => {
+    const { model, repo } = setup();
+    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 4 }) });
+
+    expect(await repo.deleteAllByUser(userId)).to.equal(4);
+    expect(model.deleteMany).to.have.been.calledOnceWithExactly({ user: userId });
+    expect(await repo.deleteAllByUser('nope')).to.equal(0);
+    expect(model.deleteMany).to.have.been.calledOnce;
   });
 
   it('answers invalid ids without querying', async () => {

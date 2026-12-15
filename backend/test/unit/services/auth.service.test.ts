@@ -17,6 +17,7 @@ function setup(): {
     findById: sinon.stub().resolves(null),
     updateById: sinon.stub(),
     incrementTokenVersion: sinon.stub(),
+    setPasswordHash: sinon.stub(),
     deleteById: sinon.stub(),
   };
   const passwords = {
