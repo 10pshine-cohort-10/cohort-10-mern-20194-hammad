@@ -1,2 +1,185 @@
-# cohort-10-mern-20194-hammad
-Cohort 10 — MERN (NodeJS+ReactJS) assignment for Hammad Ajmal
+# Inkwell
+
+Inkwell is a full-stack notes app built for the 10Pearls Shine internship (Cohort 10, MERN).
+Users sign up, log in and keep their own rich-text notes. The backend is a layered Express +
+Mongoose REST API with Pino logging, global error handling and Mocha/Chai tests; the frontend is
+a React + Vite app tested with Jest. Both are written in TypeScript.
+
+**Database:** MongoDB (the project overview allows SQL or MongoDB).
+
+The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
+[docs/db-schema.md](docs/db-schema.md) and a 5-minute walkthrough in
+[docs/demo-script.md](docs/demo-script.md).
+
+## Features so far
+
+- **Accounts:** sign up, log in, log out and stay logged in across reloads. The session is a
+  JWT in an httpOnly cookie, and passwords are hashed with bcrypt.
+- **Notes:** create, open, edit and delete your own notes. Every query is scoped to the
+  logged-in user, so nobody can read or change someone else's notes.
+- **Rich-text editor (TipTap):** bold, italic, underline, strike, inline code, headings, bullet
+  and numbered lists, quotes, code blocks and links. `Ctrl+S` saves, `Ctrl+K` adds a link, and
+  closing with unsaved changes asks first.
+- **Safe HTML:** note HTML is sanitized on the server before it is saved (sanitize-html) and
+  again in the browser before it is shown (DOMPurify).
+- **Dashboard:** a responsive grid of note cards (pinned first, then most recently edited), a
+  sidebar that becomes a drawer on small screens, loading skeletons and an empty state.
+- **Errors and logs:** one response shape for every error (`{ success: false, error: { code,
+message, details }, requestId }`), field-level validation messages with zod, and structured
+  Pino logs with a request id on every line.
+
+Search, labels, archive and trash, reminders, the profile screen and real-time sync come in
+later steps of the roadmap.
+
+## Tech stack
+
+| Area     | Tools                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html             |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit        |
+
+## Prerequisites
+
+- **Node.js 24 or newer** (npm comes with it). Check with `node -v`.
+- **A MongoDB database**, one of:
+  - **MongoDB Atlas** (free tier): create a cluster and a database user, allow your IP under
+    _Network Access_, then copy the connection string from _Connect > Drivers_.
+  - **MongoDB in Docker:** `docker compose up -d mongo` starts MongoDB 7 on
+    `localhost:27017` (see [docker-compose.yml](docker-compose.yml)).
+  - **MongoDB installed locally** (Community Server) on `localhost:27017`.
+- Git.
+
+## Setup
+
+1. **Clone and install** (one install covers both workspaces):
+
+   ```bash
+   git clone https://github.com/10pshine-cohort-10/cohort-10-mern-20194-hammad.git inkwell
+   cd inkwell
+   npm install
+   ```
+
+2. **Create `backend/.env`** from the example and fill it in:
+
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+
+   - `MONGODB_URI`: your Atlas string (add `/inkwell` after the host) or
+     `mongodb://localhost:27017/inkwell` for Docker or a local install.
+   - `JWT_SECRET`: at least 32 random characters. Generate one with
+     `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+
+   The frontend needs no `.env` for local development: it calls `/api`, which the Vite dev
+   server proxies to the backend on port 5000. See `frontend/.env.example` to change that.
+
+3. **Load the demo data** (optional, safe to run again):
+
+   ```bash
+   npm run seed
+   ```
+
+   This creates the account **demo@inkwell.dev / Demo1234** with 10 sample notes. Running it
+   again resets that account's password and notes; other accounts are not touched. It refuses
+   to run when `NODE_ENV=production`.
+
+4. **Start both apps:**
+
+   ```bash
+   npm run dev
+   ```
+
+   - App: <http://localhost:5173>
+   - API: <http://localhost:5000/api> (health check: <http://localhost:5000/api/health>)
+
+   Log in with the demo account or sign up for a new one.
+
+## Scripts (from the repo root)
+
+| Command                 | What it does                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `npm run dev`           | Runs backend (tsx watch) and frontend (Vite) together                             |
+| `npm run seed`          | Creates or resets the demo account and its notes                                  |
+| `npm run build`         | Builds the backend to `backend/dist` and the frontend to `frontend/dist`          |
+| `npm run typecheck`     | Type-checks both workspaces                                                       |
+| `npm run lint`          | Lints both workspaces                                                             |
+| `npm run format`        | Formats the repo with Prettier (`format:check` only checks)                       |
+| `npm test`              | Runs backend then frontend tests                                                  |
+| `npm run test:coverage` | Tests with coverage (`backend/coverage/lcov.info`, `frontend/coverage/lcov.info`) |
+
+To run one side only: `npm test -w backend` or `npm test -w frontend`. After a build,
+`npm start -w backend` serves the compiled API.
+
+## Testing
+
+- **Backend:** Mocha + Chai (with chai-as-promised and sinon-chai), Sinon and Supertest, running
+  TypeScript through `tsx`; coverage by c8. Unit tests cover controllers, services,
+  repositories, middlewares, validators and utilities with fakes; integration tests run the
+  real app against `mongodb-memory-server` (`useMemoryDb()` in
+  `backend/test/helpers/memoryDb.ts`). The first run downloads a `mongod` binary into
+  `node_modules/.cache/mongodb-memory-server`, which can take several minutes, and `mongod`
+  needs about 500 MB of free space on the drive that holds your temp folder.
+- **Frontend:** Jest + React Testing Library in jsdom, with Babel stripping the types. Every
+  component and page has a test.
+- **Coverage target:** 80% or more on both sides.
+- **CI:** `.github/workflows/ci.yml` runs typecheck, lint, format check, tests with coverage and
+  the build on every pull request and every push to `main`.
+
+## Project structure
+
+```text
+backend/
+  src/
+    config/        env (validated with zod) and the Pino logger
+    db/            MongoDB connection and the demo seed
+    models/        Mongoose schemas (User, Note)
+    repositories/  the only layer that touches Mongoose models
+    services/      business logic (no req/res)
+    controllers/   HTTP only: read the request, call a service, send the response
+    middlewares/   auth, validate, request logger, not-found, error handler
+    routes/        Express routers, mounted under /api
+    validators/    zod schemas for bodies, params and queries
+    utils/         AppError classes, asyncHandler, JWT, passwords, HTML sanitizing
+    container.ts   wires repositories, services and controllers together
+  test/            unit/ and integration/ tests, helpers and factories
+frontend/
+  src/
+    api/           axios client and API calls
+    context/       Auth, Notes and Toast providers
+    hooks/         useAuth, useNotes, form hooks
+    pages/         Auth, Dashboard, note editor route
+    components/    auth, common (Modal, Icon, dialogs), editor, layout, notes
+    utils/         DOMPurify sanitizing, links, dates
+    config.ts      the only file that reads import.meta.env
+docs/              roadmap, database schema, demo script, screenshots
+```
+
+Requests flow `routes -> middlewares (validate/auth) -> controllers -> services ->
+repositories`. Every success response is `{ success: true, data }`.
+
+## API (so far)
+
+| Method | Path                 | Auth | What it does                               |
+| ------ | -------------------- | ---- | ------------------------------------------ |
+| GET    | `/api/health`        | No   | Server and database status                 |
+| POST   | `/api/auth/register` | No   | Create an account and start a session      |
+| POST   | `/api/auth/login`    | No   | Log in and start a session                 |
+| POST   | `/api/auth/logout`   | Yes  | End the session                            |
+| GET    | `/api/auth/me`       | Yes  | The logged-in user                         |
+| GET    | `/api/notes`         | Yes  | Your notes, paged (`?page=1&limit=20`)     |
+| POST   | `/api/notes`         | Yes  | Create a note (`title`, `content` as HTML) |
+| GET    | `/api/notes/:id`     | Yes  | One of your notes                          |
+| PATCH  | `/api/notes/:id`     | Yes  | Update a note's title or content           |
+| DELETE | `/api/notes/:id`     | Yes  | Delete a note                              |
+
+## Troubleshooting
+
+- **`npm run dev` exits with an env error:** `backend/.env` is missing, or `MONGODB_URI` or
+  `JWT_SECRET` is empty or too short. The message names the variable.
+- **`ECONNREFUSED 127.0.0.1:27017`:** MongoDB is not running. Start the Docker container or
+  the MongoDB service, or use an Atlas string.
+- **Atlas times out:** add your current IP under _Network Access_ in Atlas.
+- **Port 5000 or 5173 already in use:** stop the other process, or change `PORT` in
+  `backend/.env`.
