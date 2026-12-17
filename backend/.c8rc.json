@@ -1,0 +1,9 @@
+{
+  "all": true,
+  "src": ["src"],
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/server.ts", "src/db/seed.ts", "src/**/*.d.ts", "src/types/**"],
+  "extension": [".ts"],
+  "reporter": ["text", "lcov"],
+  "report-dir": "coverage"
+}
