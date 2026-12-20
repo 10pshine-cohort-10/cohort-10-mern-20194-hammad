@@ -7,6 +7,8 @@ export type FieldErrors<Field extends string> = Partial<Record<Field, string>>;
 
 export type LoginField = 'email' | 'password';
 export type SignupField = 'name' | 'email' | 'password';
+export type PasswordChangeField = 'currentPassword' | 'newPassword' | 'confirmPassword';
+export type DeleteAccountField = 'email' | 'password';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** bcrypt only uses 72 bytes of a password. */
@@ -58,6 +60,32 @@ export function validateSignup(values: Record<SignupField, string>): FieldErrors
     name: validateName(values.name),
     email: validateEmail(values.email),
     password: validateNewPassword(values.password),
+  });
+}
+
+export function validatePasswordChange(
+  values: Record<PasswordChangeField, string>,
+): FieldErrors<PasswordChangeField> {
+  const { currentPassword, newPassword, confirmPassword } = values;
+  return compact({
+    currentPassword: currentPassword ? undefined : 'Current password is required',
+    newPassword:
+      validateNewPassword(newPassword) ??
+      (newPassword === currentPassword
+        ? 'New password must be different from the current one'
+        : undefined),
+    confirmPassword: confirmPassword === newPassword ? undefined : 'The passwords do not match',
+  });
+}
+
+export function validateAccountDeletion(
+  values: Record<DeleteAccountField, string>,
+  accountEmail: string,
+): FieldErrors<DeleteAccountField> {
+  const matches = values.email.trim().toLowerCase() === accountEmail.toLowerCase();
+  return compact({
+    email: matches ? undefined : 'Type your email address exactly as shown',
+    password: values.password ? undefined : 'Password is required',
   });
 }
 

@@ -19,6 +19,10 @@ export interface AuthContextValue {
   login: (input: LoginInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
+  /** Replaces the user after the server changed it (e.g. a new name). */
+  updateUser: (user: User) => void;
+  /** Forgets the user without a request, when the session is already gone on the server. */
+  endSession: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -93,8 +97,16 @@ export function AuthProvider({ children }: Props): ReactElement {
   }, [becomeGuest]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, status, login, register, logout }),
-    [user, status, login, register, logout],
+    () => ({
+      user,
+      status,
+      login,
+      register,
+      logout,
+      updateUser: setUser,
+      endSession: becomeGuest,
+    }),
+    [user, status, login, register, logout, becomeGuest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

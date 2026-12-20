@@ -7,6 +7,8 @@ export interface AuthFormOptions<Field extends string> {
   fields: readonly Field[];
   validate: (values: Record<Field, string>) => FieldErrors<Field>;
   submit: (values: Record<Field, string>) => Promise<unknown>;
+  /** For forms that stay on screen: empties the fields and allows another submit. */
+  resetOnSuccess?: boolean;
 }
 
 export interface AuthForm<Field extends string> {
@@ -19,7 +21,7 @@ export interface AuthForm<Field extends string> {
 }
 
 /**
- * State for the login and signup forms: values, client validation, then the request. Server
+ * State for the login, signup and profile forms: values, client validation, then the request. Server
  * field errors (400/409) land on their fields; anything else becomes one form-level message.
  */
 export function useAuthForm<Field extends string>({
@@ -27,6 +29,7 @@ export function useAuthForm<Field extends string>({
   fields,
   validate,
   submit,
+  resetOnSuccess = false,
 }: AuthFormOptions<Field>): AuthForm<Field> {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
@@ -50,6 +53,10 @@ export function useAuthForm<Field extends string>({
     setSubmitting(true);
     try {
       await submit(values);
+      if (resetOnSuccess) {
+        setValues(initial);
+        setSubmitting(false);
+      }
     } catch (err) {
       const fieldErrors =
         err instanceof ApiRequestError ? serverFieldErrors(err.details, fields) : {};
@@ -57,7 +64,7 @@ export function useAuthForm<Field extends string>({
       else setFormError(err instanceof Error ? err.message : 'Something went wrong');
       setSubmitting(false);
     }
-    // On success the route guard navigates away, so the form unmounts while "submitting".
+    // Without resetOnSuccess the form unmounts on success, so it stays "submitting".
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {

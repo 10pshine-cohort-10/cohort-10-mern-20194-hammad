@@ -21,6 +21,13 @@ export function formatNoteDate(iso: string, now: Date = new Date(), locale?: str
   }).format(date);
 }
 
+/** A date without the time, e.g. "December 14, 2026". */
+export function formatLongDate(iso: string, locale?: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date);
+}
+
 /** The full date and time, for a tooltip or a <time> title. */
 export function formatFullDate(iso: string, locale?: string): string {
   const date = new Date(iso);

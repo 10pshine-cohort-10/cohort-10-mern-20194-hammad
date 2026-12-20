@@ -33,7 +33,7 @@ Indexes: `{ email: 1 }` unique.
   enforces that even if two sign-ups race.
 - **`tokenVersion` ends sessions.** Each login token (JWT) carries the user's `tokenVersion` at
   the time it was issued. Every authenticated request compares it with the current value, so
-  incrementing it (for example after a password change) logs the user out on every device
+  incrementing it (a password change does, in the same update as the new hash) logs the user out on every device
   without keeping a list of active sessions.
 - **Preferences are embedded.** They are a few small fields that are always read with the user.
 

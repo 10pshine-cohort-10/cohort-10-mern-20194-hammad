@@ -63,23 +63,12 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
+  color: inherit;
   text-align: left;
+  text-decoration: none;
 }
 
 .item:hover,
 .item:focus-visible {
   background: var(--color-surface-2);
-}
-
-.item[aria-disabled='true'] {
-  color: var(--color-text-muted);
-  cursor: not-allowed;
-}
-
-.soon {
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-2);
-  font-size: var(--text-xs);
 }

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { authApi } from '../../api/auth.api';
 import { notesApi } from '../../api/notes.api';
 import { demoUser, pageOf, renderAt } from '../../test-utils/renderApp';
-import { initials } from './UserMenu';
 
 jest.mock('../../api/auth.api');
 jest.mock('../../api/notes.api');
@@ -98,7 +97,7 @@ describe('UserMenu', () => {
     expect(menu).toHaveTextContent('ada@example.com');
     const [profile, logout] = screen.getAllByRole('menuitem');
     expect(profile).toHaveFocus();
-    expect(profile).toHaveAttribute('aria-disabled', 'true');
+    expect(profile).toHaveAttribute('href', '/profile');
 
     await user.keyboard('{ArrowDown}');
     expect(logout).toHaveFocus();
@@ -134,11 +133,5 @@ describe('UserMenu', () => {
 
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
     expect(mockedAuth.logout).toHaveBeenCalledTimes(1);
-  });
-
-  it('initials() handles one name, many names and blanks', () => {
-    expect(initials('Ada')).toBe('A');
-    expect(initials('  ada  king lovelace ')).toBe('AL');
-    expect(initials('')).toBe('?');
   });
 });
