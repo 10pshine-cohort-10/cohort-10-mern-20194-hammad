@@ -1,4 +1,5 @@
 import type { Note, Page } from '../types/models';
+import type { NotesQuery } from '../utils/notesQuery';
 import { api } from './client';
 
 export interface NoteInput {
@@ -15,8 +16,8 @@ interface NotePayload {
 export const NOTES_PAGE_LIMIT = 100;
 
 export const notesApi = {
-  list: (page = 1, limit = NOTES_PAGE_LIMIT): Promise<Page<Note>> =>
-    api.get<Page<Note>>('/notes', { params: { page, limit } }),
+  list: (page = 1, query: NotesQuery = {}, limit = NOTES_PAGE_LIMIT): Promise<Page<Note>> =>
+    api.get<Page<Note>>('/notes', { params: { ...query, page, limit } }),
 
   get: async (id: string): Promise<Note> =>
     (await api.get<NotePayload>(`/notes/${encodeURIComponent(id)}`)).note,

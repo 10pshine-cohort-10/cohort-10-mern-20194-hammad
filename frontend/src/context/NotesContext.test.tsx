@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { notesApi } from '../api/notes.api';
 import { useNotes } from '../hooks/useNotes';
 import { apiError, buildNote, pageOf } from '../test-utils/renderApp';
+import type { NotesQuery } from '../utils/notesQuery';
 import { ToastProvider } from './ToastContext';
 import { NotesProvider } from './NotesContext';
 
@@ -32,7 +33,7 @@ describe('NotesProvider', () => {
 
     const result = await renderNotes();
 
-    expect(mockedNotes.list).toHaveBeenCalledWith(1);
+    expect(mockedNotes.list).toHaveBeenCalledWith(1, {});
     expect(result.current).toMatchObject({ status: 'ready', notes, total: 2, error: null });
   });
 
@@ -143,7 +144,7 @@ describe('NotesProvider', () => {
 
     await act(() => result.current.loadMore());
 
-    expect(mockedNotes.list).toHaveBeenLastCalledWith(2);
+    expect(mockedNotes.list).toHaveBeenLastCalledWith(2, {});
     expect(result.current.notes).toEqual([a, b, c]);
     expect(result.current.loadingMore).toBe(false);
   });
@@ -158,6 +159,81 @@ describe('NotesProvider', () => {
 
     expect(await screen.findByText('Could not load more notes. Too slow')).toBeInTheDocument();
     expect(result.current.notes).toHaveLength(1);
+  });
+
+  describe('with a query', () => {
+    function renderQuery(first: NotesQuery): {
+      result: { current: ReturnType<typeof useNotes> };
+      setQuery: (next: NotesQuery) => void;
+    } {
+      let query = first;
+      const { result, rerender } = renderHook(() => useNotes(), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <ToastProvider>
+            <NotesProvider query={query}>{children}</NotesProvider>
+          </ToastProvider>
+        ),
+      });
+      return {
+        result,
+        setQuery: (next) => {
+          query = next;
+          rerender();
+        },
+      };
+    }
+
+    it('keeps the old notes while a new query loads', async () => {
+      const [a, b] = [buildNote(), buildNote()];
+      mockedNotes.list.mockResolvedValueOnce(pageOf([a])).mockResolvedValueOnce(pageOf([b]));
+      const milk: NotesQuery = { q: 'milk' };
+      const { result, setQuery } = renderQuery({});
+      await waitFor(() => expect(result.current.notes).toEqual([a]));
+
+      setQuery(milk);
+      expect(mockedNotes.list).toHaveBeenLastCalledWith(1, milk);
+      expect(result.current).toMatchObject({ status: 'ready', notes: [a], refreshing: true });
+      expect(result.current.query).toEqual({});
+
+      await waitFor(() => expect(result.current.notes).toEqual([b]));
+      expect(result.current).toMatchObject({ query: milk, refreshing: false });
+    });
+
+    it('createNote asks the server again instead of guessing the position', async () => {
+      const match = buildNote();
+      mockedNotes.list.mockResolvedValue(pageOf([match]));
+      mockedNotes.create.mockResolvedValue(buildNote({ title: 'No match' }));
+      const { result } = renderQuery({ q: 'milk' });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      await act(() => result.current.createNote({ title: 'No match' }));
+
+      expect(mockedNotes.list).toHaveBeenCalledTimes(2);
+      expect(result.current.notes).toEqual([match]);
+    });
+
+    it('drops a "load more" answer that belongs to an older query', async () => {
+      const [a, b, late] = [buildNote(), buildNote(), buildNote()];
+      let finish: (page: ReturnType<typeof pageOf>) => void = () => undefined;
+      mockedNotes.list
+        .mockResolvedValueOnce(pageOf([a], 2))
+        .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+        .mockResolvedValueOnce(pageOf([b]));
+      const { result, setQuery } = renderQuery({});
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      let more: Promise<void> = Promise.resolve();
+      act(() => {
+        more = result.current.loadMore();
+      });
+      setQuery({ q: 'b' });
+      await waitFor(() => expect(result.current.notes).toEqual([b]));
+      await act(async () => {
+        finish(pageOf([late], 2, 2));
+        await more;
+      });
+      expect(result.current.notes).toEqual([b]);
+    });
   });
 
   it('useNotes throws outside the provider', () => {

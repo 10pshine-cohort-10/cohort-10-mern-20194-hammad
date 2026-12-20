@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { notesApi } from '../api/notes.api';
 import { ApiRequestError } from '../api/client';
 import { Modal } from '../components/common/Modal';
@@ -16,13 +16,15 @@ import type { Note } from '../types/models';
 export function NoteEditorRoute(): ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // Closing keeps the dashboard's search and filters.
+  const { search } = useLocation();
   const toast = useToast();
   const { notes, status } = useNotes();
   const [fetched, setFetched] = useState<Note | null>(null);
 
   const loaded = id ? notes.find((note) => note.id === id) : undefined;
   const close = (): void => {
-    void navigate('/');
+    void navigate({ pathname: '/', search });
   };
 
   // Not in the list (e.g. after a refresh, or beyond the loaded pages): ask the API.
@@ -41,12 +43,12 @@ export function NoteEditorRoute(): ReactElement | null {
         toast.error(
           missing ? 'That note doesn’t exist or was deleted.' : 'Could not open the note.',
         );
-        void navigate('/', { replace: true });
+        void navigate({ pathname: '/', search }, { replace: true });
       });
     return () => {
       active = false;
     };
-  }, [needsFetch, id, navigate, toast]);
+  }, [needsFetch, id, navigate, search, toast]);
 
   if (!id) return <NoteEditorModal key="new" note={null} onClose={close} />;
 

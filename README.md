@@ -24,14 +24,17 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
   again in the browser before it is shown (DOMPurify).
 - **Dashboard:** a responsive grid of note cards (pinned first, then most recently edited), a
   sidebar that becomes a drawer on small screens, loading skeletons and an empty state.
+- **Search, filter and sort:** search titles and text from the top bar (matches in titles are
+  highlighted), filter by type or colour, and sort by date or title. The search lives in the
+  URL, so a reload or a shared link keeps it.
 - **Profile:** your details and note counts, edit your name, change your password (this logs out
   your other devices) and delete your account with all its notes.
 - **Errors and logs:** one response shape for every error (`{ success: false, error: { code,
 message, details }, requestId }`), field-level validation messages with zod, and structured
   Pino logs with a request id on every line.
 
-Search, labels, archive and trash, reminders and real-time sync come in
-later steps of the roadmap.
+Labels, note colours, archive and trash, reminders and real-time sync come in later steps of
+the roadmap.
 
 ## Tech stack
 
@@ -193,7 +196,7 @@ repositories`. Every success response is `{ success: true, data }`.
 | POST   | `/api/auth/login`        | No   | Log in and start a session                                              |
 | POST   | `/api/auth/logout`       | Yes  | End the session                                                         |
 | GET    | `/api/auth/me`           | Yes  | The logged-in user                                                      |
-| GET    | `/api/notes`             | Yes  | Your notes, paged (`?page=1&limit=20`)                                  |
+| GET    | `/api/notes`             | Yes  | Your notes, paged; search, filters and sorting below                    |
 | POST   | `/api/notes`             | Yes  | Create a note (`title`, `content` as HTML)                              |
 | GET    | `/api/notes/:id`         | Yes  | One of your notes                                                       |
 | PATCH  | `/api/notes/:id`         | Yes  | Update a note's title or content                                        |
@@ -203,6 +206,18 @@ repositories`. Every success response is `{ success: true, data }`.
 | DELETE | `/api/users/me`          | Yes  | Delete your account and notes (`password`)                              |
 | GET    | `/api/users/me/stats`    | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
 | PATCH  | `/api/users/me/password` | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
+
+`GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
+
+| Parameter       | Values                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| `page`, `limit` | Page number and page size (default 1 and 20)                                    |
+| `q`             | Search text, up to 100 characters. Best matches come first unless `sort` is set |
+| `type`          | `text` or `checklist`                                                           |
+| `color`         | A palette key, such as `yellow`                                                 |
+| `label`         | A label id                                                                      |
+| `sort`          | `updated` (default), `created`, `title` or `manual`                             |
+| `order`         | `asc` or `desc`                                                                 |
 
 ## Troubleshooting
 

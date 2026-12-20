@@ -1,6 +1,7 @@
-import { useCallback, useState, type ReactElement } from 'react';
-import { Outlet } from 'react-router';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { Outlet, useSearchParams } from 'react-router';
 import { NotesProvider } from '../../context/NotesContext';
+import { parseNotesQuery } from '../../utils/notesQuery';
 import styles from './AppLayout.module.css';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -20,6 +21,10 @@ export function AppLayout(): ReactElement {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const [params] = useSearchParams();
+  const search = params.toString();
+  const query = useMemo(() => parseNotesQuery(new URLSearchParams(search)), [search]);
+
   const toggleMenu = useCallback(() => {
     if (isMobileWidth()) setDrawerOpen((open) => !open);
     else setCollapsed((value) => !value);
@@ -28,7 +33,7 @@ export function AppLayout(): ReactElement {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   return (
-    <NotesProvider>
+    <NotesProvider query={query}>
       <div className={styles.shell}>
         <a className={styles.skipLink} href="#main">
           Skip to content

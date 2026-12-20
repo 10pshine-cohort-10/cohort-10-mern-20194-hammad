@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 12 of the [roadmap](ROADMAP.md)).
+to 14 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -50,10 +50,12 @@ to 12 of the [roadmap](ROADMAP.md)).
    discarding unsaved changes; choose to keep editing, then save. Show `note.updated`.
 4. Delete the note from its card and confirm in the dialog. It disappears right away; show
    `note.deleted`.
-5. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+5. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+   match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
+   then open **Filter** and sort by title.
+6. Optional: narrow the window to show the sidebar turning into a drawer and the grid
    reflowing.
-
-6. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+7. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
    the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

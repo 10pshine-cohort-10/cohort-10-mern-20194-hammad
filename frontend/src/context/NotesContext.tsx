@@ -11,6 +11,7 @@ import {
 import { notesApi, type NoteInput } from '../api/notes.api';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
+import type { NotesQuery } from '../utils/notesQuery';
 
 export type NotesStatus = 'loading' | 'ready' | 'error';
 
@@ -21,6 +22,10 @@ export interface NotesContextValue {
   status: NotesStatus;
   error: string | null;
   loadingMore: boolean;
+  /** The search, filters and sorting that `notes` is the answer to. */
+  query: NotesQuery;
+  /** The query has changed and the new answer isn't here yet; `notes` is still the old one. */
+  refreshing: boolean;
   /** Fetches the first page again (also used by "Try again"). */
   reload: () => void;
   loadMore: () => Promise<void>;
@@ -36,10 +41,16 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong';
 }
 
-type Props = { children: ReactNode };
+const NO_QUERY: NotesQuery = {};
+
+type Props = {
+  children: ReactNode;
+  /** What to list. Pass a stable object: a new one loads the notes again. */
+  query?: NotesQuery;
+};
 
 /** The logged-in user's notes. Mounted inside the protected layout, so logout clears it. */
-export function NotesProvider({ children }: Props): ReactElement {
+export function NotesProvider({ children, query = NO_QUERY }: Props): ReactElement {
   const toast = useToast();
   const [notes, setNotes] = useState<Note[]>([]);
   const [total, setTotal] = useState(0);
@@ -47,6 +58,7 @@ export function NotesProvider({ children }: Props): ReactElement {
   const [status, setStatus] = useState<NotesStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadedQuery, setLoadedQuery] = useState(query);
   // Ignores answers to requests that a newer reload has replaced.
   const requestId = useRef(0);
 
@@ -54,20 +66,23 @@ export function NotesProvider({ children }: Props): ReactElement {
   const fetchFirstPage = useCallback(() => {
     const id = ++requestId.current;
     notesApi
-      .list(1)
+      .list(1, query)
       .then((result) => {
         if (id !== requestId.current) return;
         setNotes(result.items);
         setTotal(result.total);
         setPage(1);
+        setLoadedQuery(query);
+        setError(null);
         setStatus('ready');
       })
       .catch((err: unknown) => {
         if (id !== requestId.current) return;
+        setLoadedQuery(query);
         setError(errorMessage(err));
         setStatus('error');
       });
-  }, []);
+  }, [query]);
 
   const reload = useCallback(() => {
     setStatus('loading');
@@ -75,7 +90,8 @@ export function NotesProvider({ children }: Props): ReactElement {
     fetchFirstPage();
   }, [fetchFirstPage]);
 
-  // status starts as 'loading', so the first fetch needs no state change up front.
+  // Runs at first and whenever the query changes. status starts as 'loading'; after that the
+  // old notes stay up until the new ones arrive, so typing a search doesn't flicker.
   useEffect(() => {
     fetchFirstPage();
     const ids = requestId;
@@ -86,9 +102,12 @@ export function NotesProvider({ children }: Props): ReactElement {
   }, [fetchFirstPage]);
 
   const loadMore = useCallback(async () => {
+    const id = requestId.current;
     setLoadingMore(true);
     try {
-      const result = await notesApi.list(page + 1);
+      const result = await notesApi.list(page + 1, query);
+      // The query changed meanwhile: these notes belong to the old list.
+      if (id !== requestId.current) return;
       setNotes((current) => {
         // A note created meanwhile may already be in the list.
         const known = new Set(current.map((note) => note.id));
@@ -101,14 +120,22 @@ export function NotesProvider({ children }: Props): ReactElement {
     } finally {
       setLoadingMore(false);
     }
-  }, [page, toast]);
+  }, [page, query, toast]);
 
-  const createNote = useCallback(async (input: NoteInput) => {
-    const note = await notesApi.create(input);
-    setNotes((current) => [note, ...current]);
-    setTotal((count) => count + 1);
-    return note;
-  }, []);
+  const createNote = useCallback(
+    async (input: NoteInput) => {
+      const note = await notesApi.create(input);
+      if (Object.keys(query).length > 0) {
+        // Only the server knows whether and where it belongs in a searched or sorted list.
+        fetchFirstPage();
+      } else {
+        setNotes((current) => [note, ...current]);
+        setTotal((count) => count + 1);
+      }
+      return note;
+    },
+    [query, fetchFirstPage],
+  );
 
   const updateNote = useCallback(async (id: string, input: NoteInput) => {
     const note = await notesApi.update(id, input);
@@ -156,6 +183,8 @@ export function NotesProvider({ children }: Props): ReactElement {
       status,
       error,
       loadingMore,
+      query: loadedQuery,
+      refreshing: loadedQuery !== query,
       reload,
       loadMore,
       createNote,
@@ -168,6 +197,8 @@ export function NotesProvider({ children }: Props): ReactElement {
       status,
       error,
       loadingMore,
+      loadedQuery,
+      query,
       reload,
       loadMore,
       createNote,
