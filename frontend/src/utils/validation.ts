@@ -10,7 +10,8 @@ export type SignupField = 'name' | 'email' | 'password';
 export type PasswordChangeField = 'currentPassword' | 'newPassword' | 'confirmPassword';
 export type DeleteAccountField = 'email' | 'password';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The domain parts exclude dots, so there is only one way to match (no slow backtracking). */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 /** bcrypt only uses 72 bytes of a password. */
 const MAX_PASSWORD_BYTES = 72;
 
