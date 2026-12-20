@@ -28,7 +28,8 @@ function setup(): {
     | 'create'
     | 'findOneAndUpdate'
     | 'deleteOne'
-    | 'deleteMany',
+    | 'deleteMany'
+    | 'aggregate',
     sinon.SinonStub
   >;
   repo: ReturnType<typeof createNoteRepository>;
@@ -41,6 +42,7 @@ function setup(): {
     findOneAndUpdate: sinon.stub(),
     deleteOne: sinon.stub(),
     deleteMany: sinon.stub(),
+    aggregate: sinon.stub(),
   };
   return { model, repo: createNoteRepository(model as unknown as NoteModel) };
 }
@@ -172,6 +174,23 @@ describe('note repository', () => {
     expect(model.deleteMany).to.have.been.calledOnceWithExactly({ user: userId });
     expect(await repo.deleteAllByUser('nope')).to.equal(0);
     expect(model.deleteMany).to.have.been.calledOnce;
+  });
+
+  it('getStatsForUser() matches the owner by ObjectId and defaults to zeros', async () => {
+    const { model, repo } = setup();
+    const stats = { total: 3, pinned: 1 };
+    model.aggregate.returns({ exec: sinon.stub().resolves([stats]) });
+
+    expect(await repo.getStatsForUser(userId)).to.equal(stats);
+    const [pipeline] = model.aggregate.firstCall.args as [{ $match: { user: Types.ObjectId } }[]];
+    expect(pipeline[0]?.$match.user).to.be.instanceOf(Types.ObjectId);
+    expect(pipeline[0]?.$match.user.toString()).to.equal(userId);
+
+    model.aggregate.returns({ exec: sinon.stub().resolves([]) });
+    expect(await repo.getStatsForUser(userId)).to.include({ total: 0, labels: 0, trashed: 0 });
+    model.aggregate.resetHistory();
+    expect(await repo.getStatsForUser('nope')).to.include({ total: 0 });
+    expect(model.aggregate).to.not.have.been.called;
   });
 
   it('answers invalid ids without querying', async () => {

@@ -44,3 +44,17 @@ export interface Page<T> {
   limit: number;
   total: number;
 }
+
+/** Counts for the profile screen. Trashed notes only count towards `trashed`. */
+export interface NoteStats {
+  /** Every note outside the trash, archived ones included. */
+  total: number;
+  pinned: number;
+  archived: number;
+  trashed: number;
+  /** Different labels in use. */
+  labels: number;
+  /** Reminders that have not been sent yet. */
+  reminders: number;
+  checklists: number;
+}

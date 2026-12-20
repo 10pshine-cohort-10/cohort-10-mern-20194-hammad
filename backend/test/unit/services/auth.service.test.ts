@@ -15,9 +15,11 @@ function setup(): {
     create: sinon.stub(),
     findByEmail: sinon.stub().resolves(null),
     findById: sinon.stub().resolves(null),
+    findByIdWithPassword: sinon.stub().resolves(null),
     updateById: sinon.stub(),
     incrementTokenVersion: sinon.stub(),
     setPasswordHash: sinon.stub(),
+    changePassword: sinon.stub(),
     deleteById: sinon.stub(),
   };
   const passwords = {

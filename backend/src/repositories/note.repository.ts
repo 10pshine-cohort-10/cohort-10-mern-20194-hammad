@@ -1,6 +1,6 @@
-import { isValidObjectId } from 'mongoose';
+import { isValidObjectId, Types } from 'mongoose';
 import type { LeanNote, NoteModel } from '../models/note.model';
-import type { NoteRecord } from '../types/note';
+import type { NoteRecord, NoteStats } from '../types/note';
 
 export interface NoteContentData {
   title: string;
@@ -29,6 +29,7 @@ export interface NoteRepository {
   deleteForUser(id: string, userId: string): Promise<boolean>;
   /** Deletes every note of the user; returns how many. */
   deleteAllByUser(userId: string): Promise<number>;
+  getStatsForUser(userId: string): Promise<NoteStats>;
 }
 
 /** Maps a lean Mongoose document to plain data with string ids. The owner id is left out. */
@@ -65,6 +66,23 @@ export function toNoteRecord(doc: LeanNote): NoteRecord {
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
+}
+
+const NO_STATS: NoteStats = {
+  total: 0,
+  pinned: 0,
+  archived: 0,
+  trashed: 0,
+  labels: 0,
+  reminders: 0,
+  checklists: 0,
+};
+
+const NOT_TRASHED = { $eq: ['$trashedAt', null] };
+
+/** A $sum of the notes for which every condition holds. */
+function countWhere(...conditions: (object | string)[]): { $sum: object } {
+  return { $sum: { $cond: [{ $and: conditions }, 1, 0] } };
 }
 
 /** Every query is scoped by the owner: another user's note is simply "not found". */
@@ -119,6 +137,51 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       if (!isValidObjectId(userId)) return 0;
       const result = await NoteModel.deleteMany({ user: userId }).exec();
       return result.deletedCount;
+    },
+
+    async getStatsForUser(userId) {
+      if (!isValidObjectId(userId)) return NO_STATS;
+      const [stats] = await NoteModel.aggregate<NoteStats>([
+        // Unlike find(), aggregate() doesn't cast strings to ObjectIds.
+        { $match: { user: new Types.ObjectId(userId) } },
+        {
+          $group: {
+            _id: null,
+            total: countWhere(NOT_TRASHED),
+            pinned: countWhere(NOT_TRASHED, '$isPinned'),
+            archived: countWhere(NOT_TRASHED, '$isArchived'),
+            trashed: countWhere({ $ne: ['$trashedAt', null] }),
+            reminders: countWhere(
+              NOT_TRASHED,
+              { $ne: ['$reminderAt', null] },
+              { $eq: ['$reminderSentAt', null] },
+            ),
+            checklists: countWhere(NOT_TRASHED, { $eq: ['$type', 'checklist'] }),
+            labelSets: { $push: { $cond: [NOT_TRASHED, '$labels', []] } },
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            total: 1,
+            pinned: 1,
+            archived: 1,
+            trashed: 1,
+            reminders: 1,
+            checklists: 1,
+            labels: {
+              $size: {
+                $reduce: {
+                  input: '$labelSets',
+                  initialValue: [],
+                  in: { $setUnion: ['$$value', '$$this'] },
+                },
+              },
+            },
+          },
+        },
+      ]).exec();
+      return stats ?? NO_STATS;
     },
   };
 }
