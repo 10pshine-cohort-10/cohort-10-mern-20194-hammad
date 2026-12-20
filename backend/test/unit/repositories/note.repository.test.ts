@@ -103,6 +103,30 @@ describe('note repository', () => {
     expect(result.items.map((n) => n.id)).to.deep.equal(docs.map((d) => d._id.toString()));
   });
 
+  it('findAllByUser() falls back to a substring search when full text finds nothing', async () => {
+    const { model, repo } = setup();
+    model.find.onFirstCall().returns(fakeQuery([]));
+    model.find.onSecondCall().returns(fakeQuery([buildLeanNote()]));
+    model.countDocuments.onFirstCall().returns({ exec: sinon.stub().resolves(0) });
+    model.countDocuments.onSecondCall().returns({ exec: sinon.stub().resolves(1) });
+
+    const result = await repo.findAllByUser(userId, { page: 1, limit: 20, q: 'groc' });
+
+    const [first, second] = model.find.args.map(([filter]) => filter as Record<string, unknown>);
+    expect(first).to.have.property('$text');
+    expect(second).to.have.property('$or');
+    expect(second).to.include({ user: userId });
+    expect(result.total).to.equal(1);
+  });
+
+  it('findAllByUser() searches once when full text finds something', async () => {
+    const { model, repo } = setup();
+    model.find.returns(fakeQuery([buildLeanNote()]));
+    model.countDocuments.returns({ exec: sinon.stub().resolves(1) });
+    await repo.findAllByUser(userId, { page: 1, limit: 20, q: 'groceries' });
+    expect(model.find).to.have.been.calledOnce;
+  });
+
   it('findByIdForUser() queries by id AND owner', async () => {
     const { model, repo } = setup();
     const lean = buildLeanNote();

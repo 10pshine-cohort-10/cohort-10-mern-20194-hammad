@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../common/Icon';
 import { Logo } from '../common/Logo';
+import { SearchBar } from './SearchBar';
 import { SIDEBAR_ID } from './Sidebar';
 import styles from './Topbar.module.css';
 import { UserMenu } from './UserMenu';
@@ -30,17 +31,7 @@ export function Topbar({ onToggleMenu, menuExpanded }: Props): ReactElement {
         <Logo size={32} />
       </Link>
 
-      {/* Search arrives in step 14; the box is here so the layout doesn't shift then. */}
-      <div className={styles.search}>
-        <Icon name="search" size={18} className={styles.searchIcon} />
-        <input
-          type="search"
-          className={styles.searchInput}
-          placeholder="Search (coming soon)"
-          aria-label="Search notes (coming soon)"
-          disabled
-        />
-      </div>
+      <SearchBar />
 
       <UserMenu />
     </header>

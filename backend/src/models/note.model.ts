@@ -3,6 +3,22 @@ import { Schema, model, type Model, type Types } from 'mongoose';
 export const NOTE_TYPES = ['text', 'checklist'] as const;
 export const ATTACHMENT_KINDS = ['image', 'file'] as const;
 
+/** Palette keys. The colour picker arrives in step 17; until then every note is 'default'. */
+export const NOTE_COLORS = [
+  'default',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+  'brown',
+  'gray',
+] as const;
+
+export type NoteColor = (typeof NOTE_COLORS)[number];
 export type NoteType = (typeof NOTE_TYPES)[number];
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 

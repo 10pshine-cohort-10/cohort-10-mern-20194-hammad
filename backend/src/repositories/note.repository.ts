@@ -1,6 +1,13 @@
 import { isValidObjectId, Types } from 'mongoose';
 import type { LeanNote, NoteModel } from '../models/note.model';
 import type { NoteRecord, NoteStats } from '../types/note';
+import {
+  buildNoteFilter,
+  buildNoteSort,
+  searchModeFor,
+  type NoteListOptions,
+  type SearchMode,
+} from './noteQuery';
 
 export interface NoteContentData {
   title: string;
@@ -14,10 +21,10 @@ export interface Pagination {
 }
 
 export interface NoteRepository {
-  /** The user's active notes (not archived, not trashed), pinned first, newest first. */
+  /** The user's active notes matching the options; pinned first, newest first by default. */
   findAllByUser(
     userId: string,
-    pagination: Pagination,
+    options: Pagination & NoteListOptions,
   ): Promise<{ items: NoteRecord[]; total: number }>;
   findByIdForUser(id: string, userId: string): Promise<NoteRecord | null>;
   create(userId: string, data: NoteContentData): Promise<NoteRecord>;
@@ -68,6 +75,9 @@ export function toNoteRecord(doc: LeanNote): NoteRecord {
   };
 }
 
+/** Titles in dictionary order: "apple" before "Banana", "Note 2" before "Note 10". */
+const TITLE_COLLATION = { locale: 'en', strength: 2, numericOrdering: true };
+
 const NO_STATS: NoteStats = {
   total: 0,
   pinned: 0,
@@ -88,19 +98,30 @@ function countWhere(...conditions: (object | string)[]): { $sum: object } {
 /** Every query is scoped by the owner: another user's note is simply "not found". */
 export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
   return {
-    async findAllByUser(userId, { page, limit }) {
+    async findAllByUser(userId, { page, limit, ...options }) {
       if (!isValidObjectId(userId)) return { items: [], total: 0 };
-      const filter = { user: userId, isArchived: false, trashedAt: null };
-      const [docs, total] = await Promise.all([
-        NoteModel.find(filter)
-          .sort({ isPinned: -1, updatedAt: -1, _id: -1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .lean<LeanNote[]>()
-          .exec(),
-        NoteModel.countDocuments(filter).exec(),
-      ]);
-      return { items: docs.map(toNoteRecord), total };
+
+      const run = async (mode: SearchMode): Promise<{ items: NoteRecord[]; total: number }> => {
+        const filter = buildNoteFilter(userId, options, mode);
+        const found = NoteModel.find(filter);
+        if (options.sort === 'title') found.collation(TITLE_COLLATION);
+        const [docs, total] = await Promise.all([
+          found
+            .sort(buildNoteSort(options, mode))
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean<LeanNote[]>()
+            .exec(),
+          NoteModel.countDocuments(filter).exec(),
+        ]);
+        return { items: docs.map(toNoteRecord), total };
+      };
+
+      const mode = searchModeFor(options.q);
+      const result = await run(mode);
+      // Full-text search only finds whole words: while the user is still typing one ("groc"),
+      // look for the letters instead.
+      return mode === 'text' && result.total === 0 ? run('substring') : result;
     },
 
     async findByIdForUser(id, userId) {

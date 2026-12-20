@@ -44,6 +44,19 @@ export interface User {
   updatedAt: string;
 }
 
+export type NoteColor =
+  | 'default'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'brown'
+  | 'gray';
+
 export type NoteType = 'text' | 'checklist';
 
 export interface ChecklistItem {

@@ -186,4 +186,99 @@ describe('Notes API (integration)', () => {
       location: 'query',
     });
   });
+
+  describe('search, filters and sorting', () => {
+    before(async () => {
+      // Text search needs its index.
+      await Note.init();
+    });
+
+    async function titles(
+      agent: ReturnType<typeof request.agent>,
+      query: Record<string, string>,
+    ): Promise<string[]> {
+      const res = await agent.get('/api/notes').query(query).expect(200);
+      const { items, total } = (res.body as ListBody).data;
+      expect(total).to.equal(items.length);
+      return items.map((note) => note.title);
+    }
+
+    it('finds words in titles and text, best match first, and only the user’s notes', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      await createNote(agent, { title: 'Groceries', content: '<p>rice and milk</p>' });
+      await createNote(agent, { title: 'Milk prices', content: '<p>going up</p>' });
+      await createNote(agent, { title: 'Trip' });
+      await createNote(other, { title: 'Milk of someone else' });
+
+      expect(await titles(agent, { q: 'MILK' })).to.deep.equal(['Milk prices', 'Groceries']);
+      expect(await titles(agent, { q: 'price' })).to.deep.equal(['Milk prices']);
+      expect(await titles(agent, { q: 'nothing' })).to.deep.equal([]);
+    });
+
+    it('finds unfinished words and short searches, taking regex characters literally', async () => {
+      const agent = await loggedInAgent();
+      await createNote(agent, { title: 'Groceries' });
+      await createNote(agent, { title: 'C++ (advanced)' });
+      await createNote(agent, { title: 'Cab' });
+
+      expect(await titles(agent, { q: 'groc' })).to.deep.equal(['Groceries']);
+      expect(await titles(agent, { q: 'ab' })).to.deep.equal(['Cab']);
+      expect(await titles(agent, { q: '+' })).to.deep.equal(['C++ (advanced)']);
+      expect(await titles(agent, { q: '.*' })).to.deep.equal([]);
+      expect(await titles(agent, { q: '(' })).to.deep.equal(['C++ (advanced)']);
+    });
+
+    it('filters by type, colour and label, also together with a search', async () => {
+      const agent = await loggedInAgent();
+      const label = newId();
+      const plain = await createNote(agent, { title: 'plan a' });
+      const red = await createNote(agent, { title: 'plan b' });
+      const list = await createNote(agent, { title: 'plan c' });
+      await Note.updateOne({ _id: red.id }, { color: 'red', labels: [label] });
+      await Note.updateOne({ _id: list.id }, { type: 'checklist', color: 'red' });
+
+      expect(await titles(agent, { color: 'red', sort: 'title' })).to.deep.equal([
+        'plan b',
+        'plan c',
+      ]);
+      expect(await titles(agent, { label })).to.deep.equal(['plan b']);
+      expect(await titles(agent, { q: 'plan', type: 'text', color: 'default' })).to.deep.equal([
+        plain.title,
+      ]);
+      expect(await titles(agent, { q: 'plan', color: 'blue' })).to.deep.equal([]);
+    });
+
+    it('sorts by title without regard to case, pinned notes first, also in a search', async () => {
+      const agent = await loggedInAgent();
+      await createNote(agent, { title: 'banana note' });
+      await createNote(agent, { title: 'Cherry note' });
+      await createNote(agent, { title: 'apple note' });
+      const pinned = await createNote(agent, { title: 'zebra note' });
+      await Note.updateOne({ _id: pinned.id }, { isPinned: true });
+
+      const sorted = ['zebra note', 'apple note', 'banana note', 'Cherry note'];
+      expect(await titles(agent, { sort: 'title' })).to.deep.equal(sorted);
+      expect(await titles(agent, { q: 'note', sort: 'title' })).to.deep.equal(sorted);
+      expect(await titles(agent, { sort: 'title', order: 'desc' })).to.deep.equal([
+        'zebra note',
+        'Cherry note',
+        'banana note',
+        'apple note',
+      ]);
+      expect(await titles(agent, { sort: 'created', order: 'asc' })).to.deep.equal([
+        'zebra note',
+        'banana note',
+        'Cherry note',
+        'apple note',
+      ]);
+    });
+
+    it('rejects unknown options and operators', async () => {
+      const agent = await loggedInAgent();
+      for (const query of ['sort=password', 'color=%23fff', 'q[$ne]=x', 'label=work']) {
+        await agent.get(`/api/notes?${query}`).expect(400);
+      }
+    });
+  });
 });

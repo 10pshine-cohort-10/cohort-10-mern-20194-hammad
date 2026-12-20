@@ -32,9 +32,10 @@ describe('note service', () => {
     const items = [buildNoteRecord()];
     notes.findAllByUser.resolves({ items, total: 41 });
 
-    const page = await service.list(userId, { page: 2, limit: 20 });
+    const query = { page: 2, limit: 20, q: 'milk', sort: 'title' as const };
+    const page = await service.list(userId, query);
 
-    expect(notes.findAllByUser).to.have.been.calledOnceWithExactly(userId, { page: 2, limit: 20 });
+    expect(notes.findAllByUser).to.have.been.calledOnceWithExactly(userId, query);
     expect(page).to.deep.equal({ items, page: 2, limit: 20, total: 41 });
   });
 

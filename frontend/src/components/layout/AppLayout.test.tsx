@@ -44,7 +44,7 @@ describe('AppLayout', () => {
     expect(nav).toContainElement(screen.getByRole('link', { name: 'Notes' }));
     expect(screen.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: /Search notes/ })).toBeDisabled();
+    expect(screen.getByRole('searchbox', { name: 'Search notes' })).toBeEnabled();
   });
 
   it('collapses and expands the sidebar on desktop', async () => {

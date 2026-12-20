@@ -20,8 +20,10 @@ describe('notesApi', () => {
       params: { page: 1, limit: NOTES_PAGE_LIMIT },
     });
 
-    await notesApi.list(3, 10);
-    expect(mockedApi.get).toHaveBeenLastCalledWith('/notes', { params: { page: 3, limit: 10 } });
+    await notesApi.list(3, { q: 'a&b', sort: 'title' }, 10);
+    expect(mockedApi.get).toHaveBeenLastCalledWith('/notes', {
+      params: { q: 'a&b', sort: 'title', page: 3, limit: 10 },
+    });
   });
 
   it('get, create and update unwrap { note }', async () => {
