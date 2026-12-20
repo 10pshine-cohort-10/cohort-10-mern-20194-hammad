@@ -49,6 +49,11 @@
   outline: none;
 }
 
+/* Edge adds its own reveal icon to password fields; PasswordInput has a Show button. */
+.input::-ms-reveal {
+  display: none;
+}
+
 .input::placeholder {
   color: var(--color-text-muted);
   opacity: 0.7;

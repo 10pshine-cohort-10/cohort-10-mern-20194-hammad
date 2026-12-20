@@ -18,6 +18,7 @@ function setup(): {
     updateForUser: sinon.stub(),
     deleteForUser: sinon.stub(),
     deleteAllByUser: sinon.stub(),
+    getStatsForUser: sinon.stub(),
   };
   return { notes, service: createNoteService({ notes }) };
 }

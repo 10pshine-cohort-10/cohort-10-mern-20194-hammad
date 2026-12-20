@@ -5,6 +5,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 // The editor (TipTap) is the biggest part of the app; load it only when a note is opened.
 const NoteEditorRoute = lazy(() =>
@@ -27,6 +28,7 @@ export function App(): ReactElement {
             <Route path="notes/new" element={editor} />
             <Route path="notes/:id" element={editor} />
           </Route>
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>
       <Route element={<GuestRoute />}>

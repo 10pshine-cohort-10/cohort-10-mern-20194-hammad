@@ -161,6 +161,40 @@ describe('user repository', () => {
     expect(model.updateOne).to.not.have.been.called;
   });
 
+  it('findByIdWithPassword() selects and returns the hash', async () => {
+    const lean = buildLeanUser();
+    const query = fakeQuery(lean);
+    model.findById.returns(query);
+
+    const found = await repo.findByIdWithPassword(lean._id.toString());
+
+    expect(query.select).to.have.been.calledOnceWithExactly('+passwordHash');
+    expect(found?.passwordHash).to.equal(lean.passwordHash);
+
+    model.findById.returns(fakeQuery(null));
+    expect(await repo.findByIdWithPassword(newId())).to.equal(null);
+    expect(await repo.findByIdWithPassword('bad')).to.equal(null);
+  });
+
+  it('changePassword() sets the hash and bumps the tokenVersion in one update', async () => {
+    const lean = buildLeanUser({ tokenVersion: 2 });
+    model.findByIdAndUpdate.returns(fakeQuery(lean));
+
+    const updated = await repo.changePassword(lean._id.toString(), 'new-hash');
+
+    expect(model.findByIdAndUpdate).to.have.been.calledOnceWithExactly(
+      lean._id.toString(),
+      { $set: { passwordHash: 'new-hash' }, $inc: { tokenVersion: 1 } },
+      { returnDocument: 'after' },
+    );
+    expect(updated?.tokenVersion).to.equal(2);
+    expect(updated).to.not.have.property('passwordHash');
+
+    model.findByIdAndUpdate.returns(fakeQuery(null));
+    expect(await repo.changePassword(newId(), 'h')).to.equal(null);
+    expect(await repo.changePassword('bad', 'h')).to.equal(null);
+  });
+
   it('deleteById() reports whether a user was deleted', async () => {
     const id = newId();
     model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 1 }) });

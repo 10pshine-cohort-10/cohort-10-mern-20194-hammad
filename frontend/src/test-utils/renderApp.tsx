@@ -5,7 +5,7 @@ import { App } from '../App';
 import { ApiRequestError } from '../api/client';
 import { AuthProvider } from '../context/AuthContext';
 import { ToastProvider } from '../context/ToastContext';
-import type { ApiErrorDetail, Note, Page, User } from '../types/models';
+import type { ApiErrorDetail, Note, NoteStats, Page, User } from '../types/models';
 
 export const demoUser: User = {
   id: 'u1',
@@ -41,6 +41,19 @@ export function buildNote(overrides: Partial<Note> = {}): Note {
     attachments: [],
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function buildStats(overrides: Partial<NoteStats> = {}): NoteStats {
+  return {
+    total: 0,
+    pinned: 0,
+    archived: 0,
+    trashed: 0,
+    labels: 0,
+    reminders: 0,
+    checklists: 0,
     ...overrides,
   };
 }

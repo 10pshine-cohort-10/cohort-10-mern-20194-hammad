@@ -25,6 +25,11 @@ export interface AuthServiceDeps {
 /** One message for unknown email and wrong password, so login can't reveal who has an account. */
 export const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
 
+/** A valid session whose account was deleted in the meantime. */
+export function accountGoneError(): UnauthorizedError {
+  return new UnauthorizedError('Your account no longer exists', 'USER_NOT_FOUND');
+}
+
 export function createAuthService({ users, passwords, tokens }: AuthServiceDeps): AuthService {
   // Compared against when the email is unknown, so both failures take about as long.
   let dummyHash: Promise<string> | undefined;
@@ -56,7 +61,7 @@ export function createAuthService({ users, passwords, tokens }: AuthServiceDeps)
 
     async getCurrentUser(userId) {
       const user = await users.findById(userId);
-      if (!user) throw new UnauthorizedError('Your account no longer exists', 'USER_NOT_FOUND');
+      if (!user) throw accountGoneError();
       return toPublicUser(user);
     },
   };

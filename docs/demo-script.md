@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 11 of the [roadmap](ROADMAP.md)).
+to 12 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -52,6 +52,9 @@ to 11 of the [roadmap](ROADMAP.md)).
    `note.deleted`.
 5. Optional: narrow the window to show the sidebar turning into a drawer and the grid
    reflowing.
+
+6. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+   the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)
 

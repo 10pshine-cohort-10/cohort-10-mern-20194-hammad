@@ -84,6 +84,17 @@ export interface Note {
   updatedAt: string;
 }
 
+/** Counts for the profile screen. Trashed notes only count towards `trashed`. */
+export interface NoteStats {
+  total: number;
+  pinned: number;
+  archived: number;
+  trashed: number;
+  labels: number;
+  reminders: number;
+  checklists: number;
+}
+
 /** One page of a list: { items, page, limit, total }. */
 export interface Page<T> {
   items: T[];

@@ -1,15 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
+import { initials } from '../../utils/initials';
 import { Icon } from '../common/Icon';
 import styles from './UserMenu.module.css';
-
-/** "Ada Lovelace" -> "AL"; one name -> its first letter. */
-export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? '?';
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
-  return (first + last).toUpperCase();
-}
 
 /** The avatar button and its menu (Profile, Log out), following the WAI-ARIA menu button pattern. */
 export function UserMenu(): ReactElement {
@@ -87,18 +81,16 @@ export function UserMenu(): ReactElement {
             <span className={styles.email}>{user?.email}</span>
           </li>
           <li role="none">
-            {/* The profile screen arrives in step 12. */}
-            <button
-              type="button"
+            <Link
+              to="/profile"
               role="menuitem"
               className={styles.item}
-              aria-disabled="true"
               tabIndex={-1}
-              title="Coming soon"
+              onClick={() => setOpen(false)}
             >
               <Icon name="user" size={18} />
-              Profile <span className={styles.soon}>soon</span>
-            </button>
+              Profile
+            </Link>
           </li>
           <li role="none">
             <button

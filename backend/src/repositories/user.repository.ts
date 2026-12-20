@@ -18,13 +18,17 @@ export type UpdateUserData = Partial<{
 
 export interface UserRepository {
   create(data: CreateUserData): Promise<UserRecord>;
-  /** The only method that returns the password hash: use it for login only. */
+  /** Returns the password hash: use it only to check a password. */
   findByEmail(email: string): Promise<UserWithPassword | null>;
   findById(id: string): Promise<UserRecord | null>;
+  /** Returns the password hash: use it only to check a password. */
+  findByIdWithPassword(id: string): Promise<UserWithPassword | null>;
   updateById(id: string, update: UpdateUserData): Promise<UserRecord | null>;
   incrementTokenVersion(id: string): Promise<UserRecord | null>;
   /** Replaces the password hash. Returns false if there is no such user. */
   setPasswordHash(id: string, passwordHash: string): Promise<boolean>;
+  /** Replaces the password hash and ends every session, in one atomic update. */
+  changePassword(id: string, passwordHash: string): Promise<UserRecord | null>;
   deleteById(id: string): Promise<boolean>;
 }
 
@@ -82,6 +86,12 @@ export function createUserRepository(UserModel: UserModel): UserRepository {
       return doc ? toUserRecord(doc) : null;
     },
 
+    async findByIdWithPassword(id) {
+      if (!isValidObjectId(id)) return null;
+      const doc = await UserModel.findById(id).select('+passwordHash').lean<LeanUser>().exec();
+      return doc ? { ...toUserRecord(doc), passwordHash: doc.passwordHash } : null;
+    },
+
     async updateById(id, update) {
       if (!isValidObjectId(id)) return null;
       const doc = await UserModel.findByIdAndUpdate(id, update, {
@@ -109,6 +119,18 @@ export function createUserRepository(UserModel: UserModel): UserRepository {
       if (!isValidObjectId(id)) return false;
       const result = await UserModel.updateOne({ _id: id }, { $set: { passwordHash } }).exec();
       return result.matchedCount === 1;
+    },
+
+    async changePassword(id, passwordHash) {
+      if (!isValidObjectId(id)) return null;
+      const doc = await UserModel.findByIdAndUpdate(
+        id,
+        { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+        { returnDocument: 'after' },
+      )
+        .lean<LeanUser>()
+        .exec();
+      return doc ? toUserRecord(doc) : null;
     },
 
     async deleteById(id) {
