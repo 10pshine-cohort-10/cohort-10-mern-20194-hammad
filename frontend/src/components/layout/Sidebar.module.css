@@ -1,0 +1,111 @@
+.sidebar {
+  flex-shrink: 0;
+  width: 15rem;
+  padding: var(--space-3) var(--space-2);
+  transition: width var(--duration-normal) var(--ease);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.active,
+.active:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* Desktop, collapsed: icons only. */
+.collapsed {
+  width: 4.5rem;
+}
+
+.collapsed .link {
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+
+.collapsed .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.backdrop {
+  display: none;
+}
+
+/* Mobile: a drawer that slides in over the page. */
+@media (max-width: 767px) {
+  .sidebar,
+  .collapsed {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-modal);
+    width: min(17rem, 85vw);
+    padding-top: var(--space-6);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform var(--duration-normal) var(--ease),
+      visibility var(--duration-normal);
+  }
+
+  .open {
+    transform: none;
+    visibility: visible;
+  }
+
+  .collapsed .link {
+    justify-content: flex-start;
+    padding: 0 var(--space-4);
+    border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  }
+
+  .collapsed .label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-modal) - 1);
+    background: var(--color-backdrop);
+  }
+}
