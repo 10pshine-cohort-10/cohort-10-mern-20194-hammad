@@ -1,0 +1,117 @@
+// Shapes shared with the backend API (see backend/src/types). Keep them in step.
+
+/** Every successful API response: { success: true, data }. */
+export interface ApiSuccess<T> {
+  success: true;
+  data: T;
+}
+
+export interface ApiErrorDetail {
+  field?: string;
+  location?: 'body' | 'query' | 'params';
+  message: string;
+}
+
+/** Every failed API response body: { success: false, error, requestId }. */
+export interface ApiErrorBody {
+  success: false;
+  error: { code: string; message: string; details: ApiErrorDetail[] };
+  requestId?: string;
+}
+
+/** An API failure as the app sees it, whether the server answered or not. */
+export interface ApiError {
+  /** The server's error code, or NETWORK_ERROR / TIMEOUT / UNKNOWN_ERROR. */
+  code: string;
+  message: string;
+  details: ApiErrorDetail[];
+  /** HTTP status; 0 when no response arrived. */
+  status: number;
+  requestId?: string;
+}
+
+export type Theme = 'light' | 'dark' | 'system';
+export type ViewMode = 'grid' | 'list';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  preferences: { theme: Theme; viewMode: ViewMode };
+  isVerified: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NoteColor =
+  | 'default'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'brown'
+  | 'gray';
+
+export type NoteType = 'text' | 'checklist';
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  isChecked: boolean;
+  position: number;
+}
+
+export interface Attachment {
+  id: string;
+  url: string;
+  kind: 'image' | 'file';
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+/** A note as the API sends it (backend/src/types/note.ts). Dates are ISO strings. */
+export interface Note {
+  id: string;
+  title: string;
+  /** Sanitized HTML. Render it only through utils/sanitizeHtml.ts. */
+  content: string;
+  contentText: string;
+  type: NoteType;
+  checklist: ChecklistItem[];
+  color: string;
+  labels: string[];
+  isPinned: boolean;
+  isArchived: boolean;
+  trashedAt: string | null;
+  position: number;
+  reminderAt: string | null;
+  reminderSentAt: string | null;
+  attachments: Attachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Counts for the profile screen. Trashed notes only count towards `trashed`. */
+export interface NoteStats {
+  total: number;
+  pinned: number;
+  archived: number;
+  trashed: number;
+  labels: number;
+  reminders: number;
+  checklists: number;
+}
+
+/** One page of a list: { items, page, limit, total }. */
+export interface Page<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+}
