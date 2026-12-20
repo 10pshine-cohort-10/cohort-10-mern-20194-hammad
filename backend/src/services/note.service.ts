@@ -40,9 +40,9 @@ function isEmpty(title: string, contentText: string): boolean {
 
 export function createNoteService({ notes }: NoteServiceDeps): NoteService {
   return {
-    async list(userId, { page, limit }) {
-      const { items, total } = await notes.findAllByUser(userId, { page, limit });
-      return { items, page, limit, total };
+    async list(userId, query) {
+      const { items, total } = await notes.findAllByUser(userId, query);
+      return { items, page: query.page, limit: query.limit, total };
     },
 
     async get(userId, noteId) {

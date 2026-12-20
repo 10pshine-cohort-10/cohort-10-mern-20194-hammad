@@ -46,4 +46,32 @@ describe('note schemas', () => {
     expect(listNotesQuerySchema.safeParse({ limit: '101' }).success).to.equal(false);
     expect(listNotesQuerySchema.safeParse({ page: '0' }).success).to.equal(false);
   });
+
+  it('list: accepts search, filters and sorting; a blank search means none', () => {
+    const label = 'a'.repeat(24);
+    const query = { q: '  milk ', color: 'red', type: 'checklist', label, sort: 'title' };
+    expect(listNotesQuerySchema.parse({ ...query, order: 'desc' })).to.deep.equal({
+      ...query,
+      q: 'milk',
+      order: 'desc',
+      page: 1,
+      limit: 20,
+    });
+    expect(listNotesQuerySchema.parse({ q: '   ' }).q).to.equal(undefined);
+  });
+
+  for (const bad of [
+    { q: 'x'.repeat(101) },
+    { q: ['a', 'b'] },
+    { q: { $ne: '' } },
+    { color: '#fff' },
+    { type: 'video' },
+    { label: 'work' },
+    { sort: 'password' },
+    { order: 'up' },
+  ]) {
+    it(`list: rejects ${JSON.stringify(bad).slice(0, 30)}`, () => {
+      expect(listNotesQuerySchema.safeParse(bad).success).to.equal(false);
+    });
+  }
 });

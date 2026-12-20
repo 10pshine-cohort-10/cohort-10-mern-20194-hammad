@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from '../models/note.model';
-import { paginationQuerySchema } from './common.schemas';
+import {
+  MAX_CONTENT_LENGTH,
+  MAX_TITLE_LENGTH,
+  NOTE_COLORS,
+  NOTE_TYPES,
+} from '../models/note.model';
+import { NOTE_SORTS, SORT_ORDERS } from '../repositories/noteQuery';
+import { objectIdSchema, paginationQuerySchema } from './common.schemas';
 
 const titleSchema = z
   .string({ error: 'Title must be text' })
@@ -24,7 +30,22 @@ export const updateNoteBodySchema = z
     error: 'Send a title or content to update',
   });
 
-export const listNotesQuerySchema = paginationQuerySchema;
+export const MAX_SEARCH_LENGTH = 100;
+
+export const listNotesQuerySchema = paginationQuerySchema.extend({
+  /** Search text. Blank means no search. */
+  q: z
+    .string({ error: 'Search must be text' })
+    .trim()
+    .max(MAX_SEARCH_LENGTH, `Search must be at most ${MAX_SEARCH_LENGTH} characters`)
+    .transform((value) => value || undefined)
+    .optional(),
+  color: z.enum(NOTE_COLORS).optional(),
+  type: z.enum(NOTE_TYPES).optional(),
+  label: objectIdSchema.optional(),
+  sort: z.enum(NOTE_SORTS).optional(),
+  order: z.enum(SORT_ORDERS).optional(),
+});
 
 export type CreateNoteBody = z.infer<typeof createNoteBodySchema>;
 export type UpdateNoteBody = z.infer<typeof updateNoteBodySchema>;
