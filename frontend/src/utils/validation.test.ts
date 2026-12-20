@@ -15,6 +15,8 @@ describe('validation', () => {
       ['   ', 'Email is required'],
       ['not-an-email', 'Enter a valid email address'],
       ['a@b', 'Enter a valid email address'],
+      ['a@b..io', 'Enter a valid email address'],
+      ['a@b.io.', 'Enter a valid email address'],
       [`${'a'.repeat(250)}@b.io`, 'Email is too long'],
     ])('rejects %j', (email, message) => {
       expect(validateEmail(email)).toBe(message);
@@ -22,6 +24,7 @@ describe('validation', () => {
 
     it('accepts a normal address, ignoring surrounding spaces', () => {
       expect(validateEmail('  ada@example.com ')).toBeUndefined();
+      expect(validateEmail('ada.l@mail.example.co.uk')).toBeUndefined();
     });
   });
 

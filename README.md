@@ -35,12 +35,12 @@ later steps of the roadmap.
 
 ## Tech stack
 
-| Area     | Tools                                                                                           |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html             |
-| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                |
-| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library |
-| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit        |
+| Area     | Tools                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html                 |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                    |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library     |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube |
 
 ## Prerequisites
 
@@ -100,16 +100,17 @@ later steps of the roadmap.
 
 ## Scripts (from the repo root)
 
-| Command                 | What it does                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `npm run dev`           | Runs backend (tsx watch) and frontend (Vite) together                             |
-| `npm run seed`          | Creates or resets the demo account and its notes                                  |
-| `npm run build`         | Builds the backend to `backend/dist` and the frontend to `frontend/dist`          |
-| `npm run typecheck`     | Type-checks both workspaces                                                       |
-| `npm run lint`          | Lints both workspaces                                                             |
-| `npm run format`        | Formats the repo with Prettier (`format:check` only checks)                       |
-| `npm test`              | Runs backend then frontend tests                                                  |
-| `npm run test:coverage` | Tests with coverage (`backend/coverage/lcov.info`, `frontend/coverage/lcov.info`) |
+| Command                                          | What it does                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `npm run dev`                                    | Runs backend (tsx watch) and frontend (Vite) together                             |
+| `npm run seed`                                   | Creates or resets the demo account and its notes                                  |
+| `npm run build`                                  | Builds the backend to `backend/dist` and the frontend to `frontend/dist`          |
+| `npm run typecheck`                              | Type-checks both workspaces                                                       |
+| `npm run lint`                                   | Lints both workspaces                                                             |
+| `npm run format`                                 | Formats the repo with Prettier (`format:check` only checks)                       |
+| `npm test`                                       | Runs backend then frontend tests                                                  |
+| `npm run test:coverage`                          | Tests with coverage (`backend/coverage/lcov.info`, `frontend/coverage/lcov.info`) |
+| `npm run sonar:up` / `sonar:scan` / `sonar:down` | SonarQube: start, scan, stop (see Code quality)                                   |
 
 To run one side only: `npm test -w backend` or `npm test -w frontend`. After a build,
 `npm start -w backend` serves the compiled API.
@@ -128,6 +129,28 @@ To run one side only: `npm test -w backend` or `npm test -w frontend`. After a b
 - **Coverage target:** 80% or more on both sides.
 - **CI:** `.github/workflows/ci.yml` runs typecheck, lint, format check, tests with coverage and
   the build on every pull request and every push to `main`.
+
+## Code quality (SonarQube)
+
+[SonarQube Community Build](https://www.sonarsource.com/open-source-editions/sonarqube-community-edition/)
+runs locally in Docker and checks both workspaces for bugs, vulnerabilities, code smells,
+duplication and test coverage. It needs Docker Desktop with at least 4 GB of memory.
+
+1. **Start it:** `npm run sonar:up`, wait a minute or two, then open <http://localhost:9000>.
+2. **First time only:** log in with `admin` / `admin` and choose a new password.
+3. **First time only, create a token:** avatar > _My Account_ > _Security_ > _Generate Tokens_,
+   type _Global Analysis Token_. Save it as a user environment variable named `SONAR_TOKEN`.
+   Never commit it.
+4. **Scan:** `npm run sonar:scan` runs the tests with coverage, then the scanner, and fails if the
+   Quality Gate fails. On macOS or Linux run `bash scripts/sonar-scan.sh` instead.
+5. **Read the results:** <http://localhost:9000/dashboard?id=inkwell-notes>.
+6. **Stop it:** `npm run sonar:down`. The results are kept for next time.
+
+| Setting         | Value                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- |
+| Quality Profile | _Sonar way_ for TypeScript and JavaScript (cognitive complexity limit 15, rule S3776) |
+| Quality Gate    | _Sonar way_                                                                           |
+| Configuration   | `sonar-project.properties` and `docker-compose.sonar.yml`                             |
 
 ## Project structure
 
