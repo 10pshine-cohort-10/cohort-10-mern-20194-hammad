@@ -16,7 +16,7 @@ import { durationToMs } from './utils/duration';
 import { createTokenService } from './utils/jwt';
 import { createPasswordHasher } from './utils/password';
 
-/** Everything the routers need, wired together once. The only place that picks real models. */
+/** Everything the routers need, wired together once, with the real models. */
 export interface Container {
   requireAuth: RequestHandler;
   authController: AuthController;
@@ -44,7 +44,9 @@ export function createContainer(): Container {
   return {
     requireAuth: createRequireAuth({ tokens, users }),
     authController: createAuthController({ authService, cookie }),
-    noteController: createNoteController({ noteService: createNoteService({ notes }) }),
+    noteController: createNoteController({
+      noteService: createNoteService({ notes, trashRetentionDays: env.TRASH_RETENTION_DAYS }),
+    }),
     userController: createUserController({
       userService: createUserService({ users, notes, passwords, tokens }),
       cookie,

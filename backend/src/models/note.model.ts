@@ -115,6 +115,8 @@ const noteSchema = new Schema<INote, NoteModel>(
 
 // The dashboard query: one user's active/archived/trashed notes, pinned first, in order.
 noteSchema.index({ user: 1, isArchived: 1, trashedAt: 1, isPinned: -1, position: 1 });
+// The nightly trash purge, which looks across all users (step 15).
+noteSchema.index({ trashedAt: 1 });
 // Due reminders (step 20).
 noteSchema.index({ user: 1, reminderAt: 1 });
 // Notes with a label (step 18).

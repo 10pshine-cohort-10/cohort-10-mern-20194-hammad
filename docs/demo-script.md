@@ -48,8 +48,8 @@ to 14 of the [roadmap](ROADMAP.md)).
    in the terminal.
 3. Open the note again, change a line, then press **Cancel** (or `Esc`). The app asks before
    discarding unsaved changes; choose to keep editing, then save. Show `note.updated`.
-4. Delete the note from its card and confirm in the dialog. It disappears right away; show
-   `note.deleted`.
+4. Delete the note from its card and confirm in the dialog. It disappears right away and goes
+   to the trash; show `note.trashed`.
 5. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
    match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
    then open **Filter** and sort by title.

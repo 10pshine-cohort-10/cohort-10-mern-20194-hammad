@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import { Note } from '../../src/models/note.model';
+import { createNoteRepository } from '../../src/repositories/note.repository';
 import type { ApiErrorBody, ApiSuccess } from '../../src/types/api';
 import type { NoteRecord, Page } from '../../src/types/note';
 import { buildRegisterInput, newId } from '../helpers/factories';
@@ -38,13 +39,16 @@ describe('Notes API (integration)', () => {
       await request(app).get(`/api/notes/${id}`),
       await request(app).patch(`/api/notes/${id}`).send({ title: 'x' }),
       await request(app).delete(`/api/notes/${id}`),
+      await request(app).patch(`/api/notes/${id}/pin`).send({ isPinned: true }),
+      await request(app).patch(`/api/notes/${id}/restore`),
+      await request(app).delete('/api/notes/trash'),
     ]) {
       expect(res.status).to.equal(401);
       expect((res.body as ApiErrorBody).error.code).to.equal('AUTH_REQUIRED');
     }
   });
 
-  it('create -> get -> update -> list -> delete -> get 404', async () => {
+  it('create -> get -> update -> list -> trash -> delete for good -> get 404', async () => {
     const agent = await loggedInAgent();
 
     const created = await createNote(agent, {
@@ -77,8 +81,9 @@ describe('Notes API (integration)', () => {
     expect((list.body as ListBody).data).to.include({ page: 1, limit: 20, total: 1 });
     expect((list.body as ListBody).data.items[0]?.id).to.equal(created.id);
 
-    const deleted = await agent.delete(`/api/notes/${created.id}`).expect(200);
-    expect(deleted.body).to.deep.equal({ success: true, data: null });
+    const trashed = await agent.delete(`/api/notes/${created.id}`).expect(200);
+    expect(trashed.body).to.deep.equal({ success: true, data: null });
+    await agent.delete(`/api/notes/${created.id}/permanent`).expect(200);
 
     const gone = await agent.get(`/api/notes/${created.id}`).expect(404);
     expect((gone.body as ApiErrorBody).error.code).to.equal('NOTE_NOT_FOUND');
@@ -92,7 +97,9 @@ describe('Notes API (integration)', () => {
     const read = await bob.get(`/api/notes/${note.id}`).expect(404);
     const edit = await bob.patch(`/api/notes/${note.id}`).send({ title: 'pwned' }).expect(404);
     const remove = await bob.delete(`/api/notes/${note.id}`).expect(404);
-    for (const res of [read, edit, remove]) {
+    const pin = await bob.patch(`/api/notes/${note.id}/pin`).send({ isPinned: true }).expect(404);
+    const archive = await bob.patch(`/api/notes/${note.id}/archive`).expect(404);
+    for (const res of [read, edit, remove, pin, archive]) {
       // Same answer as a note that doesn't exist, so ids can't be probed.
       expect((res.body as ApiErrorBody).error).to.include({
         code: 'NOTE_NOT_FOUND',
@@ -105,6 +112,15 @@ describe('Notes API (integration)', () => {
 
     const stored = await Note.findById(note.id).lean();
     expect(stored?.title).to.equal('Alice only');
+    expect(stored?.isPinned).to.equal(false);
+
+    // Bob can't restore, purge or empty away Alice's trash either.
+    await alice.delete(`/api/notes/${note.id}`).expect(200);
+    await bob.patch(`/api/notes/${note.id}/restore`).expect(404);
+    await bob.delete(`/api/notes/${note.id}/permanent`).expect(404);
+    const emptied = await bob.delete('/api/notes/trash').expect(200);
+    expect(emptied.body).to.deep.equal({ success: true, data: { deletedCount: 0 } });
+    expect(await Note.countDocuments({ _id: note.id })).to.equal(1);
   });
 
   it('strips <script>, event handlers and javascript: links before saving', async () => {
@@ -279,6 +295,157 @@ describe('Notes API (integration)', () => {
       for (const query of ['sort=password', 'color=%23fff', 'q[$ne]=x', 'label=work']) {
         await agent.get(`/api/notes?${query}`).expect(400);
       }
+    });
+  });
+
+  describe('pin, archive and trash', () => {
+    type IdsBody = ApiSuccess<Page<NoteRecord & { daysUntilPurge?: number }>>;
+
+    async function view(
+      agent: ReturnType<typeof request.agent>,
+      name: 'active' | 'archived' | 'trash',
+      extra: Record<string, string> = {},
+    ): Promise<string[]> {
+      const res = await agent
+        .get('/api/notes')
+        .query({ view: name, ...extra })
+        .expect(200);
+      return (res.body as IdsBody).data.items.map((note) => note.title);
+    }
+
+    function errorCode(res: request.Response): string {
+      return (res.body as ApiErrorBody).error.code;
+    }
+
+    it('pins without changing the last-edited time, and lists pinned notes first', async () => {
+      const agent = await loggedInAgent();
+      const a = await createNote(agent, { title: 'a' });
+      await createNote(agent, { title: 'b' });
+
+      const res = await agent.patch(`/api/notes/${a.id}/pin`).send({ isPinned: true }).expect(200);
+      const pinned = (res.body as NoteBody).data.note;
+      expect(pinned.isPinned).to.equal(true);
+      expect(pinned.updatedAt).to.equal(a.updatedAt);
+      expect(await view(agent, 'active')).to.deep.equal(['a', 'b']);
+
+      await agent.patch(`/api/notes/${a.id}/pin`).send({ isPinned: false }).expect(200);
+      expect(await view(agent, 'active')).to.deep.equal(['b', 'a']);
+      const bad = await agent.patch(`/api/notes/${a.id}/pin`).send({}).expect(400);
+      expect(errorCode(bad)).to.equal('VALIDATION_ERROR');
+    });
+
+    it('archives (unpinning), lists the archive, unarchives, and pinning unarchives', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, { title: 'old plan' });
+      await agent.patch(`/api/notes/${note.id}/pin`).send({ isPinned: true }).expect(200);
+
+      const res = await agent.patch(`/api/notes/${note.id}/archive`).expect(200);
+      expect((res.body as NoteBody).data.note).to.include({ isArchived: true, isPinned: false });
+      expect(await view(agent, 'active')).to.deep.equal([]);
+      expect(await view(agent, 'archived')).to.deep.equal(['old plan']);
+      expect(await view(agent, 'archived', { q: 'plan' })).to.deep.equal(['old plan']);
+
+      await agent.patch(`/api/notes/${note.id}/unarchive`).expect(200);
+      expect(await view(agent, 'active')).to.deep.equal(['old plan']);
+
+      await agent.patch(`/api/notes/${note.id}/archive`).expect(200);
+      const repinned = await agent
+        .patch(`/api/notes/${note.id}/pin`)
+        .send({ isPinned: true })
+        .expect(200);
+      expect((repinned.body as NoteBody).data.note).to.include({
+        isArchived: false,
+        isPinned: true,
+      });
+    });
+
+    it('trashes (unpinning), counts down, refuses edits, and restores where it was', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, { title: 'draft' });
+      const archived = await createNote(agent, { title: 'archived draft' });
+      await agent.patch(`/api/notes/${note.id}/pin`).send({ isPinned: true }).expect(200);
+      await agent.patch(`/api/notes/${archived.id}/archive`).expect(200);
+
+      await agent.delete(`/api/notes/${note.id}`).expect(200);
+      await agent.delete(`/api/notes/${archived.id}`).expect(200);
+      // A second request is harmless and doesn't restart the countdown.
+      const before = await Note.findById(note.id).lean();
+      await agent.delete(`/api/notes/${note.id}`).expect(200);
+      expect((await Note.findById(note.id).lean())?.trashedAt).to.deep.equal(before?.trashedAt);
+
+      expect(await view(agent, 'active')).to.deep.equal([]);
+      expect(await view(agent, 'archived')).to.deep.equal([]);
+      const trash = await agent.get('/api/notes?view=trash').expect(200);
+      const items = (trash.body as IdsBody).data.items;
+      // Last deleted first.
+      expect(items.map((n) => n.title)).to.deep.equal(['archived draft', 'draft']);
+      expect(items[1]).to.include({ isPinned: false, daysUntilPurge: 30 });
+
+      const opened = await agent.get(`/api/notes/${note.id}`).expect(200);
+      expect((opened.body as NoteBody).data.note).to.have.property('daysUntilPurge', 30);
+
+      for (const res of [
+        await agent.patch(`/api/notes/${note.id}`).send({ title: 'x' }),
+        await agent.patch(`/api/notes/${note.id}/pin`).send({ isPinned: true }),
+        await agent.patch(`/api/notes/${note.id}/archive`),
+        await agent.patch(`/api/notes/${note.id}/unarchive`),
+      ]) {
+        expect(res.status).to.equal(409);
+        expect(errorCode(res)).to.equal('NOTE_IN_TRASH');
+      }
+
+      const restored = await agent.patch(`/api/notes/${note.id}/restore`).expect(200);
+      expect((restored.body as NoteBody).data.note).to.include({ trashedAt: null });
+      await agent.patch(`/api/notes/${archived.id}/restore`).expect(200);
+      expect(await view(agent, 'active')).to.deep.equal(['draft']);
+      expect(await view(agent, 'archived')).to.deep.equal(['archived draft']);
+
+      const again = await agent.patch(`/api/notes/${note.id}/restore`).expect(409);
+      expect(errorCode(again)).to.equal('NOTE_NOT_IN_TRASH');
+    });
+
+    it('deletes for good only from the trash, and empties only the user’s trash', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const kept = await createNote(agent, { title: 'kept' });
+      const one = await createNote(agent, { title: 'one' });
+      const two = await createNote(agent, { title: 'two' });
+      const theirs = await createNote(other, { title: 'theirs' });
+      await other.delete(`/api/notes/${theirs.id}`).expect(200);
+
+      const notTrashed = await agent.delete(`/api/notes/${kept.id}/permanent`).expect(409);
+      expect(errorCode(notTrashed)).to.equal('NOTE_NOT_IN_TRASH');
+
+      await agent.delete(`/api/notes/${one.id}`).expect(200);
+      await agent.delete(`/api/notes/${two.id}`).expect(200);
+      await agent.delete(`/api/notes/${one.id}/permanent`).expect(200);
+      await agent.delete(`/api/notes/${one.id}/permanent`).expect(404);
+
+      const emptied = await agent.delete('/api/notes/trash').expect(200);
+      expect(emptied.body).to.deep.equal({ success: true, data: { deletedCount: 1 } });
+      expect(await view(agent, 'trash')).to.deep.equal([]);
+      expect(await view(agent, 'active')).to.deep.equal(['kept']);
+      expect(await view(other, 'trash')).to.deep.equal(['theirs']);
+    });
+
+    it('the purge deletes only notes trashed before the cutoff, for every user', async () => {
+      const agent = await loggedInAgent();
+      const old = await createNote(agent, { title: 'old' });
+      const recent = await createNote(agent, { title: 'recent' });
+      await createNote(agent, { title: 'active' });
+      const now = Date.now();
+      await Note.updateOne({ _id: old.id }, { trashedAt: new Date(now - 31 * 86_400_000) });
+      await Note.updateOne({ _id: recent.id }, { trashedAt: new Date(now - 29 * 86_400_000) });
+
+      const repo = createNoteRepository(Note);
+      expect(await repo.deleteTrashedBefore(new Date(now - 30 * 86_400_000))).to.equal(1);
+      expect(await view(agent, 'trash')).to.deep.equal(['recent']);
+      expect(await view(agent, 'active')).to.deep.equal(['active']);
+    });
+
+    it('rejects an unknown view', async () => {
+      const agent = await loggedInAgent();
+      await agent.get('/api/notes?view=deleted').expect(400);
     });
   });
 });

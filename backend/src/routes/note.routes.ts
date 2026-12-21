@@ -5,6 +5,7 @@ import { idParamsSchema } from '../validators/common.schemas';
 import {
   createNoteBodySchema,
   listNotesQuerySchema,
+  pinNoteBodySchema,
   updateNoteBodySchema,
 } from '../validators/note.schemas';
 
@@ -15,19 +16,33 @@ export interface NoteRouterDeps {
 
 export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): Router {
   const router = Router();
+  const withId = validate({ params: idParamsSchema });
 
   // Every notes route needs a logged-in user.
   router.use(requireAuth);
 
   router.get('/', validate({ query: listNotesQuerySchema }), controller.list);
   router.post('/', validate({ body: createNoteBodySchema }), controller.create);
-  router.get('/:id', validate({ params: idParamsSchema }), controller.get);
+  // Before '/:id', which would take "trash" for an id.
+  router.delete('/trash', controller.emptyTrash);
+
+  router.get('/:id', withId, controller.get);
   router.patch(
     '/:id',
     validate({ params: idParamsSchema, body: updateNoteBodySchema }),
     controller.update,
   );
-  router.delete('/:id', validate({ params: idParamsSchema }), controller.remove);
+  router.delete('/:id', withId, controller.trash);
+
+  router.patch(
+    '/:id/pin',
+    validate({ params: idParamsSchema, body: pinNoteBodySchema }),
+    controller.pin,
+  );
+  router.patch('/:id/archive', withId, controller.archive);
+  router.patch('/:id/unarchive', withId, controller.unarchive);
+  router.patch('/:id/restore', withId, controller.restore);
+  router.delete('/:id/permanent', withId, controller.deletePermanently);
 
   return router;
 }

@@ -1,11 +1,16 @@
 import type { RequestHandler, Response } from 'express';
 import type { NoteService } from '../services/note.service';
 import type { ApiSuccess } from '../types/api';
-import type { NoteRecord, Page } from '../types/note';
+import type { NoteView, Page } from '../types/note';
 import { asyncHandler } from '../utils/asyncHandler';
 import { currentUserId } from '../utils/currentUserId';
 import type { IdParams } from '../validators/common.schemas';
-import type { CreateNoteBody, ListNotesQuery, UpdateNoteBody } from '../validators/note.schemas';
+import type {
+  CreateNoteBody,
+  ListNotesQuery,
+  PinNoteBody,
+  UpdateNoteBody,
+} from '../validators/note.schemas';
 
 export interface NoteControllerDeps {
   noteService: NoteService;
@@ -16,14 +21,20 @@ export interface NoteController {
   get: RequestHandler<IdParams>;
   create: RequestHandler<object, unknown, CreateNoteBody>;
   update: RequestHandler<IdParams, unknown, UpdateNoteBody>;
-  remove: RequestHandler<IdParams>;
+  pin: RequestHandler<IdParams, unknown, PinNoteBody>;
+  archive: RequestHandler<IdParams>;
+  unarchive: RequestHandler<IdParams>;
+  trash: RequestHandler<IdParams>;
+  restore: RequestHandler<IdParams>;
+  deletePermanently: RequestHandler<IdParams>;
+  emptyTrash: RequestHandler;
 }
 
-type NoteResponse = Response<ApiSuccess<{ note: NoteRecord }>>;
+type NoteResponse = Response<ApiSuccess<{ note: NoteView }>>;
 
 export function createNoteController({ noteService }: NoteControllerDeps): NoteController {
   return {
-    list: asyncHandler(async (req, res: Response<ApiSuccess<Page<NoteRecord>>>) => {
+    list: asyncHandler(async (req, res: Response<ApiSuccess<Page<NoteView>>>) => {
       // validate() has already replaced req.query with the parsed page/limit.
       const query = req.query as unknown as ListNotesQuery;
       res.json({ success: true, data: await noteService.list(currentUserId(req), query) });
@@ -48,11 +59,54 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
       res.json({ success: true, data: { note } });
     }),
 
-    remove: asyncHandler<IdParams>(async (req, res: Response<ApiSuccess<null>>) => {
+    pin: asyncHandler<IdParams, unknown, PinNoteBody>(async (req, res: NoteResponse) => {
       const owner = currentUserId(req);
-      await noteService.delete(owner, req.params.id);
+      const note = await noteService.setPinned(owner, req.params.id, req.body.isPinned);
+      const [action, event] = note.isPinned ? ['pin', 'note.pinned'] : ['unpin', 'note.unpinned'];
+      req.log.info({ userId: owner, noteId: note.id, action }, event);
+      res.json({ success: true, data: { note } });
+    }),
+
+    archive: asyncHandler<IdParams>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.archive(owner, req.params.id);
+      req.log.info({ userId: owner, noteId: note.id, action: 'archive' }, 'note.archived');
+      res.json({ success: true, data: { note } });
+    }),
+
+    unarchive: asyncHandler<IdParams>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.unarchive(owner, req.params.id);
+      req.log.info({ userId: owner, noteId: note.id, action: 'unarchive' }, 'note.unarchived');
+      res.json({ success: true, data: { note } });
+    }),
+
+    trash: asyncHandler<IdParams>(async (req, res: Response<ApiSuccess<null>>) => {
+      const owner = currentUserId(req);
+      await noteService.trash(owner, req.params.id);
+      req.log.info({ userId: owner, noteId: req.params.id, action: 'trash' }, 'note.trashed');
+      res.json({ success: true, data: null });
+    }),
+
+    restore: asyncHandler<IdParams>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.restore(owner, req.params.id);
+      req.log.info({ userId: owner, noteId: note.id, action: 'restore' }, 'note.restored');
+      res.json({ success: true, data: { note } });
+    }),
+
+    deletePermanently: asyncHandler<IdParams>(async (req, res: Response<ApiSuccess<null>>) => {
+      const owner = currentUserId(req);
+      await noteService.deletePermanently(owner, req.params.id);
       req.log.info({ userId: owner, noteId: req.params.id, action: 'delete' }, 'note.deleted');
       res.json({ success: true, data: null });
+    }),
+
+    emptyTrash: asyncHandler(async (req, res: Response<ApiSuccess<{ deletedCount: number }>>) => {
+      const owner = currentUserId(req);
+      const deletedCount = await noteService.emptyTrash(owner);
+      req.log.info({ userId: owner, deletedCount, action: 'empty-trash' }, 'trash.emptied');
+      res.json({ success: true, data: { deletedCount } });
     }),
   };
 }

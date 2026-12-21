@@ -1,5 +1,11 @@
 import { expect } from 'chai';
-import { buildNoteFilter, buildNoteSort, searchModeFor } from '../../../src/repositories/noteQuery';
+import { trusted } from 'mongoose';
+import {
+  buildNoteFilter,
+  buildNoteSort,
+  isTrashed,
+  searchModeFor,
+} from '../../../src/repositories/noteQuery';
 import { escapeRegex } from '../../../src/utils/escapeRegex';
 
 const active = { user: 'u1', isArchived: false, trashedAt: null };
@@ -14,6 +20,19 @@ describe('note query', () => {
   describe('buildNoteFilter', () => {
     it('without options: only the owner’s active notes', () => {
       expect(buildNoteFilter('u1', {})).to.deep.equal(active);
+    });
+
+    it('views: archived notes outside the trash, or everything in the trash', () => {
+      expect(buildNoteFilter('u1', { view: 'active' })).to.deep.equal(active);
+      expect(buildNoteFilter('u1', { view: 'archived' })).to.deep.equal({
+        ...active,
+        isArchived: true,
+      });
+      const trash = buildNoteFilter('u1', { view: 'trash', q: 'ab' });
+      expect(trash).to.not.have.property('isArchived');
+      expect(trash['trashedAt']).to.deep.equal(trusted({ $ne: null }));
+      expect(trash).to.have.property('$or');
+      expect(isTrashed()).to.not.equal(isTrashed());
     });
 
     it('adds each filter that is set', () => {
@@ -39,8 +58,20 @@ describe('note query', () => {
   });
 
   describe('buildNoteSort', () => {
-    it('defaults to pinned first, then the last edited', () => {
-      expect(buildNoteSort({})).to.deep.equal({ isPinned: -1, updatedAt: -1, _id: -1 });
+    it('defaults to pinned first, then the manual position, then the last edited', () => {
+      const manual = { isPinned: -1, position: 1, updatedAt: -1, _id: -1 };
+      expect(buildNoteSort({})).to.deep.equal(manual);
+      expect(buildNoteSort({ view: 'archived' })).to.deep.equal(manual);
+      expect(buildNoteSort({ sort: 'updated' })).to.deep.equal({
+        isPinned: -1,
+        updatedAt: -1,
+        _id: -1,
+      });
+    });
+
+    it('the trash defaults to the last deleted first', () => {
+      expect(buildNoteSort({ view: 'trash' })).to.deep.equal({ trashedAt: -1, _id: -1 });
+      expect(buildNoteSort({ view: 'trash', sort: 'title' })).to.include({ title: 1 });
     });
 
     it('full-text results are ranked by score unless a sort is chosen', () => {
@@ -50,7 +81,7 @@ describe('note query', () => {
         createdAt: -1,
         _id: -1,
       });
-      expect(buildNoteSort({}, 'substring')).to.have.property('updatedAt', -1);
+      expect(buildNoteSort({}, 'substring')).to.have.property('position', 1);
     });
 
     it('title and manual go up by default; order overrides', () => {

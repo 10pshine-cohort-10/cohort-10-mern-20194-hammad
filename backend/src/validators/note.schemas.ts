@@ -5,7 +5,7 @@ import {
   NOTE_COLORS,
   NOTE_TYPES,
 } from '../models/note.model';
-import { NOTE_SORTS, SORT_ORDERS } from '../repositories/noteQuery';
+import { NOTE_SORTS, NOTE_VIEWS, SORT_ORDERS } from '../repositories/noteQuery';
 import { objectIdSchema, paginationQuerySchema } from './common.schemas';
 
 const titleSchema = z
@@ -30,9 +30,15 @@ export const updateNoteBodySchema = z
     error: 'Send a title or content to update',
   });
 
+/** The wanted state rather than a toggle, so a repeated request does no harm. */
+export const pinNoteBodySchema = z.object({
+  isPinned: z.boolean({ error: 'isPinned must be true or false' }),
+});
+
 export const MAX_SEARCH_LENGTH = 100;
 
 export const listNotesQuerySchema = paginationQuerySchema.extend({
+  view: z.enum(NOTE_VIEWS).default('active'),
   /** Search text. Blank means no search. */
   q: z
     .string({ error: 'Search must be text' })
@@ -49,4 +55,5 @@ export const listNotesQuerySchema = paginationQuerySchema.extend({
 
 export type CreateNoteBody = z.infer<typeof createNoteBodySchema>;
 export type UpdateNoteBody = z.infer<typeof updateNoteBodySchema>;
+export type PinNoteBody = z.infer<typeof pinNoteBodySchema>;
 export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;

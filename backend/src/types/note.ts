@@ -37,6 +37,12 @@ export interface NoteRecord {
   updatedAt: Date;
 }
 
+/** A note as the service returns it: notes in the trash also say when they will be purged. */
+export interface NoteView extends NoteRecord {
+  /** Trashed notes only: whole days left, rounded up; 0 when the next purge deletes it. */
+  daysUntilPurge?: number;
+}
+
 /** One page of a list. */
 export interface Page<T> {
   items: T[];

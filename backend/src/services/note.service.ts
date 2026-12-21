@@ -1,25 +1,51 @@
-import type { NoteContentData, NoteRepository } from '../repositories/note.repository';
-import type { NoteRecord, Page } from '../types/note';
-import { BadRequestError, NotFoundError } from '../utils/AppError';
+import type {
+  NoteContentData,
+  NoteRepository,
+  NoteStateData,
+} from '../repositories/note.repository';
+import type { NoteRecord, NoteView, Page } from '../types/note';
+import { BadRequestError, ConflictError, NotFoundError } from '../utils/AppError';
+import { MS_PER_DAY } from '../utils/duration';
 import { htmlToText } from '../utils/htmlToText';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import type { CreateNoteBody, ListNotesQuery, UpdateNoteBody } from '../validators/note.schemas';
 
 export interface NoteService {
-  list(userId: string, query: ListNotesQuery): Promise<Page<NoteRecord>>;
-  get(userId: string, noteId: string): Promise<NoteRecord>;
+  list(userId: string, query: ListNotesQuery): Promise<Page<NoteView>>;
+  get(userId: string, noteId: string): Promise<NoteView>;
   create(userId: string, input: CreateNoteBody): Promise<NoteRecord>;
   update(userId: string, noteId: string, input: UpdateNoteBody): Promise<NoteRecord>;
-  delete(userId: string, noteId: string): Promise<void>;
+  /** Pinning an archived note also takes it out of the archive. */
+  setPinned(userId: string, noteId: string, isPinned: boolean): Promise<NoteRecord>;
+  /** Archiving also unpins. */
+  archive(userId: string, noteId: string): Promise<NoteRecord>;
+  unarchive(userId: string, noteId: string): Promise<NoteRecord>;
+  /** Moves the note to the trash and unpins it. */
+  trash(userId: string, noteId: string): Promise<void>;
+  /** Puts a trashed note back where it was: on the dashboard or in the archive. */
+  restore(userId: string, noteId: string): Promise<NoteRecord>;
+  /** Deletes a trashed note for good. */
+  deletePermanently(userId: string, noteId: string): Promise<void>;
+  /** Deletes everything in the trash for good; returns how many notes. */
+  emptyTrash(userId: string): Promise<number>;
 }
 
 export interface NoteServiceDeps {
   notes: NoteRepository;
+  trashRetentionDays: number;
 }
 
 /** Same answer for "doesn't exist" and "belongs to someone else", so ids can't be probed. */
 function noteNotFound(): NotFoundError {
   return new NotFoundError('Note not found', 'NOTE_NOT_FOUND');
+}
+
+function noteInTrash(): ConflictError {
+  return new ConflictError('This note is in the trash. Restore it first.', 'NOTE_IN_TRASH');
+}
+
+function noteNotInTrash(): ConflictError {
+  return new ConflictError('This note is not in the trash', 'NOTE_NOT_IN_TRASH');
 }
 
 function emptyNote(): BadRequestError {
@@ -38,17 +64,40 @@ function isEmpty(title: string, contentText: string): boolean {
   return title.trim() === '' && contentText.trim() === '';
 }
 
-export function createNoteService({ notes }: NoteServiceDeps): NoteService {
+export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps): NoteService {
+  function withPurgeCountdown(note: NoteRecord): NoteView {
+    if (!note.trashedAt) return note;
+    const msLeft = note.trashedAt.getTime() + trashRetentionDays * MS_PER_DAY - Date.now();
+    return { ...note, daysUntilPurge: Math.max(0, Math.ceil(msLeft / MS_PER_DAY)) };
+  }
+
+  /** Why a change found nothing: the note is missing, or it is (not) in the trash. */
+  async function explainMiss(userId: string, noteId: string): Promise<Error> {
+    const note = await notes.findByIdForUser(noteId, userId);
+    if (!note) return noteNotFound();
+    return note.trashedAt ? noteInTrash() : noteNotInTrash();
+  }
+
+  async function setState(
+    userId: string,
+    noteId: string,
+    state: Partial<NoteStateData>,
+  ): Promise<NoteRecord> {
+    const note = await notes.setStateForUser(noteId, userId, state);
+    if (!note) throw await explainMiss(userId, noteId);
+    return note;
+  }
+
   return {
     async list(userId, query) {
       const { items, total } = await notes.findAllByUser(userId, query);
-      return { items, page: query.page, limit: query.limit, total };
+      return { items: items.map(withPurgeCountdown), page: query.page, limit: query.limit, total };
     },
 
     async get(userId, noteId) {
       const note = await notes.findByIdForUser(noteId, userId);
       if (!note) throw noteNotFound();
-      return note;
+      return withPurgeCountdown(note);
     },
 
     async create(userId, { title, content }) {
@@ -60,6 +109,7 @@ export function createNoteService({ notes }: NoteServiceDeps): NoteService {
     async update(userId, noteId, { title, content }) {
       const existing = await notes.findByIdForUser(noteId, userId);
       if (!existing) throw noteNotFound();
+      if (existing.trashedAt) throw noteInTrash();
 
       const update: Partial<NoteContentData> = {
         ...(title !== undefined && { title }),
@@ -69,15 +119,44 @@ export function createNoteService({ notes }: NoteServiceDeps): NoteService {
       const nextText = update.contentText ?? existing.contentText;
       if (isEmpty(nextTitle, nextText)) throw emptyNote();
 
-      // The note could be deleted between the read and the write.
+      // The note could be trashed or deleted between the read and the write.
       const updated = await notes.updateForUser(noteId, userId, update);
-      if (!updated) throw noteNotFound();
+      if (!updated) throw await explainMiss(userId, noteId);
       return updated;
     },
 
-    async delete(userId, noteId) {
-      // Hard delete for now; step 15 moves notes to the trash instead.
-      if (!(await notes.deleteForUser(noteId, userId))) throw noteNotFound();
+    setPinned(userId, noteId, isPinned) {
+      return setState(userId, noteId, isPinned ? { isPinned, isArchived: false } : { isPinned });
+    },
+
+    archive(userId, noteId) {
+      return setState(userId, noteId, { isArchived: true, isPinned: false });
+    },
+
+    unarchive(userId, noteId) {
+      return setState(userId, noteId, { isArchived: false });
+    },
+
+    async trash(userId, noteId) {
+      const state = { trashedAt: new Date(), isPinned: false };
+      if (await notes.setStateForUser(noteId, userId, state)) return;
+      // Already in the trash is fine (a repeated request), and its countdown doesn't restart.
+      if (!(await notes.findByIdForUser(noteId, userId))) throw noteNotFound();
+    },
+
+    async restore(userId, noteId) {
+      const note = await notes.restoreForUser(noteId, userId);
+      if (!note) throw await explainMiss(userId, noteId);
+      return note;
+    },
+
+    async deletePermanently(userId, noteId) {
+      if (await notes.deleteTrashedForUser(noteId, userId)) return;
+      throw await explainMiss(userId, noteId);
+    },
+
+    emptyTrash(userId) {
+      return notes.deleteAllTrashedByUser(userId);
     },
   };
 }

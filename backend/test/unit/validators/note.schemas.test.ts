@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import {
   createNoteBodySchema,
   listNotesQuerySchema,
+  pinNoteBodySchema,
   updateNoteBodySchema,
 } from '../../../src/validators/note.schemas';
 
@@ -38,10 +39,11 @@ describe('note schemas', () => {
   });
 
   it('list: coerces page and limit and caps limit at 100', () => {
-    expect(listNotesQuerySchema.parse({})).to.deep.equal({ page: 1, limit: 20 });
+    expect(listNotesQuerySchema.parse({})).to.deep.equal({ page: 1, limit: 20, view: 'active' });
     expect(listNotesQuerySchema.parse({ page: '3', limit: '50' })).to.deep.equal({
       page: 3,
       limit: 50,
+      view: 'active',
     });
     expect(listNotesQuerySchema.safeParse({ limit: '101' }).success).to.equal(false);
     expect(listNotesQuerySchema.safeParse({ page: '0' }).success).to.equal(false);
@@ -56,7 +58,9 @@ describe('note schemas', () => {
       order: 'desc',
       page: 1,
       limit: 20,
+      view: 'active',
     });
+    expect(listNotesQuerySchema.parse({ view: 'trash' }).view).to.equal('trash');
     expect(listNotesQuerySchema.parse({ q: '   ' }).q).to.equal(undefined);
   });
 
@@ -69,9 +73,19 @@ describe('note schemas', () => {
     { label: 'work' },
     { sort: 'password' },
     { order: 'up' },
+    { view: 'deleted' },
   ]) {
     it(`list: rejects ${JSON.stringify(bad).slice(0, 30)}`, () => {
       expect(listNotesQuerySchema.safeParse(bad).success).to.equal(false);
     });
   }
+
+  it('pin: needs a boolean isPinned', () => {
+    expect(pinNoteBodySchema.parse({ isPinned: false, title: 'x' })).to.deep.equal({
+      isPinned: false,
+    });
+    for (const bad of [{}, { isPinned: 'true' }, { isPinned: 1 }]) {
+      expect(pinNoteBodySchema.safeParse(bad).success).to.equal(false);
+    }
+  });
 });

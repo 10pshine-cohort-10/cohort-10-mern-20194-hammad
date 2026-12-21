@@ -124,7 +124,7 @@ export function DashboardPage(): ReactElement {
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       >
-        “{pendingDelete?.title.trim() || 'Untitled note'}” will be deleted permanently.
+        “{pendingDelete?.title.trim() || 'Untitled note'}” will move to the trash.
       </ConfirmDialog>
 
       {/* The note editor (/notes/new, /notes/:id). */}
