@@ -3,9 +3,11 @@ import { NavLink } from 'react-router';
 import { Icon, type IconName } from '../common/Icon';
 import styles from './Sidebar.module.css';
 
-/** Sidebar links. Later steps add Reminders, Archive, Trash and labels. */
+/** Sidebar links. Later steps add Reminders and labels. */
 const LINKS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Notes', icon: 'notes' },
+  { to: '/archive', label: 'Archive', icon: 'archive' },
+  { to: '/trash', label: 'Trash', icon: 'trash' },
 ];
 
 export const SIDEBAR_ID = 'app-sidebar';
@@ -51,7 +53,8 @@ export function Sidebar({ collapsed, drawerOpen, onCloseDrawer }: Props): ReactE
             <li key={to}>
               <NavLink
                 to={to}
-                end
+                // Notes stays lit only on the dashboard; Archive also while a note is open.
+                end={to === '/'}
                 className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
                 title={collapsed ? label : undefined}
                 // Following a link closes the mobile drawer.

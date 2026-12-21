@@ -4,65 +4,84 @@ import type { Note } from '../../types/models';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
 import { sanitizePreviewHtml } from '../../utils/sanitizeHtml';
 import { HighlightText } from '../common/HighlightText';
-import { Icon } from '../common/Icon';
 import styles from './NoteCard.module.css';
+import { NoteActions } from './NoteActions';
 
 type Props = {
   note: Note;
-  onDelete: (note: Note) => void;
-  /** The dashboard's query string, kept in the URL while the editor is open. */
+  /** Where the card opens the editor, e.g. "/archive". Notes in the trash don't open. */
+  basePath?: string;
+  /** The page's query string, kept in the URL while the editor is open. */
   search?: string | undefined;
   /** Search words to mark in the title. */
   highlight?: string | undefined;
+  /** h3 when the grid sits under a "Pinned" or "Others" heading. */
+  headingLevel?: 2 | 3;
 };
+
+function purgeText(days: number | undefined): string {
+  if (days === undefined) return 'In the trash';
+  if (days <= 0) return 'Deleted tonight';
+  return `Deleted in ${days} ${days === 1 ? 'day' : 'days'}`;
+}
 
 /**
  * One note in the grid: title, a formatted preview (sanitized again with DOMPurify, links
- * flattened to text) and the last-updated date. The title and preview open the editor.
+ * flattened to text), the date and the note's actions. The title and preview open the editor.
  */
 export const NoteCard = memo(function NoteCard({
   note,
-  onDelete,
+  basePath = '/',
   search = '',
   highlight,
+  headingLevel = 2,
 }: Props): ReactElement {
   const title = note.title.trim();
   const label = title || 'Untitled note';
   const titleId = `note-${note.id}-title`;
   const preview = useMemo(() => sanitizePreviewHtml(note.content), [note.content]);
+  const Heading = headingLevel === 3 ? 'h3' : 'h2';
+  const inTrash = note.trashedAt !== null;
+
+  const body = (
+    <>
+      <Heading id={titleId} className={title ? styles.title : 'visually-hidden'}>
+        {title ? <HighlightText text={title} query={highlight} /> : label}
+      </Heading>
+      {preview && (
+        // Safe: sanitizePreviewHtml (DOMPurify) allows formatting tags only.
+        <div className={styles.preview} dangerouslySetInnerHTML={{ __html: preview }} />
+      )}
+    </>
+  );
 
   return (
     <article className={styles.card} aria-labelledby={titleId}>
-      <Link
-        to={{ pathname: `/notes/${note.id}`, search }}
-        className={styles.open}
-        aria-label={`Open note: ${label}`}
-      >
-        <h2 id={titleId} className={title ? styles.title : 'visually-hidden'}>
-          {title ? <HighlightText text={title} query={highlight} /> : label}
-        </h2>
-        {preview && (
-          // Safe: sanitizePreviewHtml (DOMPurify) allows formatting tags only.
-          <div className={styles.preview} dangerouslySetInnerHTML={{ __html: preview }} />
-        )}
-      </Link>
+      {inTrash ? (
+        // Notes in the trash can't be edited, so they don't open.
+        <div className={styles.open}>{body}</div>
+      ) : (
+        <Link
+          to={{ pathname: `${basePath.replace(/\/$/, '')}/notes/${note.id}`, search }}
+          className={styles.open}
+          aria-label={`Open note: ${label}`}
+        >
+          {body}
+        </Link>
+      )}
       <footer className={styles.footer}>
-        <time
-          className={styles.date}
-          dateTime={note.updatedAt}
-          title={formatFullDate(note.updatedAt)}
-        >
-          {formatNoteDate(note.updatedAt)}
-        </time>
-        <button
-          type="button"
-          className={styles.action}
-          onClick={() => onDelete(note)}
-          aria-label={`Delete note: ${label}`}
-          title="Delete"
-        >
-          <Icon name="trash" size={18} />
-        </button>
+        {inTrash ? (
+          <span className={styles.date}>{purgeText(note.daysUntilPurge)}</span>
+        ) : (
+          <time
+            className={styles.date}
+            dateTime={note.updatedAt}
+            title={formatFullDate(note.updatedAt)}
+          >
+            {formatNoteDate(note.updatedAt)}
+          </time>
+        )}
+        <NoteActions note={note} />
       </footer>
     </article>
   );

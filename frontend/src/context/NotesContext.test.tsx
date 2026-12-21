@@ -92,7 +92,7 @@ describe('NotesProvider', () => {
     expect(result.current.notes).toEqual([a, changed]);
   });
 
-  it('deleteNote removes the note at once and confirms with a toast', async () => {
+  it('trashNote removes the note at once and confirms with a toast', async () => {
     const [a, b] = [buildNote(), buildNote()];
     mockedNotes.list.mockResolvedValue(pageOf([a, b]));
     let finish: () => void = () => undefined;
@@ -101,7 +101,7 @@ describe('NotesProvider', () => {
 
     let pending: Promise<void> = Promise.resolve();
     act(() => {
-      pending = result.current.deleteNote(a.id);
+      pending = result.current.trashNote(a.id);
     });
     // Gone before the server answers.
     expect(result.current.notes).toEqual([b]);
@@ -114,25 +114,126 @@ describe('NotesProvider', () => {
     expect(await screen.findByText('Note moved to trash')).toBeInTheDocument();
   });
 
-  it('deleteNote puts the note back where it was if the server refuses', async () => {
+  it('trashNote puts the note back where it was if the server refuses', async () => {
     const [a, b, c] = [buildNote(), buildNote(), buildNote()];
     mockedNotes.list.mockResolvedValue(pageOf([a, b, c]));
     mockedNotes.remove.mockRejectedValue(apiError(500, 'INTERNAL_ERROR', 'Server error'));
     const result = await renderNotes();
 
-    await act(() => result.current.deleteNote(b.id));
+    await act(() => result.current.trashNote(b.id));
 
     expect(result.current.notes).toEqual([a, b, c]);
     expect(result.current.total).toBe(3);
     expect(await screen.findByText('Could not delete the note. Server error')).toBeInTheDocument();
   });
 
-  it('deleteNote ignores an id that is not loaded', async () => {
-    mockedNotes.list.mockResolvedValue(pageOf([buildNote()]));
+  it('Undo in the toast puts the note back where it was, as the server returns it', async () => {
+    const [a, b, c] = [buildNote(), buildNote(), buildNote()];
+    mockedNotes.list.mockResolvedValue(pageOf([a, b, c]));
+    mockedNotes.remove.mockResolvedValue();
+    const restored = { ...b, title: 'restored' };
+    mockedNotes.restore.mockResolvedValue(restored);
     const result = await renderNotes();
 
-    await act(() => result.current.deleteNote('missing'));
-    expect(mockedNotes.remove).not.toHaveBeenCalled();
+    await act(() => result.current.trashNote(b.id));
+    expect(result.current.notes).toEqual([a, c]);
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Undo' }).click();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.notes).toEqual([a, restored, c]));
+    expect(mockedNotes.restore).toHaveBeenCalledWith(b.id);
+    expect(result.current.total).toBe(3);
+  });
+
+  it('a failed Undo says so and leaves the list alone', async () => {
+    const [a, b] = [buildNote(), buildNote()];
+    mockedNotes.list.mockResolvedValue(pageOf([a, b]));
+    mockedNotes.archive.mockResolvedValue({ ...a, isArchived: true });
+    mockedNotes.unarchive.mockRejectedValue(apiError(0, 'NETWORK_ERROR', 'Offline'));
+    const result = await renderNotes();
+
+    await act(() => result.current.archiveNote(a.id));
+    expect(screen.getByText('Note archived')).toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: 'Undo' }).click());
+
+    expect(await screen.findByText('Could not undo. Offline')).toBeInTheDocument();
+    expect(result.current.notes).toEqual([b]);
+  });
+
+  it('unarchive, restore and delete forever move the note out with their own message', async () => {
+    const notes = [buildNote(), buildNote(), buildNote()];
+    mockedNotes.list.mockResolvedValue(pageOf(notes));
+    mockedNotes.unarchive.mockResolvedValue(notes[0]!);
+    mockedNotes.restore.mockResolvedValue(notes[1]!);
+    mockedNotes.deleteForever.mockResolvedValue();
+    const result = await renderNotes();
+
+    await act(() => result.current.unarchiveNote(notes[0]!.id));
+    await act(() => result.current.restoreNote(notes[1]!.id));
+    await act(() => result.current.deleteForever(notes[2]!.id));
+
+    expect(result.current.notes).toEqual([]);
+    for (const text of ['Note unarchived', 'Note restored', 'Note deleted forever']) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    // Only archive and trash (and unarchive, which undoes archive) offer Undo.
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+  });
+
+  it('acts on a note that is not loaded (opened by link) without touching the list', async () => {
+    const a = buildNote();
+    mockedNotes.list.mockResolvedValue(pageOf([a]));
+    mockedNotes.remove.mockResolvedValue();
+    const result = await renderNotes();
+
+    await act(() => result.current.trashNote('elsewhere'));
+
+    expect(mockedNotes.remove).toHaveBeenCalledWith('elsewhere');
+    expect(result.current.notes).toEqual([a]);
+    expect(result.current.total).toBe(1);
+  });
+
+  it('setPinned flips the pin at once, keeps the server answer, and reverts on failure', async () => {
+    const a = buildNote();
+    mockedNotes.list.mockResolvedValue(pageOf([a]));
+    const fromServer = { ...a, isPinned: true, updatedAt: 'server' };
+    let answer: (note: typeof a) => void = () => undefined;
+    mockedNotes.setPinned.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const result = await renderNotes();
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.setPinned(a.id, true);
+    });
+    expect(result.current.notes[0]?.isPinned).toBe(true);
+    await act(async () => {
+      answer(fromServer);
+      await pending;
+    });
+    expect(result.current.notes).toEqual([fromServer]);
+
+    mockedNotes.setPinned.mockRejectedValueOnce(apiError(500, 'INTERNAL_ERROR', 'Boom'));
+    await act(() => result.current.setPinned(a.id, false));
+    expect(result.current.notes).toEqual([fromServer]);
+    expect(await screen.findByText('Could not unpin the note. Boom')).toBeInTheDocument();
+  });
+
+  it('setPinned on a note that is not loaded pins it, then reloads the first page', async () => {
+    const pinned = buildNote({ isPinned: true });
+    mockedNotes.list.mockResolvedValueOnce(pageOf([])).mockResolvedValueOnce(pageOf([pinned]));
+    mockedNotes.setPinned.mockResolvedValue(pinned);
+    const result = await renderNotes();
+
+    await act(() => result.current.setPinned(pinned.id, true));
+
+    await waitFor(() => expect(result.current.notes).toEqual([pinned]));
+    expect(mockedNotes.list).toHaveBeenCalledTimes(2);
+
+    mockedNotes.setPinned.mockRejectedValue(apiError(404, 'NOTE_NOT_FOUND', 'Note not found'));
+    await act(() => result.current.setPinned('gone', true));
+    expect(await screen.findByText('Could not pin the note. Note not found')).toBeInTheDocument();
   });
 
   it('loadMore appends the next page without duplicates', async () => {
@@ -233,6 +334,61 @@ describe('NotesProvider', () => {
         await more;
       });
       expect(result.current.notes).toEqual([b]);
+    });
+
+    it('emptyTrash clears the trash list and reports the count', async () => {
+      mockedNotes.list.mockResolvedValue(pageOf([buildNote(), buildNote()]));
+      mockedNotes.emptyTrash.mockResolvedValue(2);
+      const { result } = renderQuery({ view: 'trash' });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      let ok = false;
+      await act(async () => {
+        ok = await result.current.emptyTrash();
+      });
+
+      expect(ok).toBe(true);
+      expect(result.current.notes).toEqual([]);
+      expect(result.current.total).toBe(0);
+      expect(screen.getByText('2 notes deleted forever')).toBeInTheDocument();
+    });
+
+    it('emptyTrash keeps the list when the server refuses', async () => {
+      const notes = [buildNote()];
+      mockedNotes.list.mockResolvedValue(pageOf(notes));
+      mockedNotes.emptyTrash.mockRejectedValue(apiError(500, 'INTERNAL_ERROR', 'Boom'));
+      const { result } = renderQuery({ view: 'trash' });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      let ok = true;
+      await act(async () => {
+        ok = await result.current.emptyTrash();
+      });
+
+      expect(ok).toBe(false);
+      expect(result.current.notes).toEqual(notes);
+      expect(screen.getByText('Could not empty the trash. Boom')).toBeInTheDocument();
+    });
+
+    it('an Undo after switching pages leaves the new page’s list alone', async () => {
+      const a = buildNote();
+      const archived = buildNote({ isArchived: true });
+      mockedNotes.list.mockResolvedValueOnce(pageOf([a])).mockResolvedValueOnce(pageOf([archived]));
+      mockedNotes.archive.mockResolvedValue({ ...a, isArchived: true });
+      mockedNotes.unarchive.mockResolvedValue(a);
+      const { result, setQuery } = renderQuery({});
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      await act(() => result.current.archiveNote(a.id));
+      setQuery({ view: 'archived' });
+      await waitFor(() => expect(result.current.notes).toEqual([archived]));
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Undo' }).click();
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(mockedNotes.unarchive).toHaveBeenCalledWith(a.id));
+      expect(result.current.notes).toEqual([archived]);
     });
   });
 

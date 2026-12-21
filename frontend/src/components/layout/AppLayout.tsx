@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { Outlet, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useSearchParams } from 'react-router';
 import { NotesProvider } from '../../context/NotesContext';
 import { parseNotesQuery } from '../../utils/notesQuery';
+import { viewOfPath } from '../../utils/noteViews';
 import styles from './AppLayout.module.css';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -23,7 +24,12 @@ export function AppLayout(): ReactElement {
 
   const [params] = useSearchParams();
   const search = params.toString();
-  const query = useMemo(() => parseNotesQuery(new URLSearchParams(search)), [search]);
+  // The page picks the view (/archive, /trash); the URL's query string narrows it.
+  const view = viewOfPath(useLocation().pathname);
+  const query = useMemo(() => {
+    const parsed = parseNotesQuery(new URLSearchParams(search));
+    return view === 'active' ? parsed : { ...parsed, view };
+  }, [search, view]);
 
   const toggleMenu = useCallback(() => {
     if (isMobileWidth()) setDrawerOpen((open) => !open);

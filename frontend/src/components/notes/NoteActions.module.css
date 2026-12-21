@@ -1,0 +1,54 @@
+.actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+
+.button:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.danger:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* A pinned note's pin is filled in and always shown. */
+.button[aria-pressed='true'] {
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+.button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* Cards show their buttons on hover and keyboard focus, and always on touch screens. */
+:global(article):hover .button,
+:global(article):focus-within .button,
+.visible .button,
+.button:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .button {
+    opacity: 1;
+  }
+}

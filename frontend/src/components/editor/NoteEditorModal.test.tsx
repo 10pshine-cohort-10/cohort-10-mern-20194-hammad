@@ -178,4 +178,68 @@ describe('NoteEditorModal', () => {
 
     expect(await screen.findByText('Could not open the note.')).toBeInTheDocument();
   });
+
+  it('pins from the editor and stays open', async () => {
+    const note = buildNote({ title: 'Plan' });
+    const user = await openAt('/', [note]);
+    mockedNotes.setPinned.mockResolvedValue({ ...note, isPinned: true });
+
+    await user.click(await screen.findByRole('link', { name: 'Open note: Plan' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit note' });
+    await user.click(within(editor).getByRole('button', { name: 'Pin note: Plan' }));
+
+    expect(mockedNotes.setPinned).toHaveBeenCalledWith(note.id, true);
+    await waitFor(() =>
+      expect(within(editor).getByRole('button', { name: 'Pin note: Plan' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    expect(dialog()).toBeInTheDocument();
+  });
+
+  it('archives from the editor, saving unsaved changes first, then closes', async () => {
+    const note = buildNote({ title: 'Plan' });
+    const user = await openAt('/', [note]);
+    mockedNotes.update.mockResolvedValue({ ...note, title: 'Plan v2' });
+    mockedNotes.archive.mockResolvedValue({ ...note, isArchived: true });
+
+    await user.click(await screen.findByRole('link', { name: 'Open note: Plan' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit note' });
+    await user.type(within(editor).getByRole('textbox', { name: 'Title' }), ' v2');
+    await user.click(within(editor).getByRole('button', { name: 'Archive: Plan' }));
+
+    await waitFor(() => expect(mockedNotes.archive).toHaveBeenCalledWith(note.id));
+    expect(mockedNotes.update).toHaveBeenCalledWith(note.id, {
+      title: 'Plan v2',
+      content: note.content,
+    });
+    expect(mockedNotes.update.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedNotes.archive.mock.invocationCallOrder[0]!,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Note archived')).toBeInTheDocument();
+  });
+
+  it('does not trash from the editor when the unsaved changes cannot be saved', async () => {
+    const note = buildNote({ title: 'Plan' });
+    const user = await openAt('/', [note]);
+    mockedNotes.update.mockRejectedValue(apiError(500, 'INTERNAL_ERROR', 'Server error'));
+
+    await user.click(await screen.findByRole('link', { name: 'Open note: Plan' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit note' });
+    await user.type(within(editor).getByRole('textbox', { name: 'Title' }), '!');
+    await user.click(within(editor).getByRole('button', { name: 'Delete: Plan' }));
+
+    expect(await within(editor).findByRole('alert')).toHaveTextContent('Server error');
+    expect(mockedNotes.remove).not.toHaveBeenCalled();
+
+    // An emptied note can't be saved, so it isn't trashed either.
+    const title = within(editor).getByRole('textbox', { name: 'Title' });
+    await user.clear(title);
+    await user.clear(within(editor).getByRole('textbox', { name: 'Note' }));
+    await user.click(within(editor).getByRole('button', { name: 'Delete: Plan' }));
+    expect(within(editor).getByRole('alert')).toHaveTextContent('Add a title or some text first.');
+    expect(mockedNotes.remove).not.toHaveBeenCalled();
+  });
 });

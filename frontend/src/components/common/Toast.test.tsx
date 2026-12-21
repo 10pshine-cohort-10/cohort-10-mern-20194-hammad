@@ -1,7 +1,11 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { TOAST_DURATION_MS, ToastProvider } from '../../context/ToastContext';
+import {
+  ACTION_TOAST_DURATION_MS,
+  TOAST_DURATION_MS,
+  ToastProvider,
+} from '../../context/ToastContext';
 import { useToast } from '../../hooks/useToast';
 
 function Trigger(): ReactElement {
@@ -63,6 +67,41 @@ describe('Toast', () => {
 
     act(() => jest.advanceTimersByTime(TOAST_DURATION_MS.success));
     expect(screen.queryByText('Note saved')).not.toBeInTheDocument();
+  });
+
+  it('runs its action button once and closes, and stays longer to give time', () => {
+    jest.useFakeTimers();
+    const onUndo = jest.fn();
+    function WithAction(): ReactElement {
+      const toast = useToast();
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            toast.success('Note archived', { action: { label: 'Undo', onClick: onUndo } })
+          }
+        >
+          archive
+        </button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <WithAction />
+      </ToastProvider>,
+    );
+
+    act(() => screen.getByRole('button', { name: 'archive' }).click());
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS.success));
+    expect(screen.getByText('Note archived')).toBeInTheDocument();
+
+    act(() => screen.getByRole('button', { name: 'Undo' }).click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Note archived')).not.toBeInTheDocument();
+
+    act(() => screen.getByRole('button', { name: 'archive' }).click());
+    act(() => jest.advanceTimersByTime(ACTION_TOAST_DURATION_MS));
+    expect(screen.queryByText('Note archived')).not.toBeInTheDocument();
   });
 
   it('useToast throws outside the provider', () => {

@@ -1,4 +1,5 @@
 import type { NoteColor, NoteType } from '../types/models';
+import type { NoteView } from './noteViews';
 
 export const NOTE_COLORS: readonly NoteColor[] = [
   'default',
@@ -20,8 +21,12 @@ const ORDERS = ['asc', 'desc'] as const;
 /** The API's limit. */
 export const MAX_SEARCH_LENGTH = 100;
 
-/** What narrows and orders the dashboard. Kept in the URL: ?q=&color=&type=&sort=&order= */
+/**
+ * What narrows and orders a list of notes. Kept in the URL (?q=&color=&type=&sort=&order=),
+ * except the view, which comes from the page: /archive or /trash. No view means the dashboard.
+ */
 export interface NotesQuery {
+  view?: Exclude<NoteView, 'active'>;
   q?: string;
   color?: NoteColor;
   type?: NoteType;

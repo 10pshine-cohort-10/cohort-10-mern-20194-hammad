@@ -41,6 +41,21 @@
   font-size: var(--text-sm);
 }
 
+.action {
+  margin: calc(-1 * var(--space-1)) 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.action:hover {
+  background: var(--color-surface-2);
+}
+
 .dismiss {
   padding: 0 var(--space-1);
   border: 0;

@@ -12,6 +12,7 @@ import { notesApi, type NoteInput } from '../api/notes.api';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
+import { MOVES, type MoveOut } from './noteMoves';
 
 export type NotesStatus = 'loading' | 'ready' | 'error';
 
@@ -31,8 +32,19 @@ export interface NotesContextValue {
   loadMore: () => Promise<void>;
   createNote: (input: NoteInput) => Promise<Note>;
   updateNote: (id: string, input: NoteInput) => Promise<Note>;
-  /** Removes the note at once and puts it back if the server refuses. */
-  deleteNote: (id: string) => Promise<void>;
+  /*
+   * The actions below change the list at once and undo the change if the server refuses.
+   * Moving a note out of the list (archive, trash...) also puts it back on failure.
+   */
+  setPinned: (id: string, isPinned: boolean) => Promise<void>;
+  /** Archive and trash offer Undo in their toast. */
+  archiveNote: (id: string) => Promise<void>;
+  unarchiveNote: (id: string) => Promise<void>;
+  trashNote: (id: string) => Promise<void>;
+  restoreNote: (id: string) => Promise<void>;
+  deleteForever: (id: string) => Promise<void>;
+  /** Waits for the server, then clears the list. Resolves to false if it failed. */
+  emptyTrash: () => Promise<boolean>;
 }
 
 export const NotesContext = createContext<NotesContextValue | null>(null);
@@ -143,38 +155,105 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
     return note;
   }, []);
 
-  // The latest list, read synchronously by deleteNote (a state updater may run later).
+  // The latest list and query, read synchronously by the actions (state updaters run later).
   const notesRef = useRef(notes);
+  const queryRef = useRef(query);
   useEffect(() => {
     notesRef.current = notes;
-  }, [notes]);
+    queryRef.current = query;
+  }, [notes, query]);
 
-  const deleteNote = useCallback(
-    async (id: string) => {
+  /** Puts a note back at its old place, unless the page now lists other notes. */
+  const putBack = useCallback((note: Note, index: number, forQuery: NotesQuery) => {
+    if (queryRef.current !== forQuery) return;
+    setNotes((current) => {
+      if (current.some((existing) => existing.id === note.id)) return current;
+      const next = [...current];
+      next.splice(Math.min(index, next.length), 0, note);
+      return next;
+    });
+    setTotal((count) => count + 1);
+  }, []);
+
+  const moveOut = useCallback(
+    async (id: string, { request, done, failed, undo }: MoveOut) => {
+      const forQuery = queryRef.current;
       const index = notesRef.current.findIndex((note) => note.id === id);
+      // Undefined for a note opened by link that isn't among the loaded ones.
       const removed = notesRef.current[index];
-      if (!removed) return;
 
-      setNotes((current) => current.filter((note) => note.id !== id));
-      setTotal((count) => Math.max(0, count - 1));
+      if (removed) {
+        setNotes((current) => current.filter((note) => note.id !== id));
+        setTotal((count) => Math.max(0, count - 1));
+      }
 
       try {
-        await notesApi.remove(id);
-        toast.success('Note moved to trash');
+        await request(id);
       } catch (err) {
-        // Put the note back where it was.
-        setNotes((current) => {
-          if (current.some((note) => note.id === id)) return current;
-          const next = [...current];
-          next.splice(Math.min(index, next.length), 0, removed);
-          return next;
-        });
-        setTotal((count) => count + 1);
-        toast.error(`Could not delete the note. ${errorMessage(err)}`);
+        if (removed) putBack(removed, index, forQuery);
+        toast.error(`${failed} ${errorMessage(err)}`);
+        return;
+      }
+
+      const onUndo = (): void => {
+        undo?.(id)
+          .then((note) => {
+            if (removed) putBack(note, index, forQuery);
+          })
+          .catch((err: unknown) => toast.error(`Could not undo. ${errorMessage(err)}`));
+      };
+      toast.success(done, undo ? { action: { label: 'Undo', onClick: onUndo } } : {});
+    },
+    [putBack, toast],
+  );
+
+  const archiveNote = useCallback((id: string) => moveOut(id, MOVES.archive), [moveOut]);
+  const unarchiveNote = useCallback((id: string) => moveOut(id, MOVES.unarchive), [moveOut]);
+  const trashNote = useCallback((id: string) => moveOut(id, MOVES.trash), [moveOut]);
+  const restoreNote = useCallback((id: string) => moveOut(id, MOVES.restore), [moveOut]);
+  const deleteForever = useCallback((id: string) => moveOut(id, MOVES.deleteForever), [moveOut]);
+
+  const setPinned = useCallback(
+    async (id: string, isPinned: boolean) => {
+      const before = notesRef.current.find((note) => note.id === id);
+      if (!before) {
+        // Not loaded (opened by link): pinned notes come first, so the first page will have it.
+        try {
+          await notesApi.setPinned(id, isPinned);
+          fetchFirstPage();
+        } catch (err) {
+          toast.error(`Could not ${isPinned ? 'pin' : 'unpin'} the note. ${errorMessage(err)}`);
+        }
+        return;
+      }
+      const replace = (note: Note): void =>
+        setNotes((current) => current.map((existing) => (existing.id === id ? note : existing)));
+
+      replace({ ...before, isPinned });
+      try {
+        replace(await notesApi.setPinned(id, isPinned));
+      } catch (err) {
+        replace(before);
+        toast.error(`Could not ${isPinned ? 'pin' : 'unpin'} the note. ${errorMessage(err)}`);
       }
     },
-    [toast],
+    [toast, fetchFirstPage],
   );
+
+  const emptyTrash = useCallback(async () => {
+    try {
+      const count = await notesApi.emptyTrash();
+      if (queryRef.current.view === 'trash') {
+        setNotes([]);
+        setTotal(0);
+      }
+      toast.success(`${count} ${count === 1 ? 'note' : 'notes'} deleted forever`);
+      return true;
+    } catch (err) {
+      toast.error(`Could not empty the trash. ${errorMessage(err)}`);
+      return false;
+    }
+  }, [toast]);
 
   const value = useMemo<NotesContextValue>(
     () => ({
@@ -189,7 +268,13 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       loadMore,
       createNote,
       updateNote,
-      deleteNote,
+      setPinned,
+      archiveNote,
+      unarchiveNote,
+      trashNote,
+      restoreNote,
+      deleteForever,
+      emptyTrash,
     }),
     [
       notes,
@@ -203,7 +288,13 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       loadMore,
       createNote,
       updateNote,
-      deleteNote,
+      setPinned,
+      archiveNote,
+      unarchiveNote,
+      trashNote,
+      restoreNote,
+      deleteForever,
+      emptyTrash,
     ],
   );
 

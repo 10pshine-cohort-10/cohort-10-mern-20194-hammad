@@ -15,20 +15,44 @@ interface NotePayload {
 /** The most notes the API returns per page. */
 export const NOTES_PAGE_LIMIT = 100;
 
+const noteUrl = (id: string): string => `/notes/${encodeURIComponent(id)}`;
+
 export const notesApi = {
   list: (page = 1, query: NotesQuery = {}, limit = NOTES_PAGE_LIMIT): Promise<Page<Note>> =>
     api.get<Page<Note>>('/notes', { params: { ...query, page, limit } }),
 
-  get: async (id: string): Promise<Note> =>
-    (await api.get<NotePayload>(`/notes/${encodeURIComponent(id)}`)).note,
+  get: async (id: string): Promise<Note> => (await api.get<NotePayload>(noteUrl(id))).note,
 
   create: async (input: NoteInput): Promise<Note> =>
     (await api.post<NotePayload>('/notes', input)).note,
 
   update: async (id: string, input: NoteInput): Promise<Note> =>
-    (await api.patch<NotePayload>(`/notes/${encodeURIComponent(id)}`, input)).note,
+    (await api.patch<NotePayload>(noteUrl(id), input)).note,
 
+  /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {
-    await api.delete<null>(`/notes/${encodeURIComponent(id)}`);
+    await api.delete<null>(noteUrl(id));
   },
+
+  setPinned: async (id: string, isPinned: boolean): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/pin`, { isPinned })).note,
+
+  archive: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/archive`)).note,
+
+  unarchive: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/unarchive`)).note,
+
+  /** Takes the note out of the trash. */
+  restore: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/restore`)).note,
+
+  /** Deletes a note in the trash for good. */
+  deleteForever: async (id: string): Promise<void> => {
+    await api.delete<null>(`${noteUrl(id)}/permanent`);
+  },
+
+  /** Deletes everything in the trash for good; returns how many notes. */
+  emptyTrash: async (): Promise<number> =>
+    (await api.delete<{ deletedCount: number }>('/notes/trash')).deletedCount,
 };
