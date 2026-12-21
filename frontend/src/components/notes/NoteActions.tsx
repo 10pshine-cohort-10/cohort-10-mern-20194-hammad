@@ -3,7 +3,9 @@ import { useNotes } from '../../hooks/useNotes';
 import type { Note } from '../../types/models';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icon, type IconName } from '../common/Icon';
+import { ColorPicker } from './ColorPicker';
 import styles from './NoteActions.module.css';
+import { NoteMenu } from './NoteMenu';
 
 type Props = {
   note: Note;
@@ -30,8 +32,16 @@ type Action = {
  * unarchive and trash in the archive; restore and delete forever in the trash.
  */
 export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props): ReactElement {
-  const { setPinned, archiveNote, unarchiveNote, trashNote, restoreNote, deleteForever } =
-    useNotes();
+  const {
+    setPinned,
+    setColor,
+    copyNote,
+    archiveNote,
+    unarchiveNote,
+    trashNote,
+    restoreNote,
+    deleteForever,
+  } = useNotes();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = note.title.trim() || 'Untitled note';
 
@@ -77,8 +87,19 @@ export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props):
     ];
   }
 
+  // Notes in the trash can't be changed, so no colour or copy there.
+  const editable = note.trashedAt === null;
+
   return (
     <div className={`${styles.actions} ${alwaysVisible ? styles.visible : ''}`}>
+      {editable && (
+        <ColorPicker
+          value={note.color}
+          onChange={(color) => void setColor(note.id, color)}
+          noteName={name}
+          buttonClassName={styles.button}
+        />
+      )}
       {actions.map((action) => (
         <button
           key={action.key}
@@ -93,6 +114,13 @@ export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props):
           <Icon name={action.icon} size={18} />
         </button>
       ))}
+      {editable && (
+        <NoteMenu
+          noteName={name}
+          buttonClassName={styles.button}
+          items={[{ label: 'Make a copy', icon: 'copy', onSelect: () => void copyNote(note.id) }]}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmDelete}

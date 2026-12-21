@@ -84,7 +84,8 @@ export interface Note {
   contentText: string;
   type: NoteType;
   checklist: ChecklistItem[];
-  color: string;
+  /** A palette key; styles/variables.css maps it to a light and a dark colour. */
+  color: NoteColor;
   labels: string[];
   isPinned: boolean;
   isArchived: boolean;

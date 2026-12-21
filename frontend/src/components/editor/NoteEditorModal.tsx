@@ -103,6 +103,7 @@ export function NoteEditorModal({ note, onClose }: Props): ReactElement {
         title={note ? 'Edit note' : 'New note'}
         hideTitle
         size="lg"
+        noteColor={note?.color}
         footer={
           <div className={styles.footer}>
             {error && (

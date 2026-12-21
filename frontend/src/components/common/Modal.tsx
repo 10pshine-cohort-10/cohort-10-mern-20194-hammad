@@ -21,6 +21,8 @@ type Props = {
   size?: 'sm' | 'md' | 'lg';
   /** Hide the title visually (it is still read by screen readers). */
   hideTitle?: boolean;
+  /** A note colour for the dialog's background (see global.css). */
+  noteColor?: string;
 };
 
 const FOCUSABLE =
@@ -43,6 +45,7 @@ export function Modal({
   footer,
   size = 'md',
   hideTitle = false,
+  noteColor,
 }: Props): ReactElement | null {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -108,6 +111,7 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
+        data-note-color={noteColor}
       >
         <header className={styles.header}>
           <h2 id={titleId} className={hideTitle ? 'visually-hidden' : styles.title}>

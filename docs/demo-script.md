@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 16 of the [roadmap](ROADMAP.md)).
+to 17 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -53,12 +53,16 @@ to 16 of the [roadmap](ROADMAP.md)).
 5. Delete the note you created from its card. It disappears right away; show `note.trashed`.
    Open **Trash** in the sidebar: the note says how many days it has left. Restore it, delete it
    again, then **Delete forever**.
-6. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+6. Give a note a colour (the palette on its card), then open it and pick another colour in the
+   editor. Use **More actions → Make a copy** on a card; the copy appears first. Drag a card to
+   a new place, reload, and show the order was kept (`notes.reordered` in the terminal). For
+   keyboard users: Tab to a card's move handle, press `Space`, the arrow keys, then `Space`.
+7. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
    match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
    then open **Filter** and sort by title.
-7. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+8. Optional: narrow the window to show the sidebar turning into a drawer and the grid
    reflowing.
-8. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+9. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
    the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

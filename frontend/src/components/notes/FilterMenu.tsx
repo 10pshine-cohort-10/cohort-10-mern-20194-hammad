@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
-import { NOTE_COLORS, parseNotesQuery, withParams } from '../../utils/notesQuery';
+import { COLOR_CHOICES } from '../../utils/noteColors';
+import { parseNotesQuery, withParams } from '../../utils/notesQuery';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
 import styles from './FilterMenu.module.css';
@@ -15,10 +16,7 @@ const TYPE_OPTIONS: Option[] = [
 
 const COLOR_OPTIONS: Option[] = [
   { value: '', label: 'All colours' },
-  ...NOTE_COLORS.map((color) => ({
-    value: color,
-    label: color === 'default' ? 'No colour' : color[0]?.toUpperCase() + color.slice(1),
-  })),
+  ...COLOR_CHOICES.map(({ color, name }) => ({ value: color, label: name })),
 ];
 
 /** "sort:order" pairs, so one choice sets both. */
@@ -85,7 +83,7 @@ export function FilterMenu(): ReactElement {
 
   const active = [color, type, sort].filter(Boolean).length;
   // A search without a chosen sort is ranked by how well each note matches.
-  const defaultSort: Option = { value: '', label: q ? 'Best match' : 'Default (last edited)' };
+  const defaultSort: Option = { value: '', label: q ? 'Best match' : 'Your order' };
   const sortValue = sort ? `${sort}:${order ?? (sort === 'title' ? 'asc' : 'desc')}` : '';
 
   return (

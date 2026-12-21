@@ -7,6 +7,7 @@ import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
 import { EmptyState } from './EmptyState';
 import { NoteGrid, NoteGridSkeleton } from './NoteGrid';
+import { SortableNoteGrid } from './SortableNoteGrid';
 import styles from './NotesList.module.css';
 
 type Props = {
@@ -20,8 +21,18 @@ type Props = {
  * "Load more". On the dashboard, pinned notes get their own section.
  */
 export function NotesList({ view, empty }: Props): ReactElement {
-  const { notes, total, status, error, loadingMore, query, refreshing, reload, loadMore } =
-    useNotes();
+  const {
+    notes,
+    total,
+    status,
+    error,
+    loadingMore,
+    query,
+    refreshing,
+    reload,
+    loadMore,
+    reorderNotes,
+  } = useNotes();
   const navigate = useNavigate();
   const { search } = useLocation();
   const basePath = VIEW_PATHS[view];
@@ -31,6 +42,21 @@ export function NotesList({ view, empty }: Props): ReactElement {
   const pinned = view === 'active' ? notes.filter((note) => note.isPinned) : [];
   const others = pinned.length > 0 ? notes.filter((note) => !note.isPinned) : notes;
   const gridProps = { basePath, search, highlight: query.q };
+  // Drag-and-drop only where the notes are shown in their manual order, all of them.
+  const canReorder = view !== 'trash' && !narrowed && !query.sort && !query.order;
+
+  const grid = (list: typeof notes, label: string, headingLevel: 2 | 3): ReactElement =>
+    canReorder ? (
+      <SortableNoteGrid
+        notes={list}
+        label={label}
+        headingLevel={headingLevel}
+        onReorder={(ids) => void reorderNotes(ids)}
+        {...gridProps}
+      />
+    ) : (
+      <NoteGrid notes={list} label={label} headingLevel={headingLevel} {...gridProps} />
+    );
 
   return (
     <section className={styles.content} aria-busy={loading || refreshing}>
@@ -77,16 +103,16 @@ export function NotesList({ view, empty }: Props): ReactElement {
           {pinned.length > 0 ? (
             <>
               <h2 className={styles.sectionTitle}>Pinned</h2>
-              <NoteGrid notes={pinned} label="Pinned notes" headingLevel={3} {...gridProps} />
+              {grid(pinned, 'Pinned notes', 3)}
               {others.length > 0 && (
                 <>
                   <h2 className={styles.sectionTitle}>Others</h2>
-                  <NoteGrid notes={others} label="Other notes" headingLevel={3} {...gridProps} />
+                  {grid(others, 'Other notes', 3)}
                 </>
               )}
             </>
           ) : (
-            <NoteGrid notes={notes} {...gridProps} />
+            grid(notes, 'Notes', 2)
           )}
           {notes.length < total && (
             <div className={styles.more}>
