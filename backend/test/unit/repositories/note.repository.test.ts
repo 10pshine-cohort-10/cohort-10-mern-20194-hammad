@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { Types } from 'mongoose';
+import { trusted, Types } from 'mongoose';
 import sinon from 'sinon';
 import type { NoteModel } from '../../../src/models/note.model';
 import { createNoteRepository, toNoteRecord } from '../../../src/repositories/note.repository';
@@ -96,7 +96,12 @@ describe('note repository', () => {
     const filter = { user: userId, isArchived: false, trashedAt: null };
     expect(model.find).to.have.been.calledOnceWithExactly(filter);
     expect(model.countDocuments).to.have.been.calledOnceWithExactly(filter);
-    expect(query.sort).to.have.been.calledWith({ isPinned: -1, updatedAt: -1, _id: -1 });
+    expect(query.sort).to.have.been.calledWith({
+      isPinned: -1,
+      position: 1,
+      updatedAt: -1,
+      _id: -1,
+    });
     expect(query.skip).to.have.been.calledWith(4);
     expect(query.limit).to.have.been.calledWith(2);
     expect(result.total).to.equal(7);
@@ -166,7 +171,7 @@ describe('note repository', () => {
     const record = await repo.updateForUser(id, userId, { title: 'New' });
 
     expect(model.findOneAndUpdate).to.have.been.calledOnceWithExactly(
-      { _id: id, user: userId },
+      { _id: id, user: userId, trashedAt: null },
       { $set: { title: 'New' } },
       { returnDocument: 'after', runValidators: true },
     );
@@ -179,15 +184,79 @@ describe('note repository', () => {
     expect(await repo.updateForUser(newId(), userId, { title: 'x' })).to.equal(null);
   });
 
-  it('deleteForUser() deletes by id AND owner and reports whether it deleted', async () => {
+  it('setStateForUser() changes a note outside the trash without touching updatedAt', async () => {
+    const { model, repo } = setup();
+    const lean = buildLeanNote({ isPinned: true });
+    model.findOneAndUpdate.returns(fakeQuery(lean));
+    const id = lean._id.toString();
+
+    const record = await repo.setStateForUser(id, userId, { isPinned: true });
+
+    expect(model.findOneAndUpdate).to.have.been.calledOnceWithExactly(
+      { _id: id, user: userId, trashedAt: null },
+      { $set: { isPinned: true } },
+      { returnDocument: 'after', runValidators: true, timestamps: false },
+    );
+    expect(record?.isPinned).to.equal(true);
+  });
+
+  it('restoreForUser() only takes notes out of the trash', async () => {
+    const { model, repo } = setup();
+    const lean = buildLeanNote();
+    model.findOneAndUpdate.returns(fakeQuery(lean));
+    const id = lean._id.toString();
+
+    expect((await repo.restoreForUser(id, userId))?.id).to.equal(id);
+    const [filter, update, options] = model.findOneAndUpdate.firstCall.args as [
+      Record<string, unknown>,
+      unknown,
+      unknown,
+    ];
+    expect(filter).to.deep.include({ _id: id, user: userId, trashedAt: trusted({ $ne: null }) });
+    expect(update).to.deep.equal({ $set: { trashedAt: null } });
+    expect(options).to.include({ timestamps: false });
+
+    model.findOneAndUpdate.returns(fakeQuery(null));
+    expect(await repo.restoreForUser(id, userId)).to.equal(null);
+  });
+
+  it('deleteTrashedForUser() deletes by id AND owner, only from the trash', async () => {
     const { model, repo } = setup();
     const id = newId();
     model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 1 }) });
-    expect(await repo.deleteForUser(id, userId)).to.equal(true);
-    expect(model.deleteOne).to.have.been.calledOnceWithExactly({ _id: id, user: userId });
+    expect(await repo.deleteTrashedForUser(id, userId)).to.equal(true);
+    expect(model.deleteOne.firstCall.args[0]).to.deep.equal({
+      _id: id,
+      user: userId,
+      trashedAt: trusted({ $ne: null }),
+    });
 
     model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 0 }) });
-    expect(await repo.deleteForUser(id, userId)).to.equal(false);
+    expect(await repo.deleteTrashedForUser(id, userId)).to.equal(false);
+  });
+
+  it('deleteAllTrashedByUser() empties only that user’s trash', async () => {
+    const { model, repo } = setup();
+    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 2 }) });
+
+    expect(await repo.deleteAllTrashedByUser(userId)).to.equal(2);
+    expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
+      user: userId,
+      trashedAt: trusted({ $ne: null }),
+    });
+    expect(await repo.deleteAllTrashedByUser('nope')).to.equal(0);
+    expect(model.deleteMany).to.have.been.calledOnce;
+  });
+
+  it('deleteTrashedBefore() deletes every note trashed before the cutoff', async () => {
+    const { model, repo } = setup();
+    const cutoff = new Date('2027-01-01T03:00:00Z');
+    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 5 }) });
+
+    expect(await repo.deleteTrashedBefore(cutoff)).to.equal(5);
+    expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
+      trashedAt: trusted({ $lt: cutoff }),
+    });
   });
 
   it('deleteAllByUser() deletes only that user’s notes and returns the count', async () => {
@@ -226,7 +295,9 @@ describe('note repository', () => {
     expect(await repo.findByIdForUser('nope', userId)).to.equal(null);
     expect(await repo.findByIdForUser(newId(), 'nope')).to.equal(null);
     expect(await repo.updateForUser('nope', userId, { title: 'x' })).to.equal(null);
-    expect(await repo.deleteForUser('nope', userId)).to.equal(false);
+    expect(await repo.setStateForUser(newId(), 'nope', { isPinned: true })).to.equal(null);
+    expect(await repo.restoreForUser('nope', userId)).to.equal(null);
+    expect(await repo.deleteTrashedForUser('nope', userId)).to.equal(false);
     for (const stub of Object.values(model)) expect(stub).to.not.have.been.called;
   });
 });

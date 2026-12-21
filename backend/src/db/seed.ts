@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     const result = await seedDemoData({
       users: createUserRepository(User),
       notes,
-      noteService: createNoteService({ notes }),
+      noteService: createNoteService({ notes, trashRetentionDays: env.TRASH_RETENTION_DAYS }),
       passwords: createPasswordHasher(),
     });
     logger.info(

@@ -111,7 +111,7 @@ describe('NotesProvider', () => {
       finish();
       await pending;
     });
-    expect(await screen.findByText('Note deleted')).toBeInTheDocument();
+    expect(await screen.findByText('Note moved to trash')).toBeInTheDocument();
   });
 
   it('deleteNote puts the note back where it was if the server refuses', async () => {

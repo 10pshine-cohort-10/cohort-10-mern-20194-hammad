@@ -62,7 +62,10 @@ from the start with a default, so no data migration is needed when those feature
 
 Indexes:
 
-- `{ user: 1, isArchived: 1, trashedAt: 1, isPinned: -1, position: 1 }`: the dashboard query.
+- `{ user: 1, isArchived: 1, trashedAt: 1, isPinned: -1, position: 1 }`: the dashboard,
+  archive and trash lists.
+- `{ trashedAt: 1 }`: the nightly purge of notes trashed more than `TRASH_RETENTION_DAYS`
+  (30) days ago.
 - `{ user: 1, reminderAt: 1 }`: due reminders.
 - `{ user: 1, labels: 1 }`: notes with a label.
 - Text index on `title` and `contentText` (title weighted 5×) for search (step 14).
@@ -79,6 +82,10 @@ Indexes:
   the editor. The frontend sanitizes again before rendering.
 - **`contentText` is derived, never sent by clients.** The server computes it from the cleaned
   HTML on every save, so search and previews never see markup.
+- **The trash is a date, not a separate collection.** Moving a note to the trash sets
+  `trashedAt` and unpins it; restoring clears it. `isArchived` is kept, so a restored note goes
+  back to the archive if it came from there. Pinning, archiving and trashing don't change
+  `updatedAt`, which stays the time of the last real edit.
 - **The storage `publicId` of an attachment is not returned** by the API. The server only needs
   it to delete the file.
 

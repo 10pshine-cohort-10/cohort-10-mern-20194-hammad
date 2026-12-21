@@ -3,6 +3,9 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { connect, disconnect } from './db/connect';
+import { startPurgeTrashJob } from './jobs/purgeTrash.job';
+import { Note } from './models/note.model';
+import { createNoteRepository } from './repositories/note.repository';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -52,6 +55,12 @@ async function start(): Promise<void> {
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server.started');
+  });
+
+  startPurgeTrashJob({
+    notes: createNoteRepository(Note),
+    retentionDays: env.TRASH_RETENTION_DAYS,
+    log: logger,
   });
 
   registerShutdownHandlers(server);

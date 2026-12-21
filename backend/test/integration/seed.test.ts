@@ -20,7 +20,7 @@ describe('demo seed (integration)', () => {
     return seedDemoData({
       users: createUserRepository(User),
       notes,
-      noteService: createNoteService({ notes }),
+      noteService: createNoteService({ notes, trashRetentionDays: 30 }),
       passwords: createPasswordHasher(4),
     });
   }

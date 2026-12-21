@@ -1,7 +1,9 @@
 /** "30s", "15m", "12h", "7d": a positive whole number and one unit. */
 export const DURATION_PATTERN = /^([1-9]\d*)([smhd])$/;
 
-const UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
+export const MS_PER_DAY = 86_400_000;
+
+const UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: MS_PER_DAY } as const;
 
 /** Converts a duration such as "1d" to milliseconds. Throws on anything else. */
 export function durationToMs(duration: string): number {

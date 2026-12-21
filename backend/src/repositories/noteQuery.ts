@@ -5,10 +5,15 @@ import { escapeRegex } from '../utils/escapeRegex';
 export const NOTE_SORTS = ['updated', 'created', 'title', 'manual'] as const;
 export type NoteSort = (typeof NOTE_SORTS)[number];
 
+/** Where a note is: on the dashboard, in the archive or in the trash. */
+export const NOTE_VIEWS = ['active', 'archived', 'trash'] as const;
+export type NoteListView = (typeof NOTE_VIEWS)[number];
+
 export const SORT_ORDERS = ['asc', 'desc'] as const;
 
 /** What a list of notes can be narrowed and ordered by. */
 export interface NoteListOptions {
+  view?: NoteListView | undefined;
   q?: string | undefined;
   color?: NoteColor | undefined;
   type?: NoteType | undefined;
@@ -39,16 +44,26 @@ function buildSearch(q: string, mode: SearchMode): Record<string, unknown> {
   return { $or: [{ title: pattern }, { contentText: pattern }] };
 }
 
-/** The user's active notes (not archived, not trashed) that match every given option. */
+/** Matches notes in the trash. A fresh object each time: Mongoose may change filters. */
+export function isTrashed(): Record<string, unknown> {
+  return { trashedAt: trusted({ $ne: null }) };
+}
+
+/** A trashed note keeps its isArchived flag, so restoring puts it back where it was. */
+function buildView(view: NoteListView): Record<string, unknown> {
+  if (view === 'trash') return isTrashed();
+  return { isArchived: view === 'archived', trashedAt: null };
+}
+
+/** The user's notes in one view (active by default) that match every given option. */
 export function buildNoteFilter(
   userId: string,
-  { q, color, type, label }: NoteListOptions,
+  { view = 'active', q, color, type, label }: NoteListOptions,
   mode: SearchMode = searchModeFor(q),
 ): Record<string, unknown> {
   return {
     user: userId,
-    isArchived: false,
-    trashedAt: null,
+    ...buildView(view),
     ...(color && { color }),
     ...(type && { type }),
     ...(label && { labels: label }),
@@ -66,11 +81,16 @@ const SORT_FIELDS: Record<NoteSort, string> = {
 type SortSpec = Record<string, SortOrder | { $meta: 'textScore' }>;
 
 /**
- * Pinned notes first, then the chosen field; _id breaks ties so pages never overlap. Full-text
- * results without a chosen sort come best match first instead.
+ * Pinned notes first, then the chosen field; _id breaks ties so pages never overlap. Without a
+ * chosen sort, full-text results come best match first, the trash comes last deleted first, and
+ * other notes follow their manual position, then the last edit.
  */
-export function buildNoteSort({ sort, order }: NoteListOptions, mode?: SearchMode): SortSpec {
-  if (mode === 'text' && !sort) return { score: { $meta: 'textScore' }, updatedAt: -1, _id: -1 };
+export function buildNoteSort({ view, sort, order }: NoteListOptions, mode?: SearchMode): SortSpec {
+  if (!sort) {
+    if (mode === 'text') return { score: { $meta: 'textScore' }, updatedAt: -1, _id: -1 };
+    if (!order && view === 'trash') return { trashedAt: -1, _id: -1 };
+    if (!order) return { isPinned: -1, position: 1, updatedAt: -1, _id: -1 };
+  }
 
   const field = sort ?? 'updated';
   const ascending = order ? order === 'asc' : field === 'title' || field === 'manual';

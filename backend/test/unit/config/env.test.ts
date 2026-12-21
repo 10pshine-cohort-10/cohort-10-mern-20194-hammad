@@ -75,6 +75,16 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, COOKIE_SECURE: 'yes' })).to.throw(/COOKIE_SECURE/);
   });
 
+  it('defaults TRASH_RETENTION_DAYS to 30 and needs a whole number of days', () => {
+    expect(parseEnv(valid).TRASH_RETENTION_DAYS).to.equal(30);
+    expect(parseEnv({ ...valid, TRASH_RETENTION_DAYS: '7' }).TRASH_RETENTION_DAYS).to.equal(7);
+    for (const bad of ['0', '1.5', 'week']) {
+      expect(() => parseEnv({ ...valid, TRASH_RETENTION_DAYS: bad })).to.throw(
+        /TRASH_RETENTION_DAYS/,
+      );
+    }
+  });
+
   it('reports an unparseable CLIENT_URL as a config error instead of crashing', () => {
     expect(() => parseEnv({ ...valid, CLIENT_URL: 'not-a-url' })).to.throw(
       /Invalid environment configuration[\s\S]*CLIENT_URL/,

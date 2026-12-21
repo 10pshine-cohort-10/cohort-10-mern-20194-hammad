@@ -44,6 +44,8 @@ export const envSchema = z.object({
     .enum(['true', 'false'], { error: 'COOKIE_SECURE must be true or false' })
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  // How long a note stays in the trash before the nightly job deletes it for good.
+  TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
 });
 
 export type Env = z.infer<typeof envSchema>;

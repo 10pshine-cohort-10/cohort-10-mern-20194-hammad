@@ -33,8 +33,11 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 message, details }, requestId }`), field-level validation messages with zod, and structured
   Pino logs with a request id on every line.
 
-Labels, note colours, archive and trash, reminders and real-time sync come in later steps of
-the roadmap.
+- **Pin, archive and trash (API):** pin notes to the top, archive them, and move them to a
+  trash you can restore from. A nightly job deletes notes that have been in the trash for 30
+  days. The screens for these arrive in the next step.
+
+Labels, note colours, reminders and real-time sync come in later steps of the roadmap.
 
 ## Tech stack
 
@@ -189,35 +192,46 @@ repositories`. Every success response is `{ success: true, data }`.
 
 ## API (so far)
 
-| Method | Path                     | Auth | What it does                                                            |
-| ------ | ------------------------ | ---- | ----------------------------------------------------------------------- |
-| GET    | `/api/health`            | No   | Server and database status                                              |
-| POST   | `/api/auth/register`     | No   | Create an account and start a session                                   |
-| POST   | `/api/auth/login`        | No   | Log in and start a session                                              |
-| POST   | `/api/auth/logout`       | Yes  | End the session                                                         |
-| GET    | `/api/auth/me`           | Yes  | The logged-in user                                                      |
-| GET    | `/api/notes`             | Yes  | Your notes, paged; search, filters and sorting below                    |
-| POST   | `/api/notes`             | Yes  | Create a note (`title`, `content` as HTML)                              |
-| GET    | `/api/notes/:id`         | Yes  | One of your notes                                                       |
-| PATCH  | `/api/notes/:id`         | Yes  | Update a note's title or content                                        |
-| DELETE | `/api/notes/:id`         | Yes  | Delete a note                                                           |
-| GET    | `/api/users/me`          | Yes  | Your profile                                                            |
-| PATCH  | `/api/users/me`          | Yes  | Change your name                                                        |
-| DELETE | `/api/users/me`          | Yes  | Delete your account and notes (`password`)                              |
-| GET    | `/api/users/me/stats`    | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
-| PATCH  | `/api/users/me/password` | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
+| Method | Path                       | Auth | What it does                                                            |
+| ------ | -------------------------- | ---- | ----------------------------------------------------------------------- |
+| GET    | `/api/health`              | No   | Server and database status                                              |
+| POST   | `/api/auth/register`       | No   | Create an account and start a session                                   |
+| POST   | `/api/auth/login`          | No   | Log in and start a session                                              |
+| POST   | `/api/auth/logout`         | Yes  | End the session                                                         |
+| GET    | `/api/auth/me`             | Yes  | The logged-in user                                                      |
+| GET    | `/api/notes`               | Yes  | Your notes, paged; search, filters and sorting below                    |
+| POST   | `/api/notes`               | Yes  | Create a note (`title`, `content` as HTML)                              |
+| GET    | `/api/notes/:id`           | Yes  | One of your notes                                                       |
+| PATCH  | `/api/notes/:id`           | Yes  | Update a note's title or content                                        |
+| DELETE | `/api/notes/:id`           | Yes  | Move a note to the trash                                                |
+| PATCH  | `/api/notes/:id/pin`       | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
+| PATCH  | `/api/notes/:id/archive`   | Yes  | Archive a note (this unpins it)                                         |
+| PATCH  | `/api/notes/:id/unarchive` | Yes  | Take a note out of the archive                                          |
+| PATCH  | `/api/notes/:id/restore`   | Yes  | Take a note out of the trash, back where it was                         |
+| DELETE | `/api/notes/:id/permanent` | Yes  | Delete a note in the trash for good                                     |
+| DELETE | `/api/notes/trash`         | Yes  | Empty the trash; answers `deletedCount`                                 |
+| GET    | `/api/users/me`            | Yes  | Your profile                                                            |
+| PATCH  | `/api/users/me`            | Yes  | Change your name                                                        |
+| DELETE | `/api/users/me`            | Yes  | Delete your account and notes (`password`)                              |
+| GET    | `/api/users/me/stats`      | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
+| PATCH  | `/api/users/me/password`   | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
 | Parameter       | Values                                                                          |
 | --------------- | ------------------------------------------------------------------------------- |
+| `view`          | `active` (default), `archived` or `trash`                                       |
 | `page`, `limit` | Page number and page size (default 1 and 20)                                    |
 | `q`             | Search text, up to 100 characters. Best matches come first unless `sort` is set |
 | `type`          | `text` or `checklist`                                                           |
 | `color`         | A palette key, such as `yellow`                                                 |
 | `label`         | A label id                                                                      |
-| `sort`          | `updated` (default), `created`, `title` or `manual`                             |
+| `sort`          | `updated`, `created`, `title` or `manual`                                       |
 | `order`         | `asc` or `desc`                                                                 |
+
+Without `sort`, pinned notes come first, then the manual order, then the last edited. The trash
+lists the last deleted first, and each note in it has `daysUntilPurge`. A note in the trash
+can't be edited, pinned or archived (409 `NOTE_IN_TRASH`) until it is restored.
 
 ## Troubleshooting
 

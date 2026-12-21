@@ -87,7 +87,7 @@ describe('DashboardPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete note: Keep me' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this note?' });
-    expect(dialog).toHaveTextContent('“Keep me” will be deleted permanently.');
+    expect(dialog).toHaveTextContent('“Keep me” will move to the trash.');
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -107,7 +107,7 @@ describe('DashboardPage', () => {
 
     expect(mockedNotes.remove).toHaveBeenCalledWith(note.id);
     expect(screen.queryByRole('heading', { name: 'Bye' })).not.toBeInTheDocument();
-    expect(await screen.findByText('Note deleted')).toBeInTheDocument();
+    expect(await screen.findByText('Note moved to trash')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No notes yet' })).toBeInTheDocument();
   });
 

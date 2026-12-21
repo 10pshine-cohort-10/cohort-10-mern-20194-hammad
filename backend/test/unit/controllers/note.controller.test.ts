@@ -13,14 +13,33 @@ import {
 
 function setup(): {
   controller: ReturnType<typeof createNoteController>;
-  noteService: Record<'list' | 'get' | 'create' | 'update' | 'delete', sinon.SinonStub>;
+  noteService: Record<
+    | 'list'
+    | 'get'
+    | 'create'
+    | 'update'
+    | 'setPinned'
+    | 'archive'
+    | 'unarchive'
+    | 'trash'
+    | 'restore'
+    | 'deletePermanently'
+    | 'emptyTrash',
+    sinon.SinonStub
+  >;
 } {
   const noteService = {
     list: sinon.stub(),
     get: sinon.stub(),
     create: sinon.stub(),
     update: sinon.stub(),
-    delete: sinon.stub(),
+    setPinned: sinon.stub(),
+    archive: sinon.stub(),
+    unarchive: sinon.stub(),
+    trash: sinon.stub(),
+    restore: sinon.stub(),
+    deletePermanently: sinon.stub(),
+    emptyTrash: sinon.stub(),
   };
   return { controller: createNoteController({ noteService }), noteService };
 }
@@ -107,16 +126,80 @@ describe('note controller', () => {
     );
   });
 
-  it('remove: answers data null and logs note.deleted', async () => {
+  it('trash: answers data null and logs note.trashed', async () => {
     const { controller, noteService } = setup();
-    noteService.delete.resolves();
+    noteService.trash.resolves();
 
-    const { req, res } = await run(controller.remove, {
+    const { req, res } = await run(controller.trash, {
       method: 'DELETE',
       params: { id: note.id },
     });
 
-    expect(noteService.delete).to.have.been.calledOnceWithExactly(user.id, note.id);
+    expect(noteService.trash).to.have.been.calledOnceWithExactly(user.id, note.id);
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: note.id, action: 'trash' },
+      'note.trashed',
+    );
+  });
+
+  it('pin: sets the wanted state and logs note.pinned or note.unpinned', async () => {
+    const { controller, noteService } = setup();
+    const pinned = buildNoteRecord({ isPinned: true });
+    noteService.setPinned.resolves(pinned);
+
+    const first = await run(controller.pin, {
+      params: { id: pinned.id },
+      body: { isPinned: true },
+    });
+    expect(noteService.setPinned).to.have.been.calledOnceWithExactly(user.id, pinned.id, true);
+    expect(first.res.json).to.have.been.calledOnceWithExactly({
+      success: true,
+      data: { note: pinned },
+    });
+    expect(first.req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: pinned.id, action: 'pin' },
+      'note.pinned',
+    );
+
+    noteService.setPinned.resolves(note);
+    const second = await run(controller.pin, {
+      params: { id: note.id },
+      body: { isPinned: false },
+    });
+    expect(second.req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: note.id, action: 'unpin' },
+      'note.unpinned',
+    );
+  });
+
+  for (const [handler, method, action, event] of [
+    ['archive', 'archive', 'archive', 'note.archived'],
+    ['unarchive', 'unarchive', 'unarchive', 'note.unarchived'],
+    ['restore', 'restore', 'restore', 'note.restored'],
+  ] as const) {
+    it(`${handler}: answers the note and logs ${event}`, async () => {
+      const { controller, noteService } = setup();
+      noteService[method].resolves(note);
+
+      const { req, res } = await run(controller[handler], { params: { id: note.id } });
+
+      expect(noteService[method]).to.have.been.calledOnceWithExactly(user.id, note.id);
+      expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: { note } });
+      expect(req.log.info).to.have.been.calledOnceWithExactly(
+        { userId: user.id, noteId: note.id, action },
+        event,
+      );
+    });
+  }
+
+  it('deletePermanently: answers data null and logs note.deleted', async () => {
+    const { controller, noteService } = setup();
+    noteService.deletePermanently.resolves();
+
+    const { req, res } = await run(controller.deletePermanently, { params: { id: note.id } });
+
+    expect(noteService.deletePermanently).to.have.been.calledOnceWithExactly(user.id, note.id);
     expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
     expect(req.log.info).to.have.been.calledOnceWithExactly(
       { userId: user.id, noteId: note.id, action: 'delete' },
@@ -124,12 +207,29 @@ describe('note controller', () => {
     );
   });
 
+  it('emptyTrash: answers and logs how many notes were deleted', async () => {
+    const { controller, noteService } = setup();
+    noteService.emptyTrash.resolves(4);
+
+    const { req, res } = await run(controller.emptyTrash, { method: 'DELETE' });
+
+    expect(noteService.emptyTrash).to.have.been.calledOnceWithExactly(user.id);
+    expect(res.json).to.have.been.calledOnceWithExactly({
+      success: true,
+      data: { deletedCount: 4 },
+    });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, deletedCount: 4, action: 'empty-trash' },
+      'trash.emptied',
+    );
+  });
+
   it('passes service errors to next() without logging success', async () => {
     const { controller, noteService } = setup();
     const err = new NotFoundError('Note not found', 'NOTE_NOT_FOUND');
-    noteService.delete.rejects(err);
+    noteService.trash.rejects(err);
 
-    const { req, res, next } = await run(controller.remove, { params: { id: note.id } });
+    const { req, res, next } = await run(controller.trash, { params: { id: note.id } });
 
     expect(next).to.have.been.calledOnceWithExactly(err);
     expect(res.json).to.not.have.been.called;

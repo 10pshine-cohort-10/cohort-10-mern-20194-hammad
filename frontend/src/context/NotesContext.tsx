@@ -160,7 +160,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
 
       try {
         await notesApi.remove(id);
-        toast.success('Note deleted');
+        toast.success('Note moved to trash');
       } catch (err) {
         // Put the note back where it was.
         setNotes((current) => {
