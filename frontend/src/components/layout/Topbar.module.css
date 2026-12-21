@@ -1,0 +1,48 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.iconButton:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.home {
+  flex-shrink: 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
+  .topbar {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  /* On small screens the logo mark alone. */
+  .home :global(span span) {
+    display: none;
+  }
+}
