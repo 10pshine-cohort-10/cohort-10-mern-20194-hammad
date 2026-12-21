@@ -6,6 +6,7 @@ import {
   createNoteBodySchema,
   listNotesQuerySchema,
   pinNoteBodySchema,
+  reorderNotesBodySchema,
   updateNoteBodySchema,
 } from '../validators/note.schemas';
 
@@ -25,6 +26,7 @@ export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): R
   router.post('/', validate({ body: createNoteBodySchema }), controller.create);
   // Before '/:id', which would take "trash" for an id.
   router.delete('/trash', controller.emptyTrash);
+  router.patch('/reorder', validate({ body: reorderNotesBodySchema }), controller.reorder);
 
   router.get('/:id', withId, controller.get);
   router.patch(
@@ -39,6 +41,7 @@ export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): R
     validate({ params: idParamsSchema, body: pinNoteBodySchema }),
     controller.pin,
   );
+  router.post('/:id/copy', withId, controller.copy);
   router.patch('/:id/archive', withId, controller.archive);
   router.patch('/:id/unarchive', withId, controller.unarchive);
   router.patch('/:id/restore', withId, controller.restore);

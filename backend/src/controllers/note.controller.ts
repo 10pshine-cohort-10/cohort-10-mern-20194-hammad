@@ -9,6 +9,7 @@ import type {
   CreateNoteBody,
   ListNotesQuery,
   PinNoteBody,
+  ReorderNotesBody,
   UpdateNoteBody,
 } from '../validators/note.schemas';
 
@@ -21,6 +22,8 @@ export interface NoteController {
   get: RequestHandler<IdParams>;
   create: RequestHandler<object, unknown, CreateNoteBody>;
   update: RequestHandler<IdParams, unknown, UpdateNoteBody>;
+  copy: RequestHandler<IdParams>;
+  reorder: RequestHandler<object, unknown, ReorderNotesBody>;
   pin: RequestHandler<IdParams, unknown, PinNoteBody>;
   archive: RequestHandler<IdParams>;
   unarchive: RequestHandler<IdParams>;
@@ -58,6 +61,28 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
       req.log.info({ userId: owner, noteId: note.id, action: 'update' }, 'note.updated');
       res.json({ success: true, data: { note } });
     }),
+
+    copy: asyncHandler<IdParams>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.copy(owner, req.params.id);
+      req.log.info(
+        { userId: owner, noteId: note.id, sourceNoteId: req.params.id, action: 'copy' },
+        'note.copied',
+      );
+      res.status(201).json({ success: true, data: { note } });
+    }),
+
+    reorder: asyncHandler<object, unknown, ReorderNotesBody>(
+      async (req, res: Response<ApiSuccess<null>>) => {
+        const owner = currentUserId(req);
+        await noteService.reorder(owner, req.body);
+        req.log.info(
+          { userId: owner, count: req.body.length, action: 'reorder' },
+          'notes.reordered',
+        );
+        res.json({ success: true, data: null });
+      },
+    ),
 
     pin: asyncHandler<IdParams, unknown, PinNoteBody>(async (req, res: NoteResponse) => {
       const owner = currentUserId(req);

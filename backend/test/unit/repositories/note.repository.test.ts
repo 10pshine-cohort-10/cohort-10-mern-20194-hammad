@@ -8,15 +8,16 @@ import { buildLeanNote, newId } from '../../helpers/factories';
 /** A chainable stand-in for a Mongoose query: every builder returns itself, exec() resolves. */
 function fakeQuery<T>(
   result: T,
-): Record<'sort' | 'skip' | 'limit' | 'lean' | 'exec', sinon.SinonStub> {
+): Record<'sort' | 'skip' | 'limit' | 'select' | 'lean' | 'exec', sinon.SinonStub> {
   const query = {
     sort: sinon.stub(),
     skip: sinon.stub(),
     limit: sinon.stub(),
+    select: sinon.stub(),
     lean: sinon.stub(),
     exec: sinon.stub().resolves(result),
   };
-  for (const key of ['sort', 'skip', 'limit', 'lean'] as const) query[key].returns(query);
+  for (const key of ['sort', 'skip', 'limit', 'select', 'lean'] as const) query[key].returns(query);
   return query;
 }
 
@@ -29,7 +30,8 @@ function setup(): {
     | 'findOneAndUpdate'
     | 'deleteOne'
     | 'deleteMany'
-    | 'aggregate',
+    | 'aggregate'
+    | 'bulkWrite',
     sinon.SinonStub
   >;
   repo: ReturnType<typeof createNoteRepository>;
@@ -43,6 +45,7 @@ function setup(): {
     deleteOne: sinon.stub(),
     deleteMany: sinon.stub(),
     aggregate: sinon.stub(),
+    bulkWrite: sinon.stub(),
   };
   return { model, repo: createNoteRepository(model as unknown as NoteModel) };
 }
@@ -150,16 +153,85 @@ describe('note repository', () => {
     expect(await repo.findByIdForUser(newId(), userId)).to.equal(null);
   });
 
-  it('create() stores the owner with the data', async () => {
+  it('create() stores the owner with the data, first in the manual order', async () => {
     const { model, repo } = setup();
     const lean = buildLeanNote();
+    const first = fakeQuery({ position: -3 });
+    model.findOne.returns(first);
     model.create.resolves({ toObject: () => lean });
     const data = { title: 'T', content: '<p>c</p>', contentText: 'c' };
 
     const record = await repo.create(userId, data);
 
-    expect(model.create).to.have.been.calledOnceWithExactly({ ...data, user: userId });
+    expect(model.findOne).to.have.been.calledOnceWithExactly({ user: userId });
+    expect(first.sort).to.have.been.calledWith({ position: 1 });
+    expect(model.create).to.have.been.calledOnceWithExactly({
+      ...data,
+      user: userId,
+      position: -4,
+    });
     expect(record.id).to.equal(lean._id.toString());
+  });
+
+  it('create() starts at position 0 for the user’s first note', async () => {
+    const { model, repo } = setup();
+    model.findOne.returns(fakeQuery(null));
+    model.create.resolves({ toObject: () => buildLeanNote() });
+
+    await repo.create(userId, { title: 'T', content: '', contentText: '' });
+
+    expect(model.create.firstCall.args[0]).to.include({ position: 0 });
+  });
+
+  it('reorderForUser() checks ownership, then writes every position scoped to the owner', async () => {
+    const { model, repo } = setup();
+    const [a, b] = [newId(), newId()];
+    model.countDocuments.returns({ exec: sinon.stub().resolves(2) });
+    model.bulkWrite.resolves({});
+
+    const items = [
+      { id: a, position: -2 },
+      { id: b, position: -1 },
+    ];
+    expect(await repo.reorderForUser(userId, items)).to.equal(true);
+
+    const [filter] = model.countDocuments.firstCall.args as [Record<string, unknown>];
+    expect(filter).to.deep.include({ user: userId, _id: trusted({ $in: [a, b] }) });
+    expect(model.bulkWrite).to.have.been.calledOnceWithExactly(
+      [
+        {
+          updateOne: {
+            filter: { _id: a, user: userId },
+            update: { $set: { position: -2 } },
+            timestamps: false,
+          },
+        },
+        {
+          updateOne: {
+            filter: { _id: b, user: userId },
+            update: { $set: { position: -1 } },
+            timestamps: false,
+          },
+        },
+      ],
+      { ordered: false },
+    );
+  });
+
+  it('reorderForUser() changes nothing when any note is not the user’s', async () => {
+    const { model, repo } = setup();
+    model.countDocuments.returns({ exec: sinon.stub().resolves(1) });
+
+    const items = [
+      { id: newId(), position: 0 },
+      { id: newId(), position: 1 },
+    ];
+    expect(await repo.reorderForUser(userId, items)).to.equal(false);
+    expect(model.bulkWrite).to.not.have.been.called;
+
+    expect(await repo.reorderForUser(userId, [{ id: 'nope', position: 0 }])).to.equal(false);
+    expect(await repo.reorderForUser('nope', items)).to.equal(false);
+    expect(model.countDocuments).to.have.been.calledOnce;
   });
 
   it('updateForUser() sets only the given fields, scoped to the owner, with validators', async () => {

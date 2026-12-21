@@ -23,11 +23,36 @@ export const createNoteBodySchema = z.object({
   content: contentSchema.default(''),
 });
 
+const colorSchema = z.enum(NOTE_COLORS, { error: 'Choose one of the palette colours' });
+
 /** A partial update: at least one field. */
 export const updateNoteBodySchema = z
-  .object({ title: titleSchema.optional(), content: contentSchema.optional() })
-  .refine((body) => body.title !== undefined || body.content !== undefined, {
-    error: 'Send a title or content to update',
+  .object({
+    title: titleSchema.optional(),
+    content: contentSchema.optional(),
+    color: colorSchema.optional(),
+  })
+  .refine(
+    (body) => body.title !== undefined || body.content !== undefined || body.color !== undefined,
+    { error: 'Send a title, content or colour to update' },
+  );
+
+export const MAX_REORDER_ITEMS = 500;
+/** Positions stay well inside the range a double holds exactly. */
+const MAX_POSITION = 1_000_000_000;
+
+/** [{ id, position }, ...]: the new manual order of some of the user's notes. */
+export const reorderNotesBodySchema = z
+  .array(
+    z.object({
+      id: objectIdSchema,
+      position: z.number().int().min(-MAX_POSITION).max(MAX_POSITION),
+    }),
+  )
+  .min(1, 'Send at least one note')
+  .max(MAX_REORDER_ITEMS, `Send at most ${MAX_REORDER_ITEMS} notes at once`)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    error: 'Each note may appear only once',
   });
 
 /** The wanted state rather than a toggle, so a repeated request does no harm. */
@@ -46,7 +71,7 @@ export const listNotesQuerySchema = paginationQuerySchema.extend({
     .max(MAX_SEARCH_LENGTH, `Search must be at most ${MAX_SEARCH_LENGTH} characters`)
     .transform((value) => value || undefined)
     .optional(),
-  color: z.enum(NOTE_COLORS).optional(),
+  color: colorSchema.optional(),
   type: z.enum(NOTE_TYPES).optional(),
   label: objectIdSchema.optional(),
   sort: z.enum(NOTE_SORTS).optional(),
@@ -55,5 +80,6 @@ export const listNotesQuerySchema = paginationQuerySchema.extend({
 
 export type CreateNoteBody = z.infer<typeof createNoteBodySchema>;
 export type UpdateNoteBody = z.infer<typeof updateNoteBodySchema>;
+export type ReorderNotesBody = z.infer<typeof reorderNotesBodySchema>;
 export type PinNoteBody = z.infer<typeof pinNoteBodySchema>;
 export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;

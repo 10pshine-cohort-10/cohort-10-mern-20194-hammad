@@ -18,6 +18,8 @@ function setup(): {
     | 'get'
     | 'create'
     | 'update'
+    | 'copy'
+    | 'reorder'
     | 'setPinned'
     | 'archive'
     | 'unarchive'
@@ -33,6 +35,8 @@ function setup(): {
     get: sinon.stub(),
     create: sinon.stub(),
     update: sinon.stub(),
+    copy: sinon.stub(),
+    reorder: sinon.stub(),
     setPinned: sinon.stub(),
     archive: sinon.stub(),
     unarchive: sinon.stub(),
@@ -243,5 +247,39 @@ describe('note controller', () => {
     const err: unknown = next.firstCall.args[0];
     expect(err).to.be.instanceOf(AppError);
     expect(err).to.include({ statusCode: 500 });
+  });
+
+  it('copy: 201 with the new note and logs note.copied with both ids', async () => {
+    const { controller, noteService } = setup();
+    const copied = buildNoteRecord();
+    noteService.copy.resolves(copied);
+
+    const { req, res } = await run(controller.copy, { method: 'POST', params: { id: note.id } });
+
+    expect(noteService.copy).to.have.been.calledOnceWithExactly(user.id, note.id);
+    expect(res.status).to.have.been.calledOnceWithExactly(201);
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: { note: copied } });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: copied.id, sourceNoteId: note.id, action: 'copy' },
+      'note.copied',
+    );
+  });
+
+  it('reorder: answers data null and logs how many notes moved', async () => {
+    const { controller, noteService } = setup();
+    noteService.reorder.resolves();
+    const body = [
+      { id: newId(), position: 0 },
+      { id: newId(), position: 1 },
+    ];
+
+    const { req, res } = await run(controller.reorder, { method: 'PATCH', body });
+
+    expect(noteService.reorder).to.have.been.calledOnceWithExactly(user.id, body);
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, count: 2, action: 'reorder' },
+      'notes.reordered',
+    );
   });
 });

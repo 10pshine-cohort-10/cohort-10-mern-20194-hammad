@@ -16,8 +16,22 @@ export interface NoteContentData {
   contentText: string;
 }
 
-/** Where a note is kept. Changing it doesn't count as editing the note. */
-export type NoteStateData = Pick<INote, 'isPinned' | 'isArchived' | 'trashedAt'>;
+/** A new note: its content, and for a copy everything else that is copied. */
+export interface NoteCreateData extends NoteContentData {
+  color?: INote['color'];
+  type?: INote['type'];
+  checklist?: Pick<INote['checklist'][number], 'text' | 'isChecked' | 'position'>[];
+  labels?: string[];
+}
+
+/** How a note looks and where it is kept. Changing it doesn't count as editing the note. */
+export type NoteStateData = Pick<INote, 'isPinned' | 'isArchived' | 'trashedAt' | 'color'>;
+
+/** A note's place in the manual order. */
+export interface NotePosition {
+  id: string;
+  position: number;
+}
 
 export interface Pagination {
   page: number;
@@ -31,14 +45,15 @@ export interface NoteRepository {
     options: Pagination & NoteListOptions,
   ): Promise<{ items: NoteRecord[]; total: number }>;
   findByIdForUser(id: string, userId: string): Promise<NoteRecord | null>;
-  create(userId: string, data: NoteContentData): Promise<NoteRecord>;
+  /** Creates a note first in the manual order. */
+  create(userId: string, data: NoteCreateData): Promise<NoteRecord>;
   /** Edits a note. Null if it doesn't exist or is in the trash. */
   updateForUser(
     id: string,
     userId: string,
-    update: Partial<NoteContentData>,
+    update: Partial<NoteContentData & Pick<INote, 'color'>>,
   ): Promise<NoteRecord | null>;
-  /** Pins, archives or trashes a note. Null if it doesn't exist or is already in the trash. */
+  /** Pins, archives, trashes or colours a note. Null if it doesn't exist or is in the trash. */
   setStateForUser(
     id: string,
     userId: string,
@@ -50,6 +65,11 @@ export interface NoteRepository {
   deleteTrashedForUser(id: string, userId: string): Promise<boolean>;
   /** Empties the user's trash; returns how many notes were deleted. */
   deleteAllTrashedByUser(userId: string): Promise<number>;
+  /**
+   * Sets the positions in one batch, only if every note is the user's; false (and nothing
+   * changed) otherwise. Doesn't change updatedAt.
+   */
+  reorderForUser(userId: string, items: NotePosition[]): Promise<boolean>;
   /** Deletes every user's notes trashed before the date. For the purge job only. */
   deleteTrashedBefore(cutoff: Date): Promise<number>;
   /** Deletes every note of the user; returns how many. */
@@ -172,7 +192,14 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     },
 
     async create(userId, data) {
-      const doc = await NoteModel.create({ ...data, user: userId });
+      // Before the user's first note in the manual order (positions may be negative).
+      const first = await NoteModel.findOne({ user: userId })
+        .sort({ position: 1 })
+        .select('position')
+        .lean<Pick<LeanNote, 'position'>>()
+        .exec();
+      const position = first ? first.position - 1 : 0;
+      const doc = await NoteModel.create({ ...data, user: userId, position });
       return toNoteRecord(doc.toObject<LeanNote>());
     },
 
@@ -199,6 +226,29 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       if (!isValidObjectId(userId)) return 0;
       const result = await NoteModel.deleteMany({ user: userId, ...isTrashed() }).exec();
       return result.deletedCount;
+    },
+
+    async reorderForUser(userId, items) {
+      const ids = items.map((item) => item.id);
+      if (!isValidObjectId(userId) || !ids.every((id) => isValidObjectId(id))) return false;
+      const owned = await NoteModel.countDocuments({
+        _id: trusted({ $in: ids }),
+        user: userId,
+      }).exec();
+      if (owned !== new Set(ids).size) return false;
+
+      // The owner is in every filter too, so the batch can never touch another user's note.
+      await NoteModel.bulkWrite(
+        items.map(({ id, position }) => ({
+          updateOne: {
+            filter: { _id: id, user: userId },
+            update: { $set: { position } },
+            timestamps: false,
+          },
+        })),
+        { ordered: false },
+      );
+      return true;
     },
 
     async deleteTrashedBefore(cutoff) {
