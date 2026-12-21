@@ -95,6 +95,8 @@ export interface Note {
   attachments: Attachment[];
   createdAt: string;
   updatedAt: string;
+  /** Notes in the trash only: whole days until it is deleted for good. */
+  daysUntilPurge?: number;
 }
 
 /** Counts for the profile screen. Trashed notes only count towards `trashed`. */

@@ -33,9 +33,11 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 message, details }, requestId }`), field-level validation messages with zod, and structured
   Pino logs with a request id on every line.
 
-- **Pin, archive and trash (API):** pin notes to the top, archive them, and move them to a
-  trash you can restore from. A nightly job deletes notes that have been in the trash for 30
-  days. The screens for these arrive in the next step.
+- **Pin, archive and trash:** pinned notes get their own section at the top of the dashboard.
+  Archive notes you want out of the way, and delete notes to a trash you can restore from.
+  Archive and delete show an **Undo** button. The trash shows how many days each note has left;
+  a nightly job deletes notes that have been there for 30 days. You can also delete a note for
+  good or empty the trash.
 
 Labels, note colours, reminders and real-time sync come in later steps of the roadmap.
 
@@ -180,7 +182,7 @@ frontend/
     api/           axios client and API calls
     context/       Auth, Notes and Toast providers
     hooks/         useAuth, useNotes, form hooks
-    pages/         Auth, Dashboard, note editor route
+    pages/         Auth, Dashboard, Archive, Trash, Profile, note editor route
     components/    auth, common (Modal, Icon, dialogs), editor, layout, notes
     utils/         DOMPurify sanitizing, links, dates
     config.ts      the only file that reads import.meta.env

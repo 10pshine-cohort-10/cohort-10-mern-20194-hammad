@@ -5,6 +5,7 @@ import type { Note } from '../../types/models';
 import { Button } from '../common/Button';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Modal } from '../common/Modal';
+import { NoteActions } from '../notes/NoteActions';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -60,6 +61,27 @@ export function NoteEditorModal({ note, onClose }: Props): ReactElement {
     }
   };
 
+  /** Before archiving or trashing from the editor: keep the changes, then close. */
+  const beforeMove = async (): Promise<boolean> => {
+    if (saving || !note) return false;
+    if (dirty) {
+      if (isEmpty) {
+        setError('Add a title or some text first.');
+        return false;
+      }
+      setSaving(true);
+      try {
+        await updateNote(note.id, { title: title.trim(), content });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not save the note.');
+        setSaving(false);
+        return false;
+      }
+    }
+    onClose();
+    return true;
+  };
+
   const requestClose = (): void => {
     if (saving) return;
     if (dirty) setConfirmDiscard(true);
@@ -88,6 +110,7 @@ export function NoteEditorModal({ note, onClose }: Props): ReactElement {
                 {error}
               </p>
             )}
+            {note && <NoteActions note={note} beforeMove={beforeMove} alwaysVisible />}
             <span className={styles.hint}>Ctrl+S to save</span>
             <Button variant="secondary" onClick={requestClose} disabled={saving}>
               Cancel

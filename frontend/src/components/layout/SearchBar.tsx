@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent, type ReactElement } from 'reac
 import { useLocation, useNavigate } from 'react-router';
 import { useDebounce } from '../../hooks/useDebounce';
 import { MAX_SEARCH_LENGTH, parseNotesQuery, withParams } from '../../utils/notesQuery';
+import { listPathOf } from '../../utils/noteViews';
 import { Icon } from '../common/Icon';
 import styles from './SearchBar.module.css';
 
@@ -9,7 +10,8 @@ export const SEARCH_DELAY_MS = 300;
 
 /**
  * Searches the notes while the user types. The search lives in the URL (?q=), so it survives a
- * refresh, can be shared and works with Back. From another page it opens the dashboard.
+ * refresh, can be shared and works with Back. It searches the list on screen (notes, archive or
+ * trash); from another page it opens the dashboard.
  */
 export function SearchBar(): ReactElement {
   const navigate = useNavigate();
@@ -36,10 +38,13 @@ export function SearchBar(): ReactElement {
     const q = value.trim();
     if (q === urlQuery) return;
     setSent(q);
-    const onNotes = pathname === '/' || pathname.startsWith('/notes/');
-    const next = withParams(onNotes ? params : new URLSearchParams(), { q });
+    const listPath = listPathOf(pathname);
+    const next = withParams(listPath ? params : new URLSearchParams(), { q });
     // Refining a search replaces it, so Back leaves the search instead of replaying the typing.
-    void navigate({ pathname: '/', search: next.toString() }, { replace: urlQuery !== '' });
+    void navigate(
+      { pathname: listPath ?? '/', search: next.toString() },
+      { replace: urlQuery !== '' },
+    );
   };
   const debounced = useDebounce(apply, SEARCH_DELAY_MS);
 

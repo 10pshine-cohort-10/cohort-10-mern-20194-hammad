@@ -21,6 +21,18 @@ export function ToastViewport({ toasts, onDismiss }: Props): ReactElement {
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
           <span className={styles.message}>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className={styles.action}
+              onClick={() => {
+                onDismiss(toast.id);
+                toast.action?.onClick();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             className={styles.dismiss}

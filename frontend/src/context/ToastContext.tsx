@@ -12,15 +12,26 @@ import { ToastViewport } from '../components/common/Toast';
 
 export type ToastKind = 'success' | 'error' | 'info';
 
+/** A button in the toast, such as Undo. Clicking it also closes the toast. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastOptions {
+  action?: ToastAction;
+}
+
 export interface ToastItem {
   id: number;
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
 }
 
 export interface ToastApi {
-  show: (message: string, kind?: ToastKind) => void;
-  success: (message: string) => void;
+  show: (message: string, kind?: ToastKind, options?: ToastOptions) => void;
+  success: (message: string, options?: ToastOptions) => void;
   error: (message: string) => void;
   dismiss: (id: number) => void;
 }
@@ -33,6 +44,9 @@ export const TOAST_DURATION_MS: Record<ToastKind, number> = {
   info: 4000,
   error: 7000,
 };
+
+/** A toast with a button stays longer, so there is time to press it. */
+export const ACTION_TOAST_DURATION_MS = 8000;
 
 const MAX_TOASTS = 4;
 
@@ -51,12 +65,14 @@ export function ToastProvider({ children }: Props): ReactElement {
   }, []);
 
   const show = useCallback(
-    (message: string, kind: ToastKind = 'info') => {
+    (message: string, kind: ToastKind = 'info', { action }: ToastOptions = {}) => {
       const id = nextId.current++;
-      setToasts((current) => [...current, { id, kind, message }].slice(-MAX_TOASTS));
+      const toast: ToastItem = { id, kind, message, ...(action && { action }) };
+      setToasts((current) => [...current, toast].slice(-MAX_TOASTS));
+      const duration = action ? ACTION_TOAST_DURATION_MS : TOAST_DURATION_MS[kind];
       timers.current.set(
         id,
-        setTimeout(() => dismiss(id), TOAST_DURATION_MS[kind]),
+        setTimeout(() => dismiss(id), duration),
       );
     },
     [dismiss],
@@ -70,7 +86,7 @@ export function ToastProvider({ children }: Props): ReactElement {
   const api = useMemo<ToastApi>(
     () => ({
       show,
-      success: (message) => show(message, 'success'),
+      success: (message, options) => show(message, 'success', options),
       error: (message) => show(message, 'error'),
       dismiss,
     }),

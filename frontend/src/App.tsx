@@ -3,9 +3,11 @@ import { Route, Routes } from 'react-router';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import { AppLayout } from './components/layout/AppLayout';
 import { AuthPage } from './pages/AuthPage';
+import { ArchivePage } from './pages/ArchivePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { TrashPage } from './pages/TrashPage';
 
 // The editor (TipTap) is the biggest part of the app; load it only when a note is opened.
 const NoteEditorRoute = lazy(() =>
@@ -28,6 +30,10 @@ export function App(): ReactElement {
             <Route path="notes/new" element={editor} />
             <Route path="notes/:id" element={editor} />
           </Route>
+          <Route path="/archive" element={<ArchivePage />}>
+            <Route path="notes/:id" element={editor} />
+          </Route>
+          <Route path="/trash" element={<TrashPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>

@@ -5,18 +5,21 @@ import styles from './NoteGrid.module.css';
 
 type Props = {
   notes: Note[];
-  onDelete: (note: Note) => void;
+  /** The list's accessible name. */
+  label?: string;
+  basePath?: string;
   search?: string | undefined;
   highlight?: string | undefined;
+  headingLevel?: 2 | 3;
 };
 
 /** A responsive masonry grid (CSS columns), so cards of different heights pack tightly. */
-export function NoteGrid({ notes, onDelete, search, highlight }: Props): ReactElement {
+export function NoteGrid({ notes, label = 'Notes', ...cardProps }: Props): ReactElement {
   return (
-    <ul className={styles.grid} aria-label="Notes">
+    <ul className={styles.grid} aria-label={label}>
       {notes.map((note) => (
         <li key={note.id} className={styles.item}>
-          <NoteCard note={note} onDelete={onDelete} search={search} highlight={highlight} />
+          <NoteCard note={note} {...cardProps} />
         </li>
       ))}
     </ul>

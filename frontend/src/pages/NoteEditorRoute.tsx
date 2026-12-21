@@ -8,34 +8,49 @@ import { NoteEditorModal } from '../components/editor/NoteEditorModal';
 import { useNotes } from '../hooks/useNotes';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
+import { listPathOf } from '../utils/noteViews';
 
 /**
- * /notes/new and /notes/:id: the editor over the dashboard. The URL survives a refresh: if the
- * note isn't among the loaded ones it is fetched; a missing note goes back to the dashboard.
+ * /notes/new, /notes/:id and /archive/notes/:id: the editor over its list. The URL survives a
+ * refresh: if the note isn't among the loaded ones it is fetched; a missing note goes back to
+ * the list, and a note in the trash to the trash (it can't be edited there).
  */
 export function NoteEditorRoute(): ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // Closing keeps the dashboard's search and filters.
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  const listPath = listPathOf(pathname) ?? '/';
   const toast = useToast();
   const { notes, status } = useNotes();
   const [fetched, setFetched] = useState<Note | null>(null);
 
   const loaded = id ? notes.find((note) => note.id === id) : undefined;
+  // A note that was in the list and left it (archived or trashed from the editor) is closing:
+  // don't fetch it again.
+  const [shownId, setShownId] = useState<string | null>(null);
+  if (loaded && shownId !== id) setShownId(loaded.id);
+  const movedAway = Boolean(id) && !loaded && shownId === id;
   const close = (): void => {
-    void navigate({ pathname: '/', search });
+    void navigate({ pathname: listPath, search });
   };
 
   // Not in the list (e.g. after a refresh, or beyond the loaded pages): ask the API.
-  const needsFetch = Boolean(id) && !loaded && status !== 'loading' && fetched?.id !== id;
+  const needsFetch =
+    Boolean(id) && !loaded && !movedAway && status !== 'loading' && fetched?.id !== id;
   useEffect(() => {
     if (!needsFetch || !id) return undefined;
     let active = true;
     notesApi
       .get(id)
       .then((note) => {
-        if (active) setFetched(note);
+        if (!active) return;
+        if (note.trashedAt) {
+          toast.error('That note is in the trash. Restore it to edit it.');
+          void navigate('/trash', { replace: true });
+          return;
+        }
+        setFetched(note);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -43,14 +58,15 @@ export function NoteEditorRoute(): ReactElement | null {
         toast.error(
           missing ? 'That note doesn’t exist or was deleted.' : 'Could not open the note.',
         );
-        void navigate({ pathname: '/', search }, { replace: true });
+        void navigate({ pathname: listPath, search }, { replace: true });
       });
     return () => {
       active = false;
     };
-  }, [needsFetch, id, navigate, search, toast]);
+  }, [needsFetch, id, navigate, listPath, search, toast]);
 
   if (!id) return <NoteEditorModal key="new" note={null} onClose={close} />;
+  if (movedAway) return null;
 
   const note = loaded ?? (fetched?.id === id ? fetched : null);
   if (!note) {

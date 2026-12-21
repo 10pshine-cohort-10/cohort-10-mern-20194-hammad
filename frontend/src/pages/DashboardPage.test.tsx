@@ -81,34 +81,68 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('heading', { name: 'Back again' })).toBeInTheDocument();
   });
 
-  it('asks before deleting, and Cancel keeps the note', async () => {
-    mockedNotes.list.mockResolvedValue(pageOf([buildNote({ title: 'Keep me' })]));
-    const user = await openDashboard();
-
-    await user.click(await screen.findByRole('button', { name: 'Delete note: Keep me' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete this note?' });
-    expect(dialog).toHaveTextContent('“Keep me” will move to the trash.');
-    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockedNotes.remove).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Keep me' })).toBeInTheDocument();
-  });
-
-  it('deletes after confirming', async () => {
+  it('Delete moves the note to the trash at once, and Undo brings it back', async () => {
     const note = buildNote({ title: 'Bye' });
     mockedNotes.list.mockResolvedValue(pageOf([note]));
     mockedNotes.remove.mockResolvedValue();
+    mockedNotes.restore.mockResolvedValue(note);
     const user = await openDashboard();
 
-    await user.click(await screen.findByRole('button', { name: 'Delete note: Bye' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete: Bye' }));
 
     expect(mockedNotes.remove).toHaveBeenCalledWith(note.id);
     expect(screen.queryByRole('heading', { name: 'Bye' })).not.toBeInTheDocument();
     expect(await screen.findByText('Note moved to trash')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No notes yet' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(mockedNotes.restore).toHaveBeenCalledWith(note.id);
+    expect(await screen.findByRole('heading', { name: 'Bye' })).toBeInTheDocument();
+  });
+
+  it('pinned notes get their own section above the others', async () => {
+    const plan = buildNote({ title: 'Plan', isPinned: true });
+    const idea = buildNote({ title: 'Idea' });
+    mockedNotes.list.mockResolvedValue(pageOf([plan, idea]));
+    mockedNotes.setPinned.mockImplementation((id, isPinned) =>
+      Promise.resolve({ ...(id === plan.id ? plan : idea), isPinned }),
+    );
+    const user = await openDashboard();
+
+    const pinned = await screen.findByRole('list', { name: 'Pinned notes' });
+    expect(within(pinned).getByRole('heading', { name: 'Plan', level: 3 })).toBeInTheDocument();
+    const others = screen.getByRole('list', { name: 'Other notes' });
+    expect(within(others).getByRole('heading', { name: 'Idea' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pinned', level: 2 })).toBeInTheDocument();
+
+    const pin = within(pinned).getByRole('button', { name: 'Pin note: Plan' });
+    expect(pin).toHaveAttribute('aria-pressed', 'true');
+    await user.click(pin);
+    expect(mockedNotes.setPinned).toHaveBeenCalledWith(plan.id, false);
+
+    // No pinned notes left: one plain grid again.
+    expect(await screen.findByRole('list', { name: 'Notes' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pinned' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Pin note: Idea' }));
+    expect(mockedNotes.setPinned).toHaveBeenLastCalledWith(idea.id, true);
+    expect(await screen.findByRole('list', { name: 'Pinned notes' })).toHaveTextContent('Idea');
+  });
+
+  it('Archive removes the note with an Undo toast', async () => {
+    const note = buildNote({ title: 'Old plan' });
+    mockedNotes.list.mockResolvedValue(pageOf([note]));
+    mockedNotes.archive.mockResolvedValue({ ...note, isArchived: true });
+    mockedNotes.unarchive.mockResolvedValue(note);
+    const user = await openDashboard();
+
+    await user.click(await screen.findByRole('button', { name: 'Archive: Old plan' }));
+    expect(mockedNotes.archive).toHaveBeenCalledWith(note.id);
+    expect(await screen.findByText('Note archived')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Old plan' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('heading', { name: 'Old plan' })).toBeInTheDocument();
   });
 
   it('previews formatted note HTML, sanitized, with links as plain text', async () => {

@@ -47,4 +47,27 @@ describe('notesApi', () => {
     await notesApi.remove('n1');
     expect(mockedApi.delete).toHaveBeenCalledWith('/notes/n1');
   });
+
+  it('pin, archive, unarchive and restore PATCH the note and unwrap it', async () => {
+    const note = buildNote();
+    mockedApi.patch.mockResolvedValue({ note });
+
+    await expect(notesApi.setPinned('n1', true)).resolves.toBe(note);
+    expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/pin', { isPinned: true });
+    await expect(notesApi.archive('n1')).resolves.toBe(note);
+    expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/archive');
+    await expect(notesApi.unarchive('n1')).resolves.toBe(note);
+    expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/unarchive');
+    await expect(notesApi.restore('n1')).resolves.toBe(note);
+    expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/restore');
+  });
+
+  it('deleteForever and emptyTrash send DELETE', async () => {
+    mockedApi.delete.mockResolvedValueOnce(null).mockResolvedValueOnce({ deletedCount: 4 });
+
+    await notesApi.deleteForever('n1');
+    expect(mockedApi.delete).toHaveBeenCalledWith('/notes/n1/permanent');
+    await expect(notesApi.emptyTrash()).resolves.toBe(4);
+    expect(mockedApi.delete).toHaveBeenLastCalledWith('/notes/trash');
+  });
 });
