@@ -242,4 +242,22 @@ describe('NoteEditorModal', () => {
     expect(within(editor).getByRole('alert')).toHaveTextContent('Add a title or some text first.');
     expect(mockedNotes.remove).not.toHaveBeenCalled();
   });
+
+  it('colours the note from the editor, and the dialog takes the colour', async () => {
+    const note = buildNote({ title: 'Plan' });
+    const user = await openAt('/', [note]);
+    mockedNotes.update.mockResolvedValue({ ...note, color: 'pink' });
+
+    await user.click(await screen.findByRole('link', { name: 'Open note: Plan' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit note' });
+    expect(editor).toHaveAttribute('data-note-color', 'default');
+
+    await user.click(within(editor).getByRole('button', { name: 'Colour: Plan' }));
+    // The palette opens above the dialog, outside it.
+    await user.click(screen.getByRole('radio', { name: 'Pink' }));
+
+    expect(mockedNotes.update).toHaveBeenCalledWith(note.id, { color: 'pink' });
+    await waitFor(() => expect(dialog()).toHaveAttribute('data-note-color', 'pink'));
+    expect(dialog()).toBeInTheDocument();
+  });
 });

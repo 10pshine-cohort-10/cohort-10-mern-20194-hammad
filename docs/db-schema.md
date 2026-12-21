@@ -42,23 +42,23 @@ Indexes: `{ email: 1 }` unique.
 Created in step 8 (`backend/src/models/note.model.ts`). Every field the later steps need exists
 from the start with a default, so no data migration is needed when those features arrive.
 
-| Field            | Type             | Rules                                                                       |
-| ---------------- | ---------------- | --------------------------------------------------------------------------- |
-| `user`           | ObjectId → users | Required, indexed. The owner; every query filters on it                     |
-| `title`          | String           | Trimmed, at most 255 characters, default `''`                               |
-| `content`        | String           | Sanitized HTML (`utils/sanitize.ts`), at most 100,000 chars                 |
-| `contentText`    | String           | Plain text of `content`, for search, previews and export                    |
-| `type`           | String           | `text` \| `checklist`, default `text` (checklists: step 19)                 |
-| `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }` (step 19)                      |
-| `color`          | String           | Palette key, default `default` (step 17)                                    |
-| `labels`         | ObjectId[]       | References `labels`, default `[]` (step 18)                                 |
-| `isPinned`       | Boolean          | Default `false` (step 15)                                                   |
-| `isArchived`     | Boolean          | Default `false` (step 15)                                                   |
-| `trashedAt`      | Date \| null     | Default `null`; set when moved to the trash (step 15)                       |
-| `position`       | Number           | Default `0`; manual ordering (step 17)                                      |
-| `reminderAt`     | Date \| null     | Default `null` (step 20)                                                    |
-| `reminderSentAt` | Date \| null     | Default `null` (step 20)                                                    |
-| `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }` (step 26) |
+| Field            | Type             | Rules                                                                                                                 |
+| ---------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `user`           | ObjectId → users | Required, indexed. The owner; every query filters on it                                                               |
+| `title`          | String           | Trimmed, at most 255 characters, default `''`                                                                         |
+| `content`        | String           | Sanitized HTML (`utils/sanitize.ts`), at most 100,000 chars                                                           |
+| `contentText`    | String           | Plain text of `content`, for search, previews and export                                                              |
+| `type`           | String           | `text` \| `checklist`, default `text` (checklists: step 19)                                                           |
+| `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }` (step 19)                                                                |
+| `color`          | String           | `default`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `brown` or `gray`; default `default` |
+| `labels`         | ObjectId[]       | References `labels`, default `[]` (step 18)                                                                           |
+| `isPinned`       | Boolean          | Default `false` (step 15)                                                                                             |
+| `isArchived`     | Boolean          | Default `false` (step 15)                                                                                             |
+| `trashedAt`      | Date \| null     | Default `null`; set when moved to the trash (step 15)                                                                 |
+| `position`       | Number           | Manual order, lowest first; a new note or copy gets the user's lowest − 1                                             |
+| `reminderAt`     | Date \| null     | Default `null` (step 20)                                                                                              |
+| `reminderSentAt` | Date \| null     | Default `null` (step 20)                                                                                              |
+| `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }` (step 26)                                           |
 
 Indexes:
 

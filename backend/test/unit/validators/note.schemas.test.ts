@@ -3,6 +3,7 @@ import {
   createNoteBodySchema,
   listNotesQuerySchema,
   pinNoteBodySchema,
+  reorderNotesBodySchema,
   updateNoteBodySchema,
 } from '../../../src/validators/note.schemas';
 
@@ -36,6 +37,13 @@ describe('note schemas', () => {
       content: '<p>a</p>',
     });
     expect(updateNoteBodySchema.parse({ title: '' })).to.deep.equal({ title: '' });
+  });
+
+  it('update: accepts a palette colour alone, and nothing else as a colour', () => {
+    expect(updateNoteBodySchema.parse({ color: 'teal' })).to.deep.equal({ color: 'teal' });
+    for (const color of ['#ff0000', 'TEAL', 'rgb(0,0,0)', '']) {
+      expect(updateNoteBodySchema.safeParse({ color }).success).to.equal(false);
+    }
   });
 
   it('list: coerces page and limit and caps limit at 100', () => {
@@ -86,6 +94,36 @@ describe('note schemas', () => {
     });
     for (const bad of [{}, { isPinned: 'true' }, { isPinned: 1 }]) {
       expect(pinNoteBodySchema.safeParse(bad).success).to.equal(false);
+    }
+  });
+
+  it('reorder: a list of unique ids with whole-number positions', () => {
+    const [a, b] = ['a'.repeat(24), 'b'.repeat(24)];
+    const ok = [
+      { id: a, position: -1 },
+      { id: b, position: 0, extra: true },
+    ];
+    expect(reorderNotesBodySchema.parse(ok)).to.deep.equal([
+      { id: a, position: -1 },
+      { id: b, position: 0 },
+    ]);
+    for (const bad of [
+      [],
+      {},
+      [{ id: 'nope', position: 0 }],
+      [{ id: a, position: 1.5 }],
+      [{ id: a, position: '1' }],
+      [{ id: a, position: 2e9 }],
+      [
+        { id: a, position: 0 },
+        { id: a, position: 1 },
+      ],
+      Array.from({ length: 501 }, (_, i) => ({
+        id: i.toString(16).padStart(24, '0'),
+        position: i,
+      })),
+    ]) {
+      expect(reorderNotesBodySchema.safeParse(bad).success).to.equal(false);
     }
   });
 });

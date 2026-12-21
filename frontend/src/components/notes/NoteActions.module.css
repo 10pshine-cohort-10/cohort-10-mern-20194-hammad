@@ -7,8 +7,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
@@ -43,7 +43,8 @@
 :global(article):hover .button,
 :global(article):focus-within .button,
 .visible .button,
-.button:focus-visible {
+.button:focus-visible,
+.button[aria-expanded='true'] {
   opacity: 1;
 }
 

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { createNoteService } from '../../../src/services/note.service';
+import { copyTitle, createNoteService } from '../../../src/services/note.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../src/utils/AppError';
 import { buildNoteRecord, newId } from '../../helpers/factories';
 
@@ -13,7 +13,8 @@ function setup(): {
     | 'setStateForUser'
     | 'restoreForUser'
     | 'deleteTrashedForUser'
-    | 'deleteAllTrashedByUser',
+    | 'deleteAllTrashedByUser'
+    | 'reorderForUser',
     sinon.SinonStub
   >;
   service: ReturnType<typeof createNoteService>;
@@ -28,6 +29,7 @@ function setup(): {
     deleteTrashedForUser: sinon.stub(),
     deleteAllTrashedByUser: sinon.stub(),
     deleteTrashedBefore: sinon.stub(),
+    reorderForUser: sinon.stub(),
     deleteAllByUser: sinon.stub(),
     getStatsForUser: sinon.stub(),
   };
@@ -348,5 +350,88 @@ describe('note service', () => {
     const query = { page: 1, limit: 20, view: 'archived' as const };
     await service.list(userId, query);
     expect(notes.findAllByUser).to.have.been.calledOnceWithExactly(userId, query);
+  });
+
+  it('update() with only a colour changes it without counting as an edit', async () => {
+    const { notes, service } = setup();
+    const red = buildNoteRecord({ color: 'red' });
+    notes.setStateForUser.resolves(red);
+
+    expect(await service.update(userId, noteId, { color: 'red' })).to.equal(red);
+    expect(notes.setStateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+      color: 'red',
+    });
+    expect(notes.updateForUser).to.not.have.been.called;
+  });
+
+  it('update() with a colour and content saves both as an edit', async () => {
+    const { notes, service } = setup();
+    notes.findByIdForUser.resolves(buildNoteRecord());
+    notes.updateForUser.resolves(buildNoteRecord());
+
+    await service.update(userId, noteId, { title: 'T', color: 'blue' });
+    expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+      title: 'T',
+      color: 'blue',
+    });
+  });
+
+  it('copy() creates a new note with the same content, colour, type, checklist and labels', async () => {
+    const { notes, service } = setup();
+    const source = buildNoteRecord({
+      title: 'Plan',
+      color: 'teal',
+      type: 'checklist',
+      checklist: [{ id: 'i1', text: 'step', isChecked: true, position: 2 }],
+      labels: ['l1'],
+      isPinned: true,
+      isArchived: true,
+    });
+    const copied = buildNoteRecord();
+    notes.findByIdForUser.resolves(source);
+    notes.create.resolves(copied);
+
+    expect(await service.copy(userId, noteId)).to.equal(copied);
+    expect(notes.create).to.have.been.calledOnceWithExactly(userId, {
+      title: 'Plan (copy)',
+      content: source.content,
+      contentText: source.contentText,
+      color: 'teal',
+      type: 'checklist',
+      checklist: [{ text: 'step', isChecked: true, position: 2 }],
+      labels: ['l1'],
+    });
+  });
+
+  it('copy() answers 404 for a missing note and 409 for one in the trash', async () => {
+    const { notes, service } = setup();
+    notes.findByIdForUser.resolves(null);
+    expect(await failure(service.copy(userId, noteId))).to.include({ code: 'NOTE_NOT_FOUND' });
+
+    notes.findByIdForUser.resolves(buildNoteRecord({ trashedAt: new Date() }));
+    expect(await failure(service.copy(userId, noteId))).to.include({ code: 'NOTE_IN_TRASH' });
+    expect(notes.create).to.not.have.been.called;
+  });
+
+  it('copyTitle() adds " (copy)" within the title limit; untitled stays untitled', () => {
+    expect(copyTitle('Plan')).to.equal('Plan (copy)');
+    expect(copyTitle('')).to.equal('');
+    const long = copyTitle('x'.repeat(255));
+    expect(long).to.have.length(255);
+    expect(long.endsWith(' (copy)')).to.equal(true);
+  });
+
+  it('reorder() saves the positions, or answers 404 if any note is not the user’s', async () => {
+    const { notes, service } = setup();
+    const items = [{ id: noteId, position: 1 }];
+    notes.reorderForUser.resolves(true);
+    await service.reorder(userId, items);
+    expect(notes.reorderForUser).to.have.been.calledOnceWithExactly(userId, items);
+
+    notes.reorderForUser.resolves(false);
+    expect(await failure(service.reorder(userId, items))).to.include({
+      code: 'NOTE_NOT_FOUND',
+      statusCode: 404,
+    });
   });
 });

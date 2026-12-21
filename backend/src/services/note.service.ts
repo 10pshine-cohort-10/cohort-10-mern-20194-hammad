@@ -1,5 +1,7 @@
+import { MAX_TITLE_LENGTH } from '../models/note.model';
 import type {
   NoteContentData,
+  NotePosition,
   NoteRepository,
   NoteStateData,
 } from '../repositories/note.repository';
@@ -15,6 +17,10 @@ export interface NoteService {
   get(userId: string, noteId: string): Promise<NoteView>;
   create(userId: string, input: CreateNoteBody): Promise<NoteRecord>;
   update(userId: string, noteId: string, input: UpdateNoteBody): Promise<NoteRecord>;
+  /** A new note with the same content, colour, type, checklist and labels, first in order. */
+  copy(userId: string, noteId: string): Promise<NoteRecord>;
+  /** Saves a new manual order; every note must be the user's. */
+  reorder(userId: string, items: NotePosition[]): Promise<void>;
   /** Pinning an archived note also takes it out of the archive. */
   setPinned(userId: string, noteId: string, isPinned: boolean): Promise<NoteRecord>;
   /** Archiving also unpins. */
@@ -58,6 +64,14 @@ function emptyNote(): BadRequestError {
 function prepareContent(html: string): Pick<NoteContentData, 'content' | 'contentText'> {
   const content = sanitizeNoteHtml(html);
   return { content, contentText: htmlToText(content) };
+}
+
+const COPY_SUFFIX = ' (copy)';
+
+/** "Plan" -> "Plan (copy)", kept within the title limit. An untitled note stays untitled. */
+export function copyTitle(title: string): string {
+  if (!title) return '';
+  return title.slice(0, MAX_TITLE_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX;
 }
 
 function isEmpty(title: string, contentText: string): boolean {
@@ -106,13 +120,19 @@ export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps
       return notes.create(userId, { title, ...prepared });
     },
 
-    async update(userId, noteId, { title, content }) {
+    async update(userId, noteId, { title, content, color }) {
+      // A colour alone isn't an edit: it keeps the "last edited" time, like pinning does.
+      if (title === undefined && content === undefined && color !== undefined) {
+        return setState(userId, noteId, { color });
+      }
+
       const existing = await notes.findByIdForUser(noteId, userId);
       if (!existing) throw noteNotFound();
       if (existing.trashedAt) throw noteInTrash();
 
-      const update: Partial<NoteContentData> = {
+      const update: Partial<NoteContentData & Pick<NoteStateData, 'color'>> = {
         ...(title !== undefined && { title }),
+        ...(color !== undefined && { color }),
         ...(content !== undefined && prepareContent(content)),
       };
       const nextTitle = update.title ?? existing.title;
@@ -123,6 +143,32 @@ export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps
       const updated = await notes.updateForUser(noteId, userId, update);
       if (!updated) throw await explainMiss(userId, noteId);
       return updated;
+    },
+
+    async copy(userId, noteId) {
+      const source = await notes.findByIdForUser(noteId, userId);
+      if (!source) throw noteNotFound();
+      if (source.trashedAt) throw noteInTrash();
+      return notes.create(userId, {
+        title: copyTitle(source.title),
+        content: source.content,
+        contentText: source.contentText,
+        color: source.color,
+        type: source.type,
+        checklist: source.checklist.map(({ text, isChecked, position }) => ({
+          text,
+          isChecked,
+          position,
+        })),
+        labels: source.labels,
+      });
+    },
+
+    async reorder(userId, items) {
+      if (!(await notes.reorderForUser(userId, items))) {
+        // Same answer whether a note is missing or someone else's, so ids can't be probed.
+        throw new NotFoundError('Some of these notes were not found', 'NOTE_NOT_FOUND');
+      }
     },
 
     setPinned(userId, noteId, isPinned) {

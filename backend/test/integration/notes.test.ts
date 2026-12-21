@@ -448,4 +448,101 @@ describe('Notes API (integration)', () => {
       await agent.get('/api/notes?view=deleted').expect(400);
     });
   });
+
+  describe('colours, copies and manual order', () => {
+    async function listTitles(agent: ReturnType<typeof request.agent>): Promise<string[]> {
+      const res = await agent.get('/api/notes').expect(200);
+      return (res.body as ListBody).data.items.map((note) => note.title);
+    }
+
+    it('sets a palette colour without changing the last-edited time', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, { title: 'Bright' });
+
+      const res = await agent.patch(`/api/notes/${note.id}`).send({ color: 'yellow' }).expect(200);
+      expect((res.body as NoteBody).data.note).to.include({
+        color: 'yellow',
+        updatedAt: note.updatedAt,
+      });
+      const bad = await agent.patch(`/api/notes/${note.id}`).send({ color: '#fff' }).expect(400);
+      expect((bad.body as ApiErrorBody).error.details[0]).to.include({ field: 'color' });
+    });
+
+    it('lists new notes first in the manual order', async () => {
+      const agent = await loggedInAgent();
+      await createNote(agent, { title: 'one' });
+      await createNote(agent, { title: 'two' });
+      await createNote(agent, { title: 'three' });
+      expect(await listTitles(agent)).to.deep.equal(['three', 'two', 'one']);
+    });
+
+    it('copies a note, with " (copy)", first in the list, and only the user’s own', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const source = await createNote(agent, { title: 'Recipe', content: '<p>flour</p>' });
+      await agent.patch(`/api/notes/${source.id}`).send({ color: 'green' }).expect(200);
+      await agent.patch(`/api/notes/${source.id}/archive`).expect(200);
+      await createNote(agent, { title: 'later' });
+
+      const res = await agent.post(`/api/notes/${source.id}/copy`).expect(201);
+      const copy = (res.body as NoteBody).data.note;
+      expect(copy).to.include({
+        title: 'Recipe (copy)',
+        content: '<p>flour</p>',
+        contentText: 'flour',
+        color: 'green',
+        isArchived: false,
+        isPinned: false,
+      });
+      expect(copy.id).to.not.equal(source.id);
+      expect(await listTitles(agent)).to.deep.equal(['Recipe (copy)', 'later']);
+
+      await other.post(`/api/notes/${source.id}/copy`).expect(404);
+      await agent.delete(`/api/notes/${source.id}`).expect(200);
+      const trashed = await agent.post(`/api/notes/${source.id}/copy`).expect(409);
+      expect((trashed.body as ApiErrorBody).error.code).to.equal('NOTE_IN_TRASH');
+    });
+
+    it('reorders in one batch, keeping pinned notes first and updatedAt as it was', async () => {
+      const agent = await loggedInAgent();
+      const a = await createNote(agent, { title: 'a' });
+      const b = await createNote(agent, { title: 'b' });
+      const c = await createNote(agent, { title: 'c' });
+      expect(await listTitles(agent)).to.deep.equal(['c', 'b', 'a']);
+
+      await agent
+        .patch('/api/notes/reorder')
+        .send([
+          { id: a.id, position: -3 },
+          { id: c.id, position: -2 },
+          { id: b.id, position: -1 },
+        ])
+        .expect(200);
+      expect(await listTitles(agent)).to.deep.equal(['a', 'c', 'b']);
+      expect((await Note.findById(a.id).lean())?.updatedAt.toISOString()).to.equal(a.updatedAt);
+
+      await agent.patch(`/api/notes/${b.id}/pin`).send({ isPinned: true }).expect(200);
+      expect(await listTitles(agent)).to.deep.equal(['b', 'a', 'c']);
+    });
+
+    it('rejects the whole batch if any note is someone else’s', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const mine = await createNote(agent, { title: 'mine' });
+      const theirs = await createNote(other, { title: 'theirs' });
+
+      const res = await agent
+        .patch('/api/notes/reorder')
+        .send([
+          { id: mine.id, position: 5 },
+          { id: theirs.id, position: 6 },
+        ])
+        .expect(404);
+      expect((res.body as ApiErrorBody).error.code).to.equal('NOTE_NOT_FOUND');
+      expect((await Note.findById(mine.id).lean())?.position).to.equal(mine.position);
+      expect((await Note.findById(theirs.id).lean())?.position).to.equal(theirs.position);
+
+      await agent.patch('/api/notes/reorder').send({ id: mine.id }).expect(400);
+    });
+  });
 });

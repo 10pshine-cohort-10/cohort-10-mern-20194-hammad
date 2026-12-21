@@ -29,9 +29,10 @@ describe('Note model', () => {
     const errors = new Note({
       title: 'x'.repeat(MAX_TITLE_LENGTH + 1),
       type: 'drawing',
+      color: '#ff0000',
     }).validateSync()?.errors;
 
-    expect(errors).to.have.all.keys('user', 'title', 'type');
+    expect(errors).to.have.all.keys('user', 'title', 'type', 'color');
   });
 
   it('validates embedded checklist items', () => {

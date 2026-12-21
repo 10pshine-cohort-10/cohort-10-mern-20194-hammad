@@ -1,4 +1,4 @@
-import type { AttachmentKind, NoteType } from '../models/note.model';
+import type { AttachmentKind, NoteColor, NoteType } from '../models/note.model';
 
 export interface ChecklistItemRecord {
   id: string;
@@ -24,7 +24,7 @@ export interface NoteRecord {
   contentText: string;
   type: NoteType;
   checklist: ChecklistItemRecord[];
-  color: string;
+  color: NoteColor;
   labels: string[];
   isPinned: boolean;
   isArchived: boolean;

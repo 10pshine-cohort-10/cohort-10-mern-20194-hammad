@@ -29,6 +29,19 @@
   --color-warning-soft: #fff4d6;
 
   --color-focus: #2b5f75;
+
+  /* Note colours (palette keys from the API). Text on them keeps 4.5:1 contrast. */
+  --note-red: #f8c9c4;
+  --note-orange: #f8d3b5;
+  --note-yellow: #fbefb0;
+  --note-green: #d9efc8;
+  --note-teal: #c2e5dc;
+  --note-blue: #cfe1ec;
+  --note-purple: #e0d1e8;
+  --note-pink: #f6dbe3;
+  --note-brown: #e6dccb;
+  --note-gray: #e3e3e6;
+  --note-text-muted: #3d4a50;
   --color-backdrop: rgb(20 28 32 / 0.45);
 
   /* Spacing (4px scale) */
@@ -104,6 +117,18 @@
   --color-warning-soft: #3a2f12;
 
   --color-focus: #8cc5da;
+
+  --note-red: #5c2626;
+  --note-orange: #5e3a1d;
+  --note-yellow: #574a15;
+  --note-green: #284530;
+  --note-teal: #1b4a45;
+  --note-blue: #1f3d52;
+  --note-purple: #3e2d4f;
+  --note-pink: #55293d;
+  --note-brown: #46392b;
+  --note-gray: #34393c;
+  --note-text-muted: #c9d3d7;
   --color-backdrop: rgb(0 0 0 / 0.6);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);

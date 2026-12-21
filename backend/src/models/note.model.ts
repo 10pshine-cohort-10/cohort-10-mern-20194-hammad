@@ -3,7 +3,7 @@ import { Schema, model, type Model, type Types } from 'mongoose';
 export const NOTE_TYPES = ['text', 'checklist'] as const;
 export const ATTACHMENT_KINDS = ['image', 'file'] as const;
 
-/** Palette keys. The colour picker arrives in step 17; until then every note is 'default'. */
+/** Palette keys: the frontend maps each to a light and a dark colour. */
 export const NOTE_COLORS = [
   'default',
   'red',
@@ -55,8 +55,8 @@ export interface INote {
   contentText: string;
   type: NoteType;
   checklist: IChecklistItem[];
-  /** A palette key (step 17), not a raw CSS colour. */
-  color: string;
+  /** A palette key, not a raw CSS colour. */
+  color: NoteColor;
   /** Referenced, not embedded: labels are shared across notes and can be renamed (step 18). */
   labels: Types.ObjectId[];
   isPinned: boolean;
@@ -100,7 +100,7 @@ const noteSchema = new Schema<INote, NoteModel>(
     contentText: { type: String, default: '' },
     type: { type: String, enum: NOTE_TYPES, default: 'text' },
     checklist: { type: [checklistItemSchema], default: [] },
-    color: { type: String, default: 'default' },
+    color: { type: String, enum: NOTE_COLORS, default: 'default' },
     labels: { type: [{ type: Schema.Types.ObjectId, ref: 'Label' }], default: [] },
     isPinned: { type: Boolean, default: false },
     isArchived: { type: Boolean, default: false },

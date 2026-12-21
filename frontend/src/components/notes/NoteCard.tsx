@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactElement } from 'react';
+import { memo, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Note } from '../../types/models';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
@@ -17,6 +17,8 @@ type Props = {
   highlight?: string | undefined;
   /** h3 when the grid sits under a "Pinned" or "Others" heading. */
   headingLevel?: 2 | 3;
+  /** The keyboard handle for drag-and-drop, when the grid can be reordered. */
+  dragHandle?: ReactNode;
 };
 
 function purgeText(days: number | undefined): string {
@@ -35,6 +37,7 @@ export const NoteCard = memo(function NoteCard({
   search = '',
   highlight,
   headingLevel = 2,
+  dragHandle,
 }: Props): ReactElement {
   const title = note.title.trim();
   const label = title || 'Untitled note';
@@ -56,7 +59,7 @@ export const NoteCard = memo(function NoteCard({
   );
 
   return (
-    <article className={styles.card} aria-labelledby={titleId}>
+    <article className={styles.card} aria-labelledby={titleId} data-note-color={note.color}>
       {inTrash ? (
         // Notes in the trash can't be edited, so they don't open.
         <div className={styles.open}>{body}</div>
@@ -65,6 +68,8 @@ export const NoteCard = memo(function NoteCard({
           to={{ pathname: `${basePath.replace(/\/$/, '')}/notes/${note.id}`, search }}
           className={styles.open}
           aria-label={`Open note: ${label}`}
+          // The card is dragged by drag-and-drop, not the browser's own link dragging.
+          draggable={false}
         >
           {body}
         </Link>
@@ -81,7 +86,10 @@ export const NoteCard = memo(function NoteCard({
             {formatNoteDate(note.updatedAt)}
           </time>
         )}
-        <NoteActions note={note} />
+        <div className={styles.tools}>
+          {dragHandle}
+          <NoteActions note={note} />
+        </div>
       </footer>
     </article>
   );

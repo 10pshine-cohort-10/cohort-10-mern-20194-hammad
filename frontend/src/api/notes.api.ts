@@ -1,4 +1,4 @@
-import type { Note, Page } from '../types/models';
+import type { Note, NoteColor, Page } from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
 import { api } from './client';
 
@@ -6,6 +6,14 @@ export interface NoteInput {
   title?: string;
   /** HTML; the server sanitizes it. */
   content?: string;
+  /** Changing only the colour doesn't count as an edit. */
+  color?: NoteColor;
+}
+
+/** A note's place in the manual order. */
+export interface NotePosition {
+  id: string;
+  position: number;
 }
 
 interface NotePayload {
@@ -28,6 +36,15 @@ export const notesApi = {
 
   update: async (id: string, input: NoteInput): Promise<Note> =>
     (await api.patch<NotePayload>(noteUrl(id), input)).note,
+
+  /** A new note with the same content, colour and type, first in the list. */
+  copy: async (id: string): Promise<Note> =>
+    (await api.post<NotePayload>(`${noteUrl(id)}/copy`)).note,
+
+  /** Saves a new manual order. */
+  reorder: async (items: NotePosition[]): Promise<void> => {
+    await api.patch<null>('/notes/reorder', items);
+  },
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

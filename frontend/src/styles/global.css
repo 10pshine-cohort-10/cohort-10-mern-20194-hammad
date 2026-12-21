@@ -106,3 +106,41 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A coloured note (card or editor): data-note-color="red" etc. "default" keeps the surface. */
+[data-note-color='red'] {
+  --note-bg: var(--note-red);
+}
+[data-note-color='orange'] {
+  --note-bg: var(--note-orange);
+}
+[data-note-color='yellow'] {
+  --note-bg: var(--note-yellow);
+}
+[data-note-color='green'] {
+  --note-bg: var(--note-green);
+}
+[data-note-color='teal'] {
+  --note-bg: var(--note-teal);
+}
+[data-note-color='blue'] {
+  --note-bg: var(--note-blue);
+}
+[data-note-color='purple'] {
+  --note-bg: var(--note-purple);
+}
+[data-note-color='pink'] {
+  --note-bg: var(--note-pink);
+}
+[data-note-color='brown'] {
+  --note-bg: var(--note-brown);
+}
+[data-note-color='gray'] {
+  --note-bg: var(--note-gray);
+}
+
+[data-note-color]:not([data-note-color='default']) {
+  --color-text-muted: var(--note-text-muted);
+  border-color: transparent;
+  background-color: var(--note-bg);
+}

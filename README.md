@@ -22,8 +22,8 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
   closing with unsaved changes asks first.
 - **Safe HTML:** note HTML is sanitized on the server before it is saved (sanitize-html) and
   again in the browser before it is shown (DOMPurify).
-- **Dashboard:** a responsive grid of note cards (pinned first, then most recently edited), a
-  sidebar that becomes a drawer on small screens, loading skeletons and an empty state.
+- **Dashboard:** a responsive grid of note cards (pinned first, then in your own order, with new
+  notes at the top), a sidebar that becomes a drawer on small screens, loading skeletons and an empty state.
 - **Search, filter and sort:** search titles and text from the top bar (matches in titles are
   highlighted), filter by type or colour, and sort by date or title. The search lives in the
   URL, so a reload or a shared link keeps it.
@@ -38,8 +38,13 @@ message, details }, requestId }`), field-level validation messages with zod, and
   Archive and delete show an **Undo** button. The trash shows how many days each note has left;
   a nightly job deletes notes that have been there for 30 days. You can also delete a note for
   good or empty the trash.
+- **Colours, copies and your own order:** give a note one of 11 colours (each has a light and a
+  dark-theme shade) from its card or the editor, make a copy of a note from its **More actions**
+  menu, and drag cards to reorder them within Pinned and Others. Dragging works with the mouse, a
+  long press on touch screens, or the keyboard (the card's move handle, then `Space`, the arrow
+  keys and `Space`); the new order is saved when you drop.
 
-Labels, note colours, reminders and real-time sync come in later steps of the roadmap.
+Labels, reminders and real-time sync come in later steps of the roadmap.
 
 ## Tech stack
 
@@ -204,7 +209,7 @@ repositories`. Every success response is `{ success: true, data }`.
 | GET    | `/api/notes`               | Yes  | Your notes, paged; search, filters and sorting below                    |
 | POST   | `/api/notes`               | Yes  | Create a note (`title`, `content` as HTML)                              |
 | GET    | `/api/notes/:id`           | Yes  | One of your notes                                                       |
-| PATCH  | `/api/notes/:id`           | Yes  | Update a note's title or content                                        |
+| PATCH  | `/api/notes/:id`           | Yes  | Update a note's title, content or `color`                               |
 | DELETE | `/api/notes/:id`           | Yes  | Move a note to the trash                                                |
 | PATCH  | `/api/notes/:id/pin`       | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
 | PATCH  | `/api/notes/:id/archive`   | Yes  | Archive a note (this unpins it)                                         |
@@ -212,6 +217,8 @@ repositories`. Every success response is `{ success: true, data }`.
 | PATCH  | `/api/notes/:id/restore`   | Yes  | Take a note out of the trash, back where it was                         |
 | DELETE | `/api/notes/:id/permanent` | Yes  | Delete a note in the trash for good                                     |
 | DELETE | `/api/notes/trash`         | Yes  | Empty the trash; answers `deletedCount`                                 |
+| POST   | `/api/notes/:id/copy`      | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
+| PATCH  | `/api/notes/reorder`       | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
 | GET    | `/api/users/me`            | Yes  | Your profile                                                            |
 | PATCH  | `/api/users/me`            | Yes  | Change your name                                                        |
 | DELETE | `/api/users/me`            | Yes  | Delete your account and notes (`password`)                              |
@@ -233,7 +240,12 @@ repositories`. Every success response is `{ success: true, data }`.
 
 Without `sort`, pinned notes come first, then the manual order, then the last edited. The trash
 lists the last deleted first, and each note in it has `daysUntilPurge`. A note in the trash
-can't be edited, pinned or archived (409 `NOTE_IN_TRASH`) until it is restored.
+can't be edited, pinned, archived or copied (409 `NOTE_IN_TRASH`) until it is restored.
+
+A note's `color` is one of `default`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
+`purple`, `pink`, `brown` and `gray`; changing only the colour doesn't count as an edit, so
+`updatedAt` stays. New notes and copies go to the top of the manual order. `PATCH
+/api/notes/reorder` changes nothing and answers 404 if any id isn't one of your notes.
 
 ## Troubleshooting
 

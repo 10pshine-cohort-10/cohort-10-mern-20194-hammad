@@ -1,6 +1,10 @@
 import { notesApi } from '../api/notes.api';
 import type { Note } from '../types/models';
 
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : 'Something went wrong';
+}
+
 /** Moving a note out of the current list: the request, and what to say about it. */
 export interface MoveOut {
   request: (id: string) => Promise<unknown>;
