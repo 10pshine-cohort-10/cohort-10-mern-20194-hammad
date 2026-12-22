@@ -1,0 +1,75 @@
+import type { Note, NoteColor, Page } from '../types/models';
+import type { NotesQuery } from '../utils/notesQuery';
+import { api } from './client';
+
+export interface NoteInput {
+  title?: string;
+  /** HTML; the server sanitizes it. */
+  content?: string;
+  /** Changing only the colour doesn't count as an edit. */
+  color?: NoteColor;
+}
+
+/** A note's place in the manual order. */
+export interface NotePosition {
+  id: string;
+  position: number;
+}
+
+interface NotePayload {
+  note: Note;
+}
+
+/** The most notes the API returns per page. */
+export const NOTES_PAGE_LIMIT = 100;
+
+const noteUrl = (id: string): string => `/notes/${encodeURIComponent(id)}`;
+
+export const notesApi = {
+  list: (page = 1, query: NotesQuery = {}, limit = NOTES_PAGE_LIMIT): Promise<Page<Note>> =>
+    api.get<Page<Note>>('/notes', { params: { ...query, page, limit } }),
+
+  get: async (id: string): Promise<Note> => (await api.get<NotePayload>(noteUrl(id))).note,
+
+  create: async (input: NoteInput): Promise<Note> =>
+    (await api.post<NotePayload>('/notes', input)).note,
+
+  update: async (id: string, input: NoteInput): Promise<Note> =>
+    (await api.patch<NotePayload>(noteUrl(id), input)).note,
+
+  /** A new note with the same content, colour and type, first in the list. */
+  copy: async (id: string): Promise<Note> =>
+    (await api.post<NotePayload>(`${noteUrl(id)}/copy`)).note,
+
+  /** Saves a new manual order. */
+  reorder: async (items: NotePosition[]): Promise<void> => {
+    await api.patch<null>('/notes/reorder', items);
+  },
+
+  /** Moves the note to the trash. */
+  remove: async (id: string): Promise<void> => {
+    await api.delete<null>(noteUrl(id));
+  },
+
+  setPinned: async (id: string, isPinned: boolean): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/pin`, { isPinned })).note,
+
+  archive: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/archive`)).note,
+
+  unarchive: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/unarchive`)).note,
+
+  /** Takes the note out of the trash. */
+  restore: async (id: string): Promise<Note> =>
+    (await api.patch<NotePayload>(`${noteUrl(id)}/restore`)).note,
+
+  /** Deletes a note in the trash for good. */
+  deleteForever: async (id: string): Promise<void> => {
+    await api.delete<null>(`${noteUrl(id)}/permanent`);
+  },
+
+  /** Deletes everything in the trash for good; returns how many notes. */
+  emptyTrash: async (): Promise<number> =>
+    (await api.delete<{ deletedCount: number }>('/notes/trash')).deletedCount,
+};
