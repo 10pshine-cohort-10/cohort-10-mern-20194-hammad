@@ -76,5 +76,16 @@ export function NoteEditorRoute(): ReactElement | null {
       </Modal>
     );
   }
-  return <NoteEditorModal key={note.id} note={note} onClose={close} />;
+  return (
+    <NoteEditorModal
+      key={note.id}
+      note={note}
+      onClose={close}
+      // A fetched note isn't in the list, so the list's update doesn't reach it: keep the
+      // saved copy here (a new colour shows at once).
+      onNoteChange={(saved) =>
+        setFetched((current) => (current?.id === saved.id ? saved : current))
+      }
+    />
+  );
 }

@@ -14,6 +14,8 @@ type Props = {
   note: Note | null;
   /** Called after saving, or when the user leaves without saving. */
   onClose: () => void;
+  /** Gets the saved note after its colour or pin changes from the editor's actions. */
+  onNoteChange?: (note: Note) => void;
 };
 
 const MAX_TITLE = 255;
@@ -23,7 +25,7 @@ const MAX_TITLE = 255;
  * the close button and the backdrop leave at once, unless there are unsaved changes; then the
  * user is asked whether to discard them.
  */
-export function NoteEditorModal({ note, onClose }: Props): ReactElement {
+export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactElement {
   const { createNote, updateNote } = useNotes();
   const toast = useToast();
   const initialTitle = note?.title ?? '';
@@ -111,7 +113,14 @@ export function NoteEditorModal({ note, onClose }: Props): ReactElement {
                 {error}
               </p>
             )}
-            {note && <NoteActions note={note} beforeMove={beforeMove} alwaysVisible />}
+            {note && (
+              <NoteActions
+                note={note}
+                beforeMove={beforeMove}
+                alwaysVisible
+                onChanged={onNoteChange}
+              />
+            )}
             <span className={styles.hint}>Ctrl+S to save</span>
             <Button variant="secondary" onClick={requestClose} disabled={saving}>
               Cancel
