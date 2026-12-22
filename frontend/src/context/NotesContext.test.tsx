@@ -203,7 +203,7 @@ describe('NotesProvider', () => {
     mockedNotes.setPinned.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const result = await renderNotes();
 
-    let pending: Promise<void> = Promise.resolve();
+    let pending: Promise<unknown> = Promise.resolve();
     act(() => {
       pending = result.current.setPinned(a.id, true);
     });

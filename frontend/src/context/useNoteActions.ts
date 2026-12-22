@@ -10,8 +10,9 @@ export interface NoteActionsApi {
    * The actions below change the list at once and undo the change if the server refuses.
    * Moving a note out of the list (archive, trash...) also puts it back on failure.
    */
-  setPinned: (id: string, isPinned: boolean) => Promise<void>;
-  setColor: (id: string, color: NoteColor) => Promise<void>;
+  /** Resolve to the saved note, or null if it failed. */
+  setPinned: (id: string, isPinned: boolean) => Promise<Note | null>;
+  setColor: (id: string, color: NoteColor) => Promise<Note | null>;
   /** Saves the new order of one section (Pinned or Others), given as its note ids. */
   reorderNotes: (orderedIds: string[]) => Promise<void>;
   /** Makes a copy; it appears first on the dashboard. */
@@ -105,7 +106,10 @@ export function useNoteActions({
     [putBack, setNotes, setTotal, toast],
   );
 
-  /** Changes one note at once, keeps the server's answer, and reverts on failure. */
+  /**
+   * Changes one note at once, keeps the server's answer, and reverts on failure. Resolves to
+   * the saved note (also for a note that isn't in the list), or null.
+   */
   const changeNote = useCallback(
     async (id: string, change: Partial<Note>, request: () => Promise<Note>, failed: string) => {
       const before = notesRef.current.find((note) => note.id === id);
@@ -113,11 +117,11 @@ export function useNoteActions({
       try {
         const saved = await request();
         if (before) replaceNote(saved);
-        return true;
+        return saved;
       } catch (err) {
         if (before) replaceNote(before);
         toast.error(`${failed} ${errorMessage(err)}`);
-        return false;
+        return null;
       }
     },
     [replaceNote, toast],
@@ -127,22 +131,27 @@ export function useNoteActions({
     async (id: string, isPinned: boolean) => {
       const loaded = notesRef.current.some((note) => note.id === id);
       const failed = `Could not ${isPinned ? 'pin' : 'unpin'} the note.`;
-      const ok = await changeNote(id, { isPinned }, () => notesApi.setPinned(id, isPinned), failed);
+      const saved = await changeNote(
+        id,
+        { isPinned },
+        () => notesApi.setPinned(id, isPinned),
+        failed,
+      );
       // Not loaded (opened by link): pinned notes come first, so the first page will have it.
-      if (ok && !loaded) fetchFirstPage();
+      if (saved && !loaded) fetchFirstPage();
+      return saved;
     },
     [changeNote, fetchFirstPage],
   );
 
   const setColor = useCallback(
-    async (id: string, color: NoteColor) => {
-      await changeNote(
+    (id: string, color: NoteColor) =>
+      changeNote(
         id,
         { color },
         () => notesApi.update(id, { color }),
         'Could not change the colour.',
-      );
-    },
+      ),
     [changeNote],
   );
 
@@ -153,11 +162,13 @@ export function useNoteActions({
       const moved = orderedIds.flatMap((id) => byId.get(id) ?? []);
       if (moved.length !== orderedIds.length) return;
 
-      // Negative positions put the section before notes never placed by hand (position 0 or
-      // more), including ones on later pages.
+      // Notes not loaded yet (later pages) come after the loaded ones, so their positions are
+      // at least the section's highest. Numbering the section just below that keeps every one
+      // of them after it, and the numbers strictly increase even if old notes shared one.
+      const top = Math.max(...moved.map((note) => note.position));
       const placed = moved.map((note, index) => ({
         ...note,
-        position: index - moved.length,
+        position: top - moved.length + index,
       }));
       const ids = new Set(orderedIds);
       let next = 0;

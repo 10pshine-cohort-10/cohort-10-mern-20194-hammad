@@ -69,6 +69,25 @@ describe('SortableNoteGrid', () => {
     ]);
   });
 
+  it('keeps notes on later pages after the section (new notes have negative positions)', async () => {
+    // The first page of a longer list: later pages hold positions -27 and up.
+    const [a, b, c] = [
+      ['A', -29],
+      ['B', -28],
+      ['C', -27],
+    ].map(([title, position]) => buildNote({ title: String(title), position: Number(position) }));
+    mockedNotes.reorder.mockResolvedValue();
+    await open([a!, b!, c!]);
+
+    drop('Notes', a!.id, c!.id);
+
+    expect(mockedNotes.reorder).toHaveBeenCalledWith([
+      { id: b!.id, position: -30 },
+      { id: c!.id, position: -29 },
+      { id: a!.id, position: -28 },
+    ]);
+  });
+
   it('does nothing when dropped in place or outside the grid', async () => {
     const [a, b] = ['A', 'B'].map((title) => buildNote({ title }));
     await open([a!, b!]);

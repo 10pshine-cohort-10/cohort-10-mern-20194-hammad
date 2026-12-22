@@ -16,6 +16,11 @@ type Props = {
   beforeMove?: () => boolean | Promise<boolean>;
   /** Buttons always visible (the editor) rather than on hover (cards). */
   alwaysVisible?: boolean;
+  /**
+   * Gets the saved note after a colour or pin change. The editor needs it for a note opened by
+   * link that isn't in the list, which the list's own update can't reach.
+   */
+  onChanged?: (note: Note) => void;
 };
 
 type Action = {
@@ -31,7 +36,12 @@ type Action = {
  * The buttons for one note, chosen by where it is: pin, archive and trash on the dashboard;
  * unarchive and trash in the archive; restore and delete forever in the trash.
  */
-export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props): ReactElement {
+export function NoteActions({
+  note,
+  beforeMove,
+  alwaysVisible = false,
+  onChanged,
+}: Props): ReactElement {
   const {
     setPinned,
     setColor,
@@ -48,6 +58,11 @@ export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props):
   const move = (action: (id: string) => Promise<void>) => async (): Promise<void> => {
     if (beforeMove && !(await beforeMove())) return;
     await action(note.id);
+  };
+
+  const change = async (request: Promise<Note | null>): Promise<void> => {
+    const saved = await request;
+    if (saved) onChanged?.(saved);
   };
 
   let actions: Action[];
@@ -82,7 +97,7 @@ export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props):
         label: note.isPinned ? 'Unpin' : 'Pin',
         icon: 'pin',
         pressed: note.isPinned,
-        run: () => void setPinned(note.id, !note.isPinned),
+        run: () => void change(setPinned(note.id, !note.isPinned)),
       },
     ];
   }
@@ -95,7 +110,7 @@ export function NoteActions({ note, beforeMove, alwaysVisible = false }: Props):
       {editable && (
         <ColorPicker
           value={note.color}
-          onChange={(color) => void setColor(note.id, color)}
+          onChange={(color) => void change(setColor(note.id, color))}
           noteName={name}
           buttonClassName={styles.button}
         />

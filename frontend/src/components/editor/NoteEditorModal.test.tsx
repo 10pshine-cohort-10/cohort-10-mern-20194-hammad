@@ -260,4 +260,19 @@ describe('NoteEditorModal', () => {
     await waitFor(() => expect(dialog()).toHaveAttribute('data-note-color', 'pink'));
     expect(dialog()).toBeInTheDocument();
   });
+
+  it('colours a note opened by link that is not in the list', async () => {
+    const note = buildNote({ title: 'Far' });
+    mockedNotes.get.mockResolvedValue(note);
+    mockedNotes.update.mockResolvedValue({ ...note, color: 'teal' });
+    const user = await openAt(`/notes/${note.id}`, []);
+
+    const editor = await screen.findByRole('dialog', { name: 'Edit note' });
+    await user.click(within(editor).getByRole('button', { name: 'Colour: Far' }));
+    await user.click(screen.getByRole('radio', { name: 'Teal' }));
+
+    await waitFor(() => expect(dialog()).toHaveAttribute('data-note-color', 'teal'));
+    await user.click(within(dialog()).getByRole('button', { name: 'Colour: Far' }));
+    expect(screen.getByRole('radio', { name: 'Teal' })).toBeChecked();
+  });
 });
