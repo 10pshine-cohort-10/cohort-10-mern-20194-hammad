@@ -5,6 +5,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { AuthPage } from './pages/AuthPage';
 import { ArchivePage } from './pages/ArchivePage';
 import { DashboardPage } from './pages/DashboardPage';
+import { LabelPage } from './pages/LabelPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TrashPage } from './pages/TrashPage';
@@ -31,6 +32,10 @@ export function App(): ReactElement {
             <Route path="notes/:id" element={editor} />
           </Route>
           <Route path="/archive" element={<ArchivePage />}>
+            <Route path="notes/:id" element={editor} />
+          </Route>
+          <Route path="/labels/:labelId" element={<LabelPage />}>
+            <Route path="notes/new" element={editor} />
             <Route path="notes/:id" element={editor} />
           </Route>
           <Route path="/trash" element={<TrashPage />} />

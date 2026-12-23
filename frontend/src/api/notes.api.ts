@@ -8,6 +8,8 @@ export interface NoteInput {
   content?: string;
   /** Changing only the colour doesn't count as an edit. */
   color?: NoteColor;
+  /** New notes only: the labels to start with. */
+  labelIds?: string[];
 }
 
 /** A note's place in the manual order. */
@@ -45,6 +47,10 @@ export const notesApi = {
   reorder: async (items: NotePosition[]): Promise<void> => {
     await api.patch<null>('/notes/reorder', items);
   },
+
+  /** Replaces the note's labels (an empty list removes them). Not an edit. */
+  setLabels: async (id: string, labelIds: string[]): Promise<Note> =>
+    (await api.put<NotePayload>(`${noteUrl(id)}/labels`, { labelIds })).note,
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

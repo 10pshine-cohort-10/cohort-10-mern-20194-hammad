@@ -43,8 +43,13 @@ message, details }, requestId }`), field-level validation messages with zod, and
   menu, and drag cards to reorder them within Pinned and Others. Dragging works with the mouse, a
   long press on touch screens, or the keyboard (the card's move handle, then `Space`, the arrow
   keys and `Space`); the new order is saved when you drop.
+- **Labels:** group notes with your own labels. Tick or create labels from a note's **More
+  actions** menu (on its card or in the editor), see them as chips on the card, and open a
+  label from the sidebar to see its notes; a note created there gets the label. **Edit labels**
+  in the sidebar creates, renames and deletes them (deleting a label keeps the notes). Names are
+  unique per user whatever their case, up to 50 characters, up to 100 labels.
 
-Labels, reminders and real-time sync come in later steps of the roadmap.
+Reminders and real-time sync come in later steps of the roadmap.
 
 ## Tech stack
 
@@ -207,7 +212,7 @@ repositories`. Every success response is `{ success: true, data }`.
 | POST   | `/api/auth/logout`         | Yes  | End the session                                                         |
 | GET    | `/api/auth/me`             | Yes  | The logged-in user                                                      |
 | GET    | `/api/notes`               | Yes  | Your notes, paged; search, filters and sorting below                    |
-| POST   | `/api/notes`               | Yes  | Create a note (`title`, `content` as HTML)                              |
+| POST   | `/api/notes`               | Yes  | Create a note (`title`, `content` as HTML, optional `labelIds`)         |
 | GET    | `/api/notes/:id`           | Yes  | One of your notes                                                       |
 | PATCH  | `/api/notes/:id`           | Yes  | Update a note's title, content or `color`                               |
 | DELETE | `/api/notes/:id`           | Yes  | Move a note to the trash                                                |
@@ -219,6 +224,11 @@ repositories`. Every success response is `{ success: true, data }`.
 | DELETE | `/api/notes/trash`         | Yes  | Empty the trash; answers `deletedCount`                                 |
 | POST   | `/api/notes/:id/copy`      | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
 | PATCH  | `/api/notes/reorder`       | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
+| PUT    | `/api/notes/:id/labels`    | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
+| GET    | `/api/labels`              | Yes  | Your labels, sorted by name                                             |
+| POST   | `/api/labels`              | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
+| PATCH  | `/api/labels/:id`          | Yes  | Rename a label (`name`)                                                 |
+| DELETE | `/api/labels/:id`          | Yes  | Delete a label and take it off your notes; answers `notesUpdated`       |
 | GET    | `/api/users/me`            | Yes  | Your profile                                                            |
 | PATCH  | `/api/users/me`            | Yes  | Change your name                                                        |
 | DELETE | `/api/users/me`            | Yes  | Delete your account and notes (`password`)                              |
@@ -246,6 +256,9 @@ A note's `color` is one of `default`, `red`, `orange`, `yellow`, `green`, `teal`
 `purple`, `pink`, `brown` and `gray`; changing only the colour doesn't count as an edit, so
 `updatedAt` stays. New notes and copies go to the top of the manual order. `PATCH
 /api/notes/reorder` changes nothing and answers 404 if any id isn't one of your notes.
+
+Notes list their `labels` as `{ id, name }`, sorted by name. A label id that isn't one of yours
+answers 404 `LABEL_NOT_FOUND`, and changing a note's labels doesn't change its `updatedAt`.
 
 ## Troubleshooting
 

@@ -1,11 +1,16 @@
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { NavLink } from 'react-router';
+import { useLabels } from '../../hooks/useLabels';
+import { labelPath } from '../../utils/noteViews';
 import { Icon, type IconName } from '../common/Icon';
+import { EditLabelsModal } from '../labels/EditLabelsModal';
 import styles from './Sidebar.module.css';
 
-/** Sidebar links. Later steps add Reminders and labels. */
-const LINKS: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Notes', icon: 'notes' },
+type SidebarLink = { to: string; label: string; icon: IconName };
+
+/** Notes first, then the user's labels and "Edit labels", then Archive and Trash. */
+const NOTES: SidebarLink = { to: '/', label: 'Notes', icon: 'notes' };
+const PLACES: SidebarLink[] = [
   { to: '/archive', label: 'Archive', icon: 'archive' },
   { to: '/trash', label: 'Trash', icon: 'trash' },
 ];
@@ -21,6 +26,17 @@ type Props = {
 };
 
 export function Sidebar({ collapsed, drawerOpen, onCloseDrawer }: Props): ReactElement {
+  const { labels } = useLabels();
+  const [editingLabels, setEditingLabels] = useState(false);
+  const links: SidebarLink[] = [
+    NOTES,
+    ...labels.map((label) => ({
+      to: labelPath(label.id),
+      label: label.name,
+      icon: 'label' as const,
+    })),
+  ];
+
   // Esc closes the mobile drawer.
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -37,6 +53,23 @@ export function Sidebar({ collapsed, drawerOpen, onCloseDrawer }: Props): ReactE
     drawerOpen ? styles.open : '',
   ].join(' ');
 
+  const link = ({ to, label, icon }: SidebarLink): ReactElement => (
+    <li key={to}>
+      <NavLink
+        to={to}
+        // Notes stays lit only on the dashboard; Archive also while a note is open.
+        end={to === '/'}
+        className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
+        title={collapsed ? label : undefined}
+        // Following a link closes the mobile drawer.
+        onClick={onCloseDrawer}
+      >
+        <Icon name={icon} />
+        <span className={styles.label}>{label}</span>
+      </NavLink>
+    </li>
+  );
+
   return (
     <>
       {drawerOpen && (
@@ -49,24 +82,25 @@ export function Sidebar({ collapsed, drawerOpen, onCloseDrawer }: Props): ReactE
       )}
       <nav id={SIDEBAR_ID} className={classes} aria-label="Main">
         <ul className={styles.list}>
-          {LINKS.map(({ to, label, icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                // Notes stays lit only on the dashboard; Archive also while a note is open.
-                end={to === '/'}
-                className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
-                title={collapsed ? label : undefined}
-                // Following a link closes the mobile drawer.
-                onClick={onCloseDrawer}
-              >
-                <Icon name={icon} />
-                <span className={styles.label}>{label}</span>
-              </NavLink>
-            </li>
-          ))}
+          {links.map(link)}
+          <li>
+            <button
+              type="button"
+              className={styles.link}
+              onClick={() => {
+                onCloseDrawer();
+                setEditingLabels(true);
+              }}
+              title={collapsed ? 'Edit labels' : undefined}
+            >
+              <Icon name="edit" />
+              <span className={styles.label}>Edit labels</span>
+            </button>
+          </li>
+          {PLACES.map(link)}
         </ul>
       </nav>
+      {editingLabels && <EditLabelsModal open onClose={() => setEditingLabels(false)} />}
     </>
   );
 }

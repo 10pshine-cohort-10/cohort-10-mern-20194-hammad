@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router';
+import { LabelsProvider } from '../../context/LabelsContext';
 import { NotesProvider } from '../../context/NotesContext';
 import { parseNotesQuery } from '../../utils/notesQuery';
-import { viewOfPath } from '../../utils/noteViews';
+import { labelOfPath, viewOfPath } from '../../utils/noteViews';
 import styles from './AppLayout.module.css';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -24,12 +25,18 @@ export function AppLayout(): ReactElement {
 
   const [params] = useSearchParams();
   const search = params.toString();
-  // The page picks the view (/archive, /trash); the URL's query string narrows it.
-  const view = viewOfPath(useLocation().pathname);
+  // The page picks the view (/archive, /trash) or label; the URL's query string narrows it.
+  const { pathname } = useLocation();
+  const view = viewOfPath(pathname);
+  const label = labelOfPath(pathname);
   const query = useMemo(() => {
     const parsed = parseNotesQuery(new URLSearchParams(search));
-    return view === 'active' ? parsed : { ...parsed, view };
-  }, [search, view]);
+    return {
+      ...parsed,
+      ...(view !== 'active' && { view }),
+      ...(label && { label }),
+    };
+  }, [search, view, label]);
 
   const toggleMenu = useCallback(() => {
     if (isMobileWidth()) setDrawerOpen((open) => !open);
@@ -40,21 +47,23 @@ export function AppLayout(): ReactElement {
 
   return (
     <NotesProvider query={query}>
-      <div className={styles.shell}>
-        <a className={styles.skipLink} href="#main">
-          Skip to content
-        </a>
-        <Topbar
-          onToggleMenu={toggleMenu}
-          menuExpanded={isMobileWidth() ? drawerOpen : !collapsed}
-        />
-        <div className={styles.body}>
-          <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
-          <main id="main" className={styles.main} tabIndex={-1}>
-            <Outlet />
-          </main>
+      <LabelsProvider>
+        <div className={styles.shell}>
+          <a className={styles.skipLink} href="#main">
+            Skip to content
+          </a>
+          <Topbar
+            onToggleMenu={toggleMenu}
+            menuExpanded={isMobileWidth() ? drawerOpen : !collapsed}
+          />
+          <div className={styles.body}>
+            <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
+            <main id="main" className={styles.main} tabIndex={-1}>
+              <Outlet />
+            </main>
+          </div>
         </div>
-      </div>
+      </LabelsProvider>
     </NotesProvider>
   );
 }

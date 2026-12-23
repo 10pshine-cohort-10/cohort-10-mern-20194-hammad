@@ -17,13 +17,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  width: 100%;
   min-height: 2.75rem;
   padding: 0 var(--space-4);
+  border: 0;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: transparent;
   color: var(--color-text);
+  font: inherit;
   font-weight: 500;
+  text-align: left;
   text-decoration: none;
   white-space: nowrap;
+}
+
+/* A long label name ends with an ellipsis. */
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .link:hover {

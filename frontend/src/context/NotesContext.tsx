@@ -14,10 +14,11 @@ import type { Note } from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
 import { errorMessage } from './noteMoves';
 import { useNoteActions, type NoteActionsApi } from './useNoteActions';
+import { useNoteLabelActions, type NoteLabelActionsApi } from './useNoteLabelActions';
 
 export type NotesStatus = 'loading' | 'ready' | 'error';
 
-export interface NotesContextValue extends NoteActionsApi {
+export interface NotesContextValue extends NoteActionsApi, NoteLabelActionsApi {
   notes: Note[];
   /** How many notes the server has in total (may be more than are loaded). */
   total: number;
@@ -120,7 +121,10 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
 
   const createNote = useCallback(
     async (input: NoteInput) => {
-      const note = await notesApi.create(input);
+      // On a label's page, a new note gets that label.
+      const note = await notesApi.create(
+        query.label ? { ...input, labelIds: [query.label] } : input,
+      );
       if (Object.keys(query).length > 0) {
         // Only the server knows whether and where it belongs in a searched or sorted list.
         fetchFirstPage();
@@ -140,6 +144,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
   }, []);
 
   const actions = useNoteActions({ notes, query, setNotes, setTotal, fetchFirstPage, toast });
+  const labelActions = useNoteLabelActions({ notes, query, setNotes, setTotal, toast });
 
   const value = useMemo<NotesContextValue>(
     () => ({
@@ -155,6 +160,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       createNote,
       updateNote,
       ...actions,
+      ...labelActions,
     }),
     [
       notes,
@@ -169,6 +175,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       createNote,
       updateNote,
       actions,
+      labelActions,
     ],
   );
 

@@ -51,7 +51,7 @@ from the start with a default, so no data migration is needed when those feature
 | `type`           | String           | `text` \| `checklist`, default `text` (checklists: step 19)                                                           |
 | `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }` (step 19)                                                                |
 | `color`          | String           | `default`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `brown` or `gray`; default `default` |
-| `labels`         | ObjectId[]       | References `labels`, default `[]` (step 18)                                                                           |
+| `labels`         | ObjectId[]       | References the user's `labels`, default `[]`; API responses fill in `{ id, name }`                                    |
 | `isPinned`       | Boolean          | Default `false` (step 15)                                                                                             |
 | `isArchived`     | Boolean          | Default `false` (step 15)                                                                                             |
 | `trashedAt`      | Date \| null     | Default `null`; set when moved to the trash (step 15)                                                                 |
@@ -89,13 +89,42 @@ Indexes:
 - **The storage `publicId` of an attachment is not returned** by the API. The server only needs
   it to delete the file.
 
+## labels
+
+Created in step 18 (`backend/src/models/label.model.ts`).
+
+| Field       | Type             | Rules                                          |
+| ----------- | ---------------- | ---------------------------------------------- |
+| `user`      | ObjectId → users | Required. The owner; every query filters on it |
+| `name`      | String           | Required, trimmed, 1 to 50 characters          |
+| `createdAt` | Date             | Set by Mongoose                                |
+| `updatedAt` | Date             | Set by Mongoose                                |
+
+Indexes:
+
+- `{ user: 1, name: 1 }`, **unique**, with collation `{ locale: 'en', strength: 2 }`: one label
+  of each name per user, whatever the case ("Work" and "work" are the same name). It also serves
+  "the user's labels, by name". Two users can both have a "Work" label.
+
+### Design notes
+
+- **Notes reference labels by id** (see below), so renaming a label changes one document. Note
+  queries `populate` the names.
+- **Deleting a label** deletes the label document, then `$pull`s its id from that user's notes
+  with one `updateMany` (both filtered by the user). The notes themselves stay. If the second
+  step failed, notes would keep an id that no longer matches a label; `populate` leaves it out.
+- **Labels are checked on the server.** Creating a note with `labelIds` or `PUT
+/api/notes/:id/labels` first counts how many of the ids are the user's labels; if any is
+  missing, nothing changes (404 `LABEL_NOT_FOUND`).
+- **A user can have at most 100 labels** (409 `LABEL_LIMIT_REACHED`). Deleting an account
+  deletes its labels with its notes.
+
 ## Collections still to come
 
 These arrive with their features; the full plan is in [ROADMAP.md](ROADMAP.md#6-mongodb-data-model).
 
 | Collection   | Step | Purpose                                              |
 | ------------ | ---- | ---------------------------------------------------- |
-| `labels`     | 18   | Per-user labels, referenced from notes               |
 | `authtokens` | 24   | Hashed, expiring email-verification and reset tokens |
 
 ### Why embed some data and reference other data
