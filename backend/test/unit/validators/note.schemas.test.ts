@@ -8,12 +8,13 @@ import {
 } from '../../../src/validators/note.schemas';
 
 describe('note schemas', () => {
-  it('create: trims the title and defaults missing fields to empty strings', () => {
+  it('create: trims the title and defaults missing fields to empty', () => {
     expect(createNoteBodySchema.parse({ title: '  Hi  ' })).to.deep.equal({
       title: 'Hi',
       content: '',
+      labelIds: [],
     });
-    expect(createNoteBodySchema.parse({})).to.deep.equal({ title: '', content: '' });
+    expect(createNoteBodySchema.parse({})).to.deep.equal({ title: '', content: '', labelIds: [] });
   });
 
   it('create: rejects a title over 255 and content over 100k characters', () => {

@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import type { LeanNote } from '../../src/models/note.model';
+import type { PopulatedLeanNote } from '../../src/repositories/note.repository';
 import type { LeanUser } from '../../src/models/user.model';
 import type { NoteRecord } from '../../src/types/note';
 import type { UserRecord } from '../../src/types/user';
@@ -60,8 +60,8 @@ export function buildLeanUser(overrides: Partial<LeanUser> = {}): LeanUser {
   };
 }
 
-/** A note as Mongoose's .lean() returns it. */
-export function buildLeanNote(overrides: Partial<LeanNote> = {}): LeanNote {
+/** A note as Mongoose's .lean() returns it, with its labels populated. */
+export function buildLeanNote(overrides: Partial<PopulatedLeanNote> = {}): PopulatedLeanNote {
   const now = new Date('2027-01-01T00:00:00.000Z');
   return {
     _id: new Types.ObjectId(),

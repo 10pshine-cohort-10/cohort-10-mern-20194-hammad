@@ -7,6 +7,7 @@ import {
 } from '../models/note.model';
 import { NOTE_SORTS, NOTE_VIEWS, SORT_ORDERS } from '../repositories/noteQuery';
 import { objectIdSchema, paginationQuerySchema } from './common.schemas';
+import { labelIdsSchema } from './label.schemas';
 
 const titleSchema = z
   .string({ error: 'Title must be text' })
@@ -17,10 +18,11 @@ const contentSchema = z
   .string({ error: 'Content must be text' })
   .max(MAX_CONTENT_LENGTH, `Content must be at most ${MAX_CONTENT_LENGTH} characters`);
 
-/** A new note. The service checks that it has a title or some content. */
+/** A new note. The service checks that it has a title or some content, and its labels. */
 export const createNoteBodySchema = z.object({
   title: titleSchema.default(''),
   content: contentSchema.default(''),
+  labelIds: labelIdsSchema.default([]),
 });
 
 const colorSchema = z.enum(NOTE_COLORS, { error: 'Choose one of the palette colours' });

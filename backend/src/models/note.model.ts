@@ -128,3 +128,6 @@ noteSchema.index(
 );
 
 export const Note = model<INote, NoteModel>('Note', noteSchema);
+
+// Note queries fill in label names (populate), which needs the Label model registered.
+import './label.model';

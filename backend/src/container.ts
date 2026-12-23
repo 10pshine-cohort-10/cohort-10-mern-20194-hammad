@@ -1,14 +1,18 @@
 import type { RequestHandler } from 'express';
 import { env } from './config/env';
 import { createAuthController, type AuthController } from './controllers/auth.controller';
+import { createLabelController, type LabelController } from './controllers/label.controller';
 import { createNoteController, type NoteController } from './controllers/note.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createRequireAuth } from './middlewares/auth';
+import { Label } from './models/label.model';
 import { Note } from './models/note.model';
 import { User } from './models/user.model';
+import { createLabelRepository } from './repositories/label.repository';
 import { createNoteRepository } from './repositories/note.repository';
 import { createUserRepository } from './repositories/user.repository';
 import { createAuthService } from './services/auth.service';
+import { createLabelService } from './services/label.service';
 import { createNoteService } from './services/note.service';
 import { createUserService } from './services/user.service';
 import type { AuthCookieConfig } from './utils/cookies';
@@ -21,6 +25,7 @@ export interface Container {
   requireAuth: RequestHandler;
   authController: AuthController;
   noteController: NoteController;
+  labelController: LabelController;
   userController: UserController;
 }
 
@@ -34,6 +39,7 @@ export function createContainer(): Container {
 
   const users = createUserRepository(User);
   const notes = createNoteRepository(Note);
+  const labels = createLabelRepository(Label);
   const passwords = createPasswordHasher();
   const tokens = createTokenService({
     secret: env.JWT_SECRET,
@@ -45,10 +51,17 @@ export function createContainer(): Container {
     requireAuth: createRequireAuth({ tokens, users }),
     authController: createAuthController({ authService, cookie }),
     noteController: createNoteController({
-      noteService: createNoteService({ notes, trashRetentionDays: env.TRASH_RETENTION_DAYS }),
+      noteService: createNoteService({
+        notes,
+        labels,
+        trashRetentionDays: env.TRASH_RETENTION_DAYS,
+      }),
+    }),
+    labelController: createLabelController({
+      labelService: createLabelService({ labels, notes }),
     }),
     userController: createUserController({
-      userService: createUserService({ users, notes, passwords, tokens }),
+      userService: createUserService({ users, notes, labels, passwords, tokens }),
       cookie,
     }),
   };

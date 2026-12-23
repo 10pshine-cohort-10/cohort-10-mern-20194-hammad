@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import type { NoteController } from '../controllers/note.controller';
 import { validate } from '../middlewares/validate';
 import { idParamsSchema } from '../validators/common.schemas';
+import { setNoteLabelsBodySchema } from '../validators/label.schemas';
 import {
   createNoteBodySchema,
   listNotesQuerySchema,
@@ -42,6 +43,11 @@ export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): R
     controller.pin,
   );
   router.post('/:id/copy', withId, controller.copy);
+  router.put(
+    '/:id/labels',
+    validate({ params: idParamsSchema, body: setNoteLabelsBodySchema }),
+    controller.setLabels,
+  );
   router.patch('/:id/archive', withId, controller.archive);
   router.patch('/:id/unarchive', withId, controller.unarchive);
   router.patch('/:id/restore', withId, controller.restore);

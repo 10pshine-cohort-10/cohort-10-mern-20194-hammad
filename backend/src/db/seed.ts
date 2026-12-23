@@ -2,8 +2,10 @@
 // database from backend/.env. Safe to run again. Refuses to run in production.
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+import { Label } from '../models/label.model';
 import { Note } from '../models/note.model';
 import { User } from '../models/user.model';
+import { createLabelRepository } from '../repositories/label.repository';
 import { createNoteRepository } from '../repositories/note.repository';
 import { createUserRepository } from '../repositories/user.repository';
 import { createNoteService } from '../services/note.service';
@@ -18,13 +20,19 @@ async function main(): Promise<void> {
 
   await connect(env.MONGODB_URI);
   try {
-    // The unique email index must exist before the first insert.
-    await User.init();
+    // The unique indexes (email, label name) must exist before the first insert.
+    await Promise.all([User.init(), Label.init()]);
     const notes = createNoteRepository(Note);
+    const labels = createLabelRepository(Label);
     const result = await seedDemoData({
       users: createUserRepository(User),
       notes,
-      noteService: createNoteService({ notes, trashRetentionDays: env.TRASH_RETENTION_DAYS }),
+      labels,
+      noteService: createNoteService({
+        notes,
+        labels,
+        trashRetentionDays: env.TRASH_RETENTION_DAYS,
+      }),
       passwords: createPasswordHasher(),
     });
     logger.info(
@@ -33,6 +41,7 @@ async function main(): Promise<void> {
         createdUser: result.createdUser,
         removedNotes: result.removedNotes,
         createdNotes: result.createdNotes,
+        createdLabels: result.createdLabels,
       },
       'seed.completed',
     );

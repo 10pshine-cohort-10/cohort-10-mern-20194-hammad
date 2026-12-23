@@ -1,4 +1,5 @@
 import { isValidObjectId, trusted, Types } from 'mongoose';
+import type { LeanLabel } from '../models/label.model';
 import type { INote, LeanNote, NoteModel } from '../models/note.model';
 import type { NoteRecord, NoteStats } from '../types/note';
 import {
@@ -23,6 +24,11 @@ export interface NoteCreateData extends NoteContentData {
   checklist?: Pick<INote['checklist'][number], 'text' | 'isChecked' | 'position'>[];
   labels?: string[];
 }
+
+/** A lean note whose label ids have been replaced by the labels' names. */
+export type PopulatedLeanNote = Omit<LeanNote, 'labels'> & {
+  labels: Pick<LeanLabel, '_id' | 'name'>[];
+};
 
 /** How a note looks and where it is kept. Changing it doesn't count as editing the note. */
 export type NoteStateData = Pick<INote, 'isPinned' | 'isArchived' | 'trashedAt' | 'color'>;
@@ -59,6 +65,13 @@ export interface NoteRepository {
     userId: string,
     state: Partial<NoteStateData>,
   ): Promise<NoteRecord | null>;
+  /**
+   * Replaces a note's labels (the caller checks they are the user's). Null if the note doesn't
+   * exist or is in the trash. Not an edit: updatedAt stays.
+   */
+  setLabelsForUser(id: string, userId: string, labelIds: string[]): Promise<NoteRecord | null>;
+  /** Takes a deleted label off all the user's notes; returns how many notes changed. */
+  removeLabelFromAll(userId: string, labelId: string): Promise<number>;
   /** Takes a note out of the trash. Null if it isn't there. */
   restoreForUser(id: string, userId: string): Promise<NoteRecord | null>;
   /** Deletes a note for good, only from the trash. False if it isn't there. */
@@ -77,8 +90,17 @@ export interface NoteRepository {
   getStatsForUser(userId: string): Promise<NoteStats>;
 }
 
-/** Maps a lean Mongoose document to plain data with string ids. The owner id is left out. */
-export function toNoteRecord(doc: LeanNote): NoteRecord {
+/** Label names in the order a person would sort them ("2" before "10"). */
+const labelOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+/** Fills in each label's name in the note queries below. */
+const WITH_LABELS = { path: 'labels', select: 'name' } as const;
+
+/**
+ * Maps a lean Mongoose document, with its labels populated, to plain data with string ids.
+ * The owner id is left out.
+ */
+export function toNoteRecord(doc: PopulatedLeanNote): NoteRecord {
   return {
     id: doc._id.toString(),
     title: doc.title,
@@ -92,7 +114,9 @@ export function toNoteRecord(doc: LeanNote): NoteRecord {
       position: item.position,
     })),
     color: doc.color,
-    labels: doc.labels.map((label) => label.toString()),
+    labels: doc.labels
+      .map((label) => ({ id: label._id.toString(), name: label.name }))
+      .sort((a, b) => labelOrder.compare(a.name, b.name)),
     isPinned: doc.isPinned,
     isArchived: doc.isArchived,
     trashedAt: doc.trashedAt,
@@ -121,7 +145,6 @@ const NO_STATS: NoteStats = {
   pinned: 0,
   archived: 0,
   trashed: 0,
-  labels: 0,
   reminders: 0,
   checklists: 0,
 };
@@ -143,7 +166,7 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     id: string,
     userId: string,
     where: Record<string, unknown>,
-    update: Partial<NoteContentData & NoteStateData>,
+    update: Partial<NoteContentData & NoteStateData> & { labels?: string[] },
     options: { timestamps?: false } = {},
   ): Promise<NoteRecord | null> {
     if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
@@ -152,7 +175,18 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       { $set: update },
       { returnDocument: 'after', runValidators: true, ...options },
     )
-      .lean<LeanNote>()
+      .populate(WITH_LABELS)
+      .lean<PopulatedLeanNote>()
+      .exec();
+    return doc ? toNoteRecord(doc) : null;
+  }
+
+  async function findOwned(id: string, userId: string): Promise<NoteRecord | null> {
+    // An id that isn't an ObjectId can't match: answer "not found" instead of a CastError.
+    if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
+    const doc = await NoteModel.findOne({ _id: id, user: userId })
+      .populate(WITH_LABELS)
+      .lean<PopulatedLeanNote>()
       .exec();
     return doc ? toNoteRecord(doc) : null;
   }
@@ -170,7 +204,8 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
             .sort(buildNoteSort(options, mode))
             .skip((page - 1) * limit)
             .limit(limit)
-            .lean<LeanNote[]>()
+            .populate(WITH_LABELS)
+            .lean<PopulatedLeanNote[]>()
             .exec(),
           NoteModel.countDocuments(filter).exec(),
         ]);
@@ -184,12 +219,7 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       return mode === 'text' && result.total === 0 ? run('substring') : result;
     },
 
-    async findByIdForUser(id, userId) {
-      // An id that isn't an ObjectId can't match: answer "not found" instead of a CastError.
-      if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
-      const doc = await NoteModel.findOne({ _id: id, user: userId }).lean<LeanNote>().exec();
-      return doc ? toNoteRecord(doc) : null;
-    },
+    findByIdForUser: findOwned,
 
     async create(userId, data) {
       // Before the user's first note in the manual order (positions may be negative).
@@ -200,7 +230,11 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
         .exec();
       const position = first ? first.position - 1 : 0;
       const doc = await NoteModel.create({ ...data, user: userId, position });
-      return toNoteRecord(doc.toObject<LeanNote>());
+      const created = doc.toObject<LeanNote>();
+      if (created.labels.length === 0) return toNoteRecord({ ...created, labels: [] });
+      // Read it back for the labels' names.
+      const withLabels = await findOwned(created._id.toString(), userId);
+      return withLabels ?? toNoteRecord({ ...created, labels: [] });
     },
 
     updateForUser(id, userId, update) {
@@ -210,6 +244,26 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     // timestamps: false keeps updatedAt, the "last edited" time that notes are sorted by.
     setStateForUser(id, userId, state) {
       return updateOne(id, userId, { trashedAt: null }, state, { timestamps: false });
+    },
+
+    setLabelsForUser(id, userId, labelIds) {
+      return updateOne(
+        id,
+        userId,
+        { trashedAt: null },
+        { labels: labelIds },
+        { timestamps: false },
+      );
+    },
+
+    async removeLabelFromAll(userId, labelId) {
+      if (!isValidObjectId(userId) || !isValidObjectId(labelId)) return 0;
+      const result = await NoteModel.updateMany(
+        { user: userId, labels: labelId },
+        { $pull: { labels: labelId } },
+        { timestamps: false },
+      ).exec();
+      return result.modifiedCount;
     },
 
     restoreForUser(id, userId) {
@@ -281,29 +335,9 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
               { $eq: ['$reminderSentAt', null] },
             ),
             checklists: countWhere(NOT_TRASHED, { $eq: ['$type', 'checklist'] }),
-            labelSets: { $push: { $cond: [NOT_TRASHED, '$labels', []] } },
           },
         },
-        {
-          $project: {
-            _id: 0,
-            total: 1,
-            pinned: 1,
-            archived: 1,
-            trashed: 1,
-            reminders: 1,
-            checklists: 1,
-            labels: {
-              $size: {
-                $reduce: {
-                  input: '$labelSets',
-                  initialValue: [],
-                  in: { $setUnion: ['$$value', '$$this'] },
-                },
-              },
-            },
-          },
-        },
+        { $project: { _id: 0 } },
       ]).exec();
       return stats ?? NO_STATS;
     },

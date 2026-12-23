@@ -2,8 +2,10 @@ import { expect } from 'chai';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import { DEMO_NOTES, DEMO_USER, seedDemoData } from '../../src/db/demoSeed';
+import { Label } from '../../src/models/label.model';
 import { Note } from '../../src/models/note.model';
 import { User } from '../../src/models/user.model';
+import { createLabelRepository } from '../../src/repositories/label.repository';
 import { createNoteRepository } from '../../src/repositories/note.repository';
 import { createUserRepository } from '../../src/repositories/user.repository';
 import { createNoteService } from '../../src/services/note.service';
@@ -17,16 +19,18 @@ describe('demo seed (integration)', () => {
 
   function runSeed(): ReturnType<typeof seedDemoData> {
     const notes = createNoteRepository(Note);
+    const labels = createLabelRepository(Label);
     return seedDemoData({
       users: createUserRepository(User),
       notes,
-      noteService: createNoteService({ notes, trashRetentionDays: 30 }),
+      labels,
+      noteService: createNoteService({ notes, labels, trashRetentionDays: 30 }),
       passwords: createPasswordHasher(4),
     });
   }
 
   it('is idempotent and the demo account can log in and see its notes', async () => {
-    await User.init();
+    await Promise.all([User.init(), Label.init()]);
     const first = await runSeed();
     const second = await runSeed();
 
@@ -38,6 +42,7 @@ describe('demo seed (integration)', () => {
     });
     expect(await User.countDocuments()).to.equal(1);
     expect(await Note.countDocuments()).to.equal(DEMO_NOTES.length);
+    expect(await Label.countDocuments()).to.equal(2);
 
     const agent = request.agent(createApp());
     await agent
@@ -49,5 +54,7 @@ describe('demo seed (integration)', () => {
 
     expect(page.items).to.have.length(DEMO_NOTES.length);
     expect(page.items[0]?.title).to.equal(DEMO_NOTES[0]?.title);
+    const groceries = page.items.find((note) => note.title === 'Groceries');
+    expect(groceries?.labels.map((label) => label.name)).to.deep.equal(['Personal']);
   });
 });

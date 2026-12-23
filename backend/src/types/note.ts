@@ -1,4 +1,5 @@
 import type { AttachmentKind, NoteColor, NoteType } from '../models/note.model';
+import type { LabelRecord } from './label';
 
 export interface ChecklistItemRecord {
   id: string;
@@ -25,7 +26,8 @@ export interface NoteRecord {
   type: NoteType;
   checklist: ChecklistItemRecord[];
   color: NoteColor;
-  labels: string[];
+  /** Sorted by name. */
+  labels: LabelRecord[];
   isPinned: boolean;
   isArchived: boolean;
   trashedAt: Date | null;
@@ -51,16 +53,19 @@ export interface Page<T> {
   total: number;
 }
 
-/** Counts for the profile screen. Trashed notes only count towards `trashed`. */
+/** Counts of notes for the profile screen. Trashed notes only count towards `trashed`. */
 export interface NoteStats {
   /** Every note outside the trash, archived ones included. */
   total: number;
   pinned: number;
   archived: number;
   trashed: number;
-  /** Different labels in use. */
-  labels: number;
   /** Reminders that have not been sent yet. */
   reminders: number;
   checklists: number;
+}
+
+/** The profile screen's counts: the note counts and how many labels the user has. */
+export interface UserStats extends NoteStats {
+  labels: number;
 }

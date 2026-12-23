@@ -8,16 +8,19 @@ import { buildLeanNote, newId } from '../../helpers/factories';
 /** A chainable stand-in for a Mongoose query: every builder returns itself, exec() resolves. */
 function fakeQuery<T>(
   result: T,
-): Record<'sort' | 'skip' | 'limit' | 'select' | 'lean' | 'exec', sinon.SinonStub> {
+): Record<'sort' | 'skip' | 'limit' | 'select' | 'populate' | 'lean' | 'exec', sinon.SinonStub> {
   const query = {
     sort: sinon.stub(),
     skip: sinon.stub(),
     limit: sinon.stub(),
     select: sinon.stub(),
+    populate: sinon.stub(),
     lean: sinon.stub(),
     exec: sinon.stub().resolves(result),
   };
-  for (const key of ['sort', 'skip', 'limit', 'select', 'lean'] as const) query[key].returns(query);
+  for (const key of ['sort', 'skip', 'limit', 'select', 'populate', 'lean'] as const) {
+    query[key].returns(query);
+  }
   return query;
 }
 
@@ -31,7 +34,8 @@ function setup(): {
     | 'deleteOne'
     | 'deleteMany'
     | 'aggregate'
-    | 'bulkWrite',
+    | 'bulkWrite'
+    | 'updateMany',
     sinon.SinonStub
   >;
   repo: ReturnType<typeof createNoteRepository>;
@@ -46,6 +50,7 @@ function setup(): {
     deleteMany: sinon.stub(),
     aggregate: sinon.stub(),
     bulkWrite: sinon.stub(),
+    updateMany: sinon.stub(),
   };
   return { model, repo: createNoteRepository(model as unknown as NoteModel) };
 }
@@ -56,11 +61,14 @@ describe('note repository', () => {
   describe('toNoteRecord', () => {
     it('maps ids to strings and leaves out the owner and storage ids', () => {
       const itemId = new Types.ObjectId();
-      const labelId = new Types.ObjectId();
+      const [work, home] = [new Types.ObjectId(), new Types.ObjectId()];
       const fileId = new Types.ObjectId();
       const lean = buildLeanNote({
         checklist: [{ _id: itemId, text: 'a', isChecked: true, position: 1 }],
-        labels: [labelId],
+        labels: [
+          { _id: work, name: 'work' },
+          { _id: home, name: 'Home' },
+        ],
         attachments: [
           {
             _id: fileId,
@@ -81,7 +89,11 @@ describe('note repository', () => {
       expect(record.checklist).to.deep.equal([
         { id: itemId.toString(), text: 'a', isChecked: true, position: 1 },
       ]);
-      expect(record.labels).to.deep.equal([labelId.toString()]);
+      // Sorted by name, whatever the case.
+      expect(record.labels).to.deep.equal([
+        { id: home.toString(), name: 'Home' },
+        { id: work.toString(), name: 'work' },
+      ]);
       expect(record.attachments[0]).to.include({ id: fileId.toString(), kind: 'image' });
       expect(record.attachments[0]).to.not.have.property('publicId');
     });
@@ -107,6 +119,7 @@ describe('note repository', () => {
     });
     expect(query.skip).to.have.been.calledWith(4);
     expect(query.limit).to.have.been.calledWith(2);
+    expect(query.populate).to.have.been.calledWith({ path: 'labels', select: 'name' });
     expect(result.total).to.equal(7);
     expect(result.items.map((n) => n.id)).to.deep.equal(docs.map((d) => d._id.toString()));
   });
@@ -138,12 +151,14 @@ describe('note repository', () => {
   it('findByIdForUser() queries by id AND owner', async () => {
     const { model, repo } = setup();
     const lean = buildLeanNote();
-    model.findOne.returns(fakeQuery(lean));
+    const query = fakeQuery(lean);
+    model.findOne.returns(query);
     const id = lean._id.toString();
 
     const found = await repo.findByIdForUser(id, userId);
 
     expect(model.findOne).to.have.been.calledOnceWithExactly({ _id: id, user: userId });
+    expect(query.populate).to.have.been.calledWith({ path: 'labels', select: 'name' });
     expect(found?.id).to.equal(id);
   });
 
@@ -171,6 +186,29 @@ describe('note repository', () => {
       position: -4,
     });
     expect(record.id).to.equal(lean._id.toString());
+  });
+
+  it('create() with labels reads the note back for the label names', async () => {
+    const { model, repo } = setup();
+    const labelId = new Types.ObjectId();
+    const created = { ...buildLeanNote(), labels: [labelId] };
+    const populated = buildLeanNote({ _id: created._id, labels: [{ _id: labelId, name: 'Work' }] });
+    model.findOne.onFirstCall().returns(fakeQuery(null));
+    model.findOne.onSecondCall().returns(fakeQuery(populated));
+    model.create.resolves({ toObject: () => created });
+
+    const record = await repo.create(userId, {
+      title: 'T',
+      content: '',
+      contentText: '',
+      labels: [labelId.toString()],
+    });
+
+    expect(model.findOne.secondCall.args[0]).to.deep.equal({
+      _id: created._id.toString(),
+      user: userId,
+    });
+    expect(record.labels).to.deep.equal([{ id: labelId.toString(), name: 'Work' }]);
   });
 
   it('create() starts at position 0 for the user’s first note', async () => {
@@ -272,6 +310,38 @@ describe('note repository', () => {
     expect(record?.isPinned).to.equal(true);
   });
 
+  it('setLabelsForUser() replaces the labels of a note outside the trash, not an edit', async () => {
+    const { model, repo } = setup();
+    const lean = buildLeanNote();
+    model.findOneAndUpdate.returns(fakeQuery(lean));
+    const id = lean._id.toString();
+    const labelIds = [newId(), newId()];
+
+    expect((await repo.setLabelsForUser(id, userId, labelIds))?.id).to.equal(id);
+    expect(model.findOneAndUpdate).to.have.been.calledOnceWithExactly(
+      { _id: id, user: userId, trashedAt: null },
+      { $set: { labels: labelIds } },
+      { returnDocument: 'after', runValidators: true, timestamps: false },
+    );
+  });
+
+  it('removeLabelFromAll() pulls the label from the owner’s notes only', async () => {
+    const { model, repo } = setup();
+    const labelId = newId();
+    model.updateMany.returns({ exec: sinon.stub().resolves({ modifiedCount: 3 }) });
+
+    expect(await repo.removeLabelFromAll(userId, labelId)).to.equal(3);
+    expect(model.updateMany).to.have.been.calledOnceWithExactly(
+      { user: userId, labels: labelId },
+      { $pull: { labels: labelId } },
+      { timestamps: false },
+    );
+
+    expect(await repo.removeLabelFromAll(userId, 'nope')).to.equal(0);
+    expect(await repo.removeLabelFromAll('nope', labelId)).to.equal(0);
+    expect(model.updateMany).to.have.been.calledOnce;
+  });
+
   it('restoreForUser() only takes notes out of the trash', async () => {
     const { model, repo } = setup();
     const lean = buildLeanNote();
@@ -352,7 +422,7 @@ describe('note repository', () => {
     expect(pipeline[0]?.$match.user.toString()).to.equal(userId);
 
     model.aggregate.returns({ exec: sinon.stub().resolves([]) });
-    expect(await repo.getStatsForUser(userId)).to.include({ total: 0, labels: 0, trashed: 0 });
+    expect(await repo.getStatsForUser(userId)).to.include({ total: 0, trashed: 0 });
     model.aggregate.resetHistory();
     expect(await repo.getStatsForUser('nope')).to.include({ total: 0 });
     expect(model.aggregate).to.not.have.been.called;
