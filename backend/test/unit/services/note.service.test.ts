@@ -14,9 +14,11 @@ function setup(): {
     | 'restoreForUser'
     | 'deleteTrashedForUser'
     | 'deleteAllTrashedByUser'
-    | 'reorderForUser',
+    | 'reorderForUser'
+    | 'setLabelsForUser',
     sinon.SinonStub
   >;
+  labels: { countOwnedByUser: sinon.SinonStub };
   service: ReturnType<typeof createNoteService>;
 } {
   const notes = {
@@ -30,10 +32,13 @@ function setup(): {
     deleteAllTrashedByUser: sinon.stub(),
     deleteTrashedBefore: sinon.stub(),
     reorderForUser: sinon.stub(),
+    setLabelsForUser: sinon.stub(),
+    removeLabelFromAll: sinon.stub(),
     deleteAllByUser: sinon.stub(),
     getStatsForUser: sinon.stub(),
   };
-  return { notes, service: createNoteService({ notes, trashRetentionDays: 30 }) };
+  const labels = { countOwnedByUser: sinon.stub() };
+  return { notes, labels, service: createNoteService({ notes, labels, trashRetentionDays: 30 }) };
 }
 
 /** The error a promise rejects with. */
@@ -100,6 +105,32 @@ describe('note service', () => {
       content: '<p>Safe x</p>',
       contentText: 'Safe x',
     });
+  });
+
+  it('create() with labels checks they are the user’s, then stores them', async () => {
+    const { notes, labels, service } = setup();
+    notes.create.resolves(buildNoteRecord());
+    const [a, b] = [newId(), newId()];
+    labels.countOwnedByUser.resolves(2);
+
+    await service.create(userId, { title: 'T', content: '', labelIds: [a, b] });
+
+    expect(labels.countOwnedByUser).to.have.been.calledOnceWithExactly(userId, [a, b]);
+    expect(notes.create.firstCall.args[1]).to.include({ title: 'T' });
+    expect(notes.create.firstCall.args[1]).to.deep.include({ labels: [a, b] });
+  });
+
+  it('create() refuses labels that are not the user’s (404, nothing created)', async () => {
+    const { notes, labels, service } = setup();
+    labels.countOwnedByUser.resolves(1);
+
+    const err = await failure(
+      service.create(userId, { title: 'T', content: '', labelIds: [newId(), newId()] }),
+    );
+
+    expect(err).to.be.instanceOf(NotFoundError);
+    expect(err).to.include({ code: 'LABEL_NOT_FOUND' });
+    expect(notes.create).to.not.have.been.called;
   });
 
   it('create() accepts a title without content, and content without a title', async () => {
@@ -383,7 +414,7 @@ describe('note service', () => {
       color: 'teal',
       type: 'checklist',
       checklist: [{ id: 'i1', text: 'step', isChecked: true, position: 2 }],
-      labels: ['l1'],
+      labels: [{ id: 'l1', name: 'Work' }],
       isPinned: true,
       isArchived: true,
     });
@@ -400,6 +431,47 @@ describe('note service', () => {
       type: 'checklist',
       checklist: [{ text: 'step', isChecked: true, position: 2 }],
       labels: ['l1'],
+    });
+  });
+
+  it('setLabels() checks the labels, then replaces the note’s labels', async () => {
+    const { notes, labels, service } = setup();
+    const note = buildNoteRecord({ labels: [{ id: 'l1', name: 'Work' }] });
+    labels.countOwnedByUser.resolves(1);
+    notes.setLabelsForUser.resolves(note);
+
+    expect(await service.setLabels(userId, noteId, ['l1'])).to.equal(note);
+    expect(notes.setLabelsForUser).to.have.been.calledOnceWithExactly(noteId, userId, ['l1']);
+  });
+
+  it('setLabels() with no labels clears them without asking about labels', async () => {
+    const { notes, labels, service } = setup();
+    notes.setLabelsForUser.resolves(buildNoteRecord());
+
+    await service.setLabels(userId, noteId, []);
+
+    expect(labels.countOwnedByUser).to.not.have.been.called;
+    expect(notes.setLabelsForUser).to.have.been.calledOnceWithExactly(noteId, userId, []);
+  });
+
+  it('setLabels() answers 404 for another user’s label, a missing note, and 409 in the trash', async () => {
+    const { notes, labels, service } = setup();
+    labels.countOwnedByUser.resolves(0);
+    expect(await failure(service.setLabels(userId, noteId, [newId()]))).to.include({
+      code: 'LABEL_NOT_FOUND',
+    });
+    expect(notes.setLabelsForUser).to.not.have.been.called;
+
+    labels.countOwnedByUser.resolves(1);
+    notes.setLabelsForUser.resolves(null);
+    notes.findByIdForUser.resolves(null);
+    expect(await failure(service.setLabels(userId, noteId, [newId()]))).to.include({
+      code: 'NOTE_NOT_FOUND',
+    });
+
+    notes.findByIdForUser.resolves(buildNoteRecord({ trashedAt: new Date() }));
+    expect(await failure(service.setLabels(userId, noteId, [newId()]))).to.include({
+      code: 'NOTE_IN_TRASH',
     });
   });
 

@@ -20,6 +20,7 @@ function setup(): {
     | 'update'
     | 'copy'
     | 'reorder'
+    | 'setLabels'
     | 'setPinned'
     | 'archive'
     | 'unarchive'
@@ -37,6 +38,7 @@ function setup(): {
     update: sinon.stub(),
     copy: sinon.stub(),
     reorder: sinon.stub(),
+    setLabels: sinon.stub(),
     setPinned: sinon.stub(),
     archive: sinon.stub(),
     unarchive: sinon.stub(),
@@ -262,6 +264,33 @@ describe('note controller', () => {
     expect(req.log.info).to.have.been.calledOnceWithExactly(
       { userId: user.id, noteId: copied.id, sourceNoteId: note.id, action: 'copy' },
       'note.copied',
+    );
+  });
+
+  it('setLabels: answers the note and logs how many labels it has, not their names', async () => {
+    const { controller, noteService } = setup();
+    const labelled = buildNoteRecord({ labels: [{ id: newId(), name: 'Secret project' }] });
+    noteService.setLabels.resolves(labelled);
+    const labelIds = [labelled.labels[0]!.id];
+
+    const { req, res } = await run(controller.setLabels, {
+      method: 'PUT',
+      params: { id: labelled.id },
+      body: { labelIds },
+    });
+
+    expect(noteService.setLabels).to.have.been.calledOnceWithExactly(
+      user.id,
+      labelled.id,
+      labelIds,
+    );
+    expect(res.json).to.have.been.calledOnceWithExactly({
+      success: true,
+      data: { note: labelled },
+    });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: labelled.id, count: 1, action: 'set_labels' },
+      'note.labels_set',
     );
   });
 

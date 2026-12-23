@@ -2,10 +2,11 @@ import { expect } from 'chai';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { Label } from '../../src/models/label.model';
 import { Note } from '../../src/models/note.model';
 import { User } from '../../src/models/user.model';
 import type { ApiErrorBody, ApiSuccess } from '../../src/types/api';
-import type { NoteStats } from '../../src/types/note';
+import type { UserStats } from '../../src/types/note';
 import type { PublicUser } from '../../src/types/user';
 import { buildRegisterInput } from '../helpers/factories';
 import { useMemoryDb } from '../helpers/memoryDb';
@@ -63,14 +64,14 @@ describe('Users API (integration)', () => {
     expect(errorOf(bad).details[0]?.field).to.equal('name');
   });
 
-  it('counts only the user’s own notes, keeping trashed ones apart', async () => {
+  it('counts only the user’s own notes and labels, keeping trashed notes apart', async () => {
     const { agent, id } = await signUp();
     const other = await signUp();
     const [work, home, old] = [new Types.ObjectId(), new Types.ObjectId(), new Types.ObjectId()];
     const now = new Date();
 
     const empty = await agent.get('/api/users/me/stats').expect(200);
-    expect((empty.body as ApiSuccess<{ stats: NoteStats }>).data.stats).to.deep.equal({
+    expect((empty.body as ApiSuccess<{ stats: UserStats }>).data.stats).to.deep.equal({
       total: 0,
       pinned: 0,
       archived: 0,
@@ -80,6 +81,11 @@ describe('Users API (integration)', () => {
       checklists: 0,
     });
 
+    await Label.create([
+      { user: id, name: 'Work' },
+      { user: id, name: 'Home' },
+      { user: other.id, name: 'Theirs' },
+    ]);
     await Note.create([
       { user: id, isPinned: true, labels: [work, home] },
       { user: id, isArchived: true, labels: [work], reminderAt: now },
@@ -89,7 +95,7 @@ describe('Users API (integration)', () => {
     ]);
 
     const res = await agent.get('/api/users/me/stats').expect(200);
-    expect((res.body as ApiSuccess<{ stats: NoteStats }>).data.stats).to.deep.equal({
+    expect((res.body as ApiSuccess<{ stats: UserStats }>).data.stats).to.deep.equal({
       total: 3,
       pinned: 1,
       archived: 1,
@@ -124,11 +130,13 @@ describe('Users API (integration)', () => {
     await request(app).post('/api/auth/login').send({ email, password: 'brand-new-1' }).expect(200);
   });
 
-  it('deletes the account and its notes, and nobody else’s', async () => {
+  it('deletes the account with its notes and labels, and nobody else’s', async () => {
     const { agent, id, email, password } = await signUp();
     const other = await signUp();
     await agent.post('/api/notes').send({ title: 'Mine' }).expect(201);
+    await agent.post('/api/labels').send({ name: 'Mine' }).expect(201);
     await other.agent.post('/api/notes').send({ title: 'Theirs' }).expect(201);
+    await other.agent.post('/api/labels').send({ name: 'Theirs' }).expect(201);
 
     await agent.delete('/api/users/me').send({ password: 'wrong-pass1' }).expect(400);
     expect(await Note.countDocuments({ user: id })).to.equal(1);
@@ -138,6 +146,8 @@ describe('Users API (integration)', () => {
     expect(await User.countDocuments({ _id: id })).to.equal(0);
     expect(await Note.countDocuments({ user: id })).to.equal(0);
     expect(await Note.countDocuments({ user: other.id })).to.equal(1);
+    expect(await Label.countDocuments({ user: id })).to.equal(0);
+    expect(await Label.countDocuments({ user: other.id })).to.equal(1);
     await agent.get('/api/auth/me').expect(401);
     await request(app).post('/api/auth/login').send({ email, password }).expect(401);
   });

@@ -1,7 +1,7 @@
 import type { Request, RequestHandler, Response } from 'express';
 import type { UserService } from '../services/user.service';
 import type { ApiSuccess } from '../types/api';
-import type { NoteStats } from '../types/note';
+import type { UserStats } from '../types/note';
 import type { PublicUser } from '../types/user';
 import { BadRequestError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -62,7 +62,7 @@ export function createUserController({ userService, cookie }: UserControllerDeps
       },
     ),
 
-    getStats: asyncHandler(async (req, res: Response<ApiSuccess<{ stats: NoteStats }>>) => {
+    getStats: asyncHandler(async (req, res: Response<ApiSuccess<{ stats: UserStats }>>) => {
       const userId = currentUserId(req);
       const stats = await userService.getStats(userId);
       req.log.info({ userId, action: 'view_stats' }, 'user.stats_viewed');

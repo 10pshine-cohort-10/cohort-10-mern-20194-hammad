@@ -1,4 +1,5 @@
 import { MAX_TITLE_LENGTH } from '../models/note.model';
+import type { LabelRepository } from '../repositories/label.repository';
 import type {
   NoteContentData,
   NotePosition,
@@ -15,12 +16,14 @@ import type { CreateNoteBody, ListNotesQuery, UpdateNoteBody } from '../validato
 export interface NoteService {
   list(userId: string, query: ListNotesQuery): Promise<Page<NoteView>>;
   get(userId: string, noteId: string): Promise<NoteView>;
-  create(userId: string, input: CreateNoteBody): Promise<NoteRecord>;
+  create(userId: string, input: NewNoteInput): Promise<NoteRecord>;
   update(userId: string, noteId: string, input: UpdateNoteBody): Promise<NoteRecord>;
   /** A new note with the same content, colour, type, checklist and labels, first in order. */
   copy(userId: string, noteId: string): Promise<NoteRecord>;
   /** Saves a new manual order; every note must be the user's. */
   reorder(userId: string, items: NotePosition[]): Promise<void>;
+  /** Replaces a note's labels; every label must be the user's. */
+  setLabels(userId: string, noteId: string, labelIds: string[]): Promise<NoteRecord>;
   /** Pinning an archived note also takes it out of the archive. */
   setPinned(userId: string, noteId: string, isPinned: boolean): Promise<NoteRecord>;
   /** Archiving also unpins. */
@@ -36,8 +39,12 @@ export interface NoteService {
   emptyTrash(userId: string): Promise<number>;
 }
 
+/** A new note; labelIds (default none) must be the user's labels. */
+export type NewNoteInput = Omit<CreateNoteBody, 'labelIds'> & { labelIds?: string[] };
+
 export interface NoteServiceDeps {
   notes: NoteRepository;
+  labels: Pick<LabelRepository, 'countOwnedByUser'>;
   trashRetentionDays: number;
 }
 
@@ -52,6 +59,13 @@ function noteInTrash(): ConflictError {
 
 function noteNotInTrash(): ConflictError {
   return new ConflictError('This note is not in the trash', 'NOTE_NOT_IN_TRASH');
+}
+
+/** Like noteNotFound: a label that doesn't exist and someone else's look the same. */
+function labelsNotFound(): NotFoundError {
+  return new NotFoundError('Some of these labels were not found', 'LABEL_NOT_FOUND', [
+    { field: 'labelIds', location: 'body', message: 'Some of these labels were not found' },
+  ]);
 }
 
 function emptyNote(): BadRequestError {
@@ -78,7 +92,11 @@ function isEmpty(title: string, contentText: string): boolean {
   return title.trim() === '' && contentText.trim() === '';
 }
 
-export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps): NoteService {
+export function createNoteService({
+  notes,
+  labels,
+  trashRetentionDays,
+}: NoteServiceDeps): NoteService {
   function withPurgeCountdown(note: NoteRecord): NoteView {
     if (!note.trashedAt) return note;
     const msLeft = note.trashedAt.getTime() + trashRetentionDays * MS_PER_DAY - Date.now();
@@ -90,6 +108,13 @@ export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps
     const note = await notes.findByIdForUser(noteId, userId);
     if (!note) return noteNotFound();
     return note.trashedAt ? noteInTrash() : noteNotInTrash();
+  }
+
+  /** Every id must be one of the user's labels. */
+  async function checkLabels(userId: string, labelIds: string[]): Promise<void> {
+    if (labelIds.length === 0) return;
+    const owned = await labels.countOwnedByUser(userId, labelIds);
+    if (owned !== new Set(labelIds).size) throw labelsNotFound();
   }
 
   async function setState(
@@ -114,10 +139,15 @@ export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps
       return withPurgeCountdown(note);
     },
 
-    async create(userId, { title, content }) {
+    async create(userId, { title, content, labelIds = [] }) {
       const prepared = prepareContent(content);
       if (isEmpty(title, prepared.contentText)) throw emptyNote();
-      return notes.create(userId, { title, ...prepared });
+      await checkLabels(userId, labelIds);
+      return notes.create(userId, {
+        title,
+        ...prepared,
+        ...(labelIds.length > 0 && { labels: labelIds }),
+      });
     },
 
     async update(userId, noteId, { title, content, color }) {
@@ -160,8 +190,15 @@ export function createNoteService({ notes, trashRetentionDays }: NoteServiceDeps
           isChecked,
           position,
         })),
-        labels: source.labels,
+        labels: source.labels.map((label) => label.id),
       });
+    },
+
+    async setLabels(userId, noteId, labelIds) {
+      await checkLabels(userId, labelIds);
+      const note = await notes.setLabelsForUser(noteId, userId, labelIds);
+      if (!note) throw await explainMiss(userId, noteId);
+      return note;
     },
 
     async reorder(userId, items) {

@@ -26,11 +26,12 @@ export function NoteEditorRoute(): ReactElement | null {
   const [fetched, setFetched] = useState<Note | null>(null);
 
   const loaded = id ? notes.find((note) => note.id === id) : undefined;
-  // A note that was in the list and left it (archived or trashed from the editor) is closing:
-  // don't fetch it again.
-  const [shownId, setShownId] = useState<string | null>(null);
-  if (loaded && shownId !== id) setShownId(loaded.id);
-  const movedAway = Boolean(id) && !loaded && shownId === id;
+  // A note that was in the list and left it: archived or trashed from the editor (which closes
+  // first), or one that lost the label of the label page it is open on. Don't fetch it again;
+  // keep showing its last copy, so the editor stays open with its unsaved changes.
+  const [lastLoaded, setLastLoaded] = useState<Note | null>(null);
+  if (loaded && lastLoaded !== loaded) setLastLoaded(loaded);
+  const movedAway = Boolean(id) && !loaded && lastLoaded?.id === id;
   const close = (): void => {
     void navigate({ pathname: listPath, search });
   };
@@ -66,9 +67,8 @@ export function NoteEditorRoute(): ReactElement | null {
   }, [needsFetch, id, navigate, listPath, search, toast]);
 
   if (!id) return <NoteEditorModal key="new" note={null} onClose={close} />;
-  if (movedAway) return null;
 
-  const note = loaded ?? (fetched?.id === id ? fetched : null);
+  const note = loaded ?? (fetched?.id === id ? fetched : null) ?? (movedAway ? lastLoaded : null);
   if (!note) {
     return (
       <Modal open onClose={close} title="Opening note" hideTitle size="sm">
@@ -81,11 +81,14 @@ export function NoteEditorRoute(): ReactElement | null {
       key={note.id}
       note={note}
       onClose={close}
-      // A fetched note isn't in the list, so the list's update doesn't reach it: keep the
-      // saved copy here (a new colour shows at once).
-      onNoteChange={(saved) =>
-        setFetched((current) => (current?.id === saved.id ? saved : current))
-      }
+      // A note that isn't in the list doesn't get the list's updates: keep the saved copy
+      // here (a new colour or label shows at once).
+      onNoteChange={(saved) => {
+        const keep = (current: Note | null): Note | null =>
+          current?.id === saved.id ? saved : current;
+        setFetched(keep);
+        setLastLoaded(keep);
+      }}
     />
   );
 }

@@ -102,6 +102,13 @@ describe('Make a copy', () => {
 
     await user.click(screen.getByRole('button', { name: 'More actions: Recipe' }));
     const menu = screen.getByRole('menu', { name: 'More actions' });
+    // The first item has focus; the arrow keys move between them.
+    expect(within(menu).getByRole('menuitem', { name: 'Add label' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Add label' })).toHaveFocus();
+    await user.keyboard('{End}');
     expect(within(menu).getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
     await user.click(within(menu).getByRole('menuitem', { name: 'Make a copy' }));
 

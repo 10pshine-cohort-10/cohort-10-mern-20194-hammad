@@ -13,6 +13,7 @@ function setup(): {
     sinon.SinonStub
   >;
   notes: { getStatsForUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
+  labels: { countByUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
   passwords: { hash: sinon.SinonStub; compare: sinon.SinonStub };
   tokens: { sign: sinon.SinonStub };
 } {
@@ -24,13 +25,17 @@ function setup(): {
     deleteById: sinon.stub().resolves(true),
   };
   const notes = { getStatsForUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(5) };
+  const labels = {
+    countByUser: sinon.stub().resolves(0),
+    deleteAllByUser: sinon.stub().resolves(2),
+  };
   const passwords = {
     hash: sinon.stub().resolves('new-hash'),
     compare: sinon.stub().resolves(true),
   };
   const tokens = { sign: sinon.stub().returns('new-jwt') };
-  const service = createUserService({ users, notes, passwords, tokens });
-  return { service, users, notes, passwords, tokens };
+  const service = createUserService({ users, notes, labels, passwords, tokens });
+  return { service, users, notes, labels, passwords, tokens };
 }
 
 describe('user service', () => {
@@ -48,12 +53,13 @@ describe('user service', () => {
     expect(users.updateById).to.have.been.calledOnceWithExactly(user.id, { name: 'Grace' });
   });
 
-  it('getStats asks for that user’s counts', async () => {
-    const { service, notes } = setup();
-    const stats = { total: 2 };
-    notes.getStatsForUser.resolves(stats);
-    expect(await service.getStats(user.id)).to.equal(stats);
+  it('getStats combines that user’s note counts with how many labels they have', async () => {
+    const { service, notes, labels } = setup();
+    notes.getStatsForUser.resolves({ total: 2, pinned: 1 });
+    labels.countByUser.resolves(3);
+    expect(await service.getStats(user.id)).to.deep.equal({ total: 2, pinned: 1, labels: 3 });
     expect(notes.getStatsForUser).to.have.been.calledOnceWithExactly(user.id);
+    expect(labels.countByUser).to.have.been.calledOnceWithExactly(user.id);
   });
 
   it('changePassword stores the new hash and signs a token with the new version', async () => {
@@ -91,14 +97,16 @@ describe('user service', () => {
     expect(notes.deleteAllByUser).to.not.have.been.called;
   });
 
-  it('deleteAccount deletes the notes first, then the user', async () => {
-    const { service, users, notes } = setup();
+  it('deleteAccount deletes the notes and labels first, then the user', async () => {
+    const { service, users, notes, labels } = setup();
 
     expect(await service.deleteAccount(user.id, { password: 'old-pass1' })).to.equal(5);
 
     expect(notes.deleteAllByUser).to.have.been.calledOnceWithExactly(user.id);
+    expect(labels.deleteAllByUser).to.have.been.calledOnceWithExactly(user.id);
     expect(users.deleteById).to.have.been.calledOnceWithExactly(user.id);
     expect(notes.deleteAllByUser).to.have.been.calledBefore(users.deleteById);
+    expect(labels.deleteAllByUser).to.have.been.calledBefore(users.deleteById);
   });
 
   it('keeps the account when deleting its notes fails', async () => {

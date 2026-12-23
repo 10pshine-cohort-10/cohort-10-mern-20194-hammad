@@ -1,3 +1,4 @@
+import type { LabelRepository } from '../repositories/label.repository';
 import type { NoteRepository } from '../repositories/note.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import type { NoteService } from '../services/note.service';
@@ -13,7 +14,14 @@ export const DEMO_USER = {
  * The demo notes, newest first (the dashboard shows the most recently updated first). They
  * show off the editor: headings, marks, lists, quotes, code and links.
  */
-export const DEMO_NOTES: { title: string; content: string }[] = [
+/** The demo labels; DEMO_NOTES refer to them by name. */
+export const DEMO_LABELS = ['Personal', 'Work'] as const;
+
+export const DEMO_NOTES: {
+  title: string;
+  content: string;
+  labels?: (typeof DEMO_LABELS)[number][];
+}[] = [
   {
     title: 'Welcome to Inkwell ✍️',
     content:
@@ -26,6 +34,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Sprint 3 planning',
+    labels: ['Work'],
     content:
       '<h2>Goals</h2><ol><li><p>Ship the notes dashboard</p></li><li><p>Rich-text editor with ' +
       'save and cancel</p></li><li><p>Demo to mentors on Friday</p></li></ol>' +
@@ -34,6 +43,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Groceries',
+    labels: ['Personal'],
     content:
       '<ul><li><p>Milk and eggs</p></li><li><p>Basmati rice (5 kg)</p></li><li><p>Tomatoes, ' +
       'onions, ginger, garlic</p></li><li><p>Green tea</p></li><li><p>Something sweet 🍫</p></li></ul>',
@@ -47,6 +57,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Useful git commands',
+    labels: ['Work'],
     content:
       '<p>Start a step from an up-to-date main:</p>' +
       '<pre><code>git checkout main\ngit pull\ngit checkout -b feat/my-step</code></pre>' +
@@ -55,6 +66,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Interview prep',
+    labels: ['Work'],
     content:
       '<h3>Explain clearly</h3><ul><li><p>Why repositories are the only layer that touches ' +
       'Mongoose</p></li><li><p>How the httpOnly cookie protects the session</p></li>' +
@@ -62,6 +74,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Weekend trip ideas',
+    labels: ['Personal'],
     content:
       '<ol><li><p><strong>Murree</strong>: cool weather, Mall Road</p></li><li><p><strong>Naran' +
       '</strong>: Saif-ul-Malook lake (check the roads first)</p></li><li><p><strong>Lahore' +
@@ -69,6 +82,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
   },
   {
     title: 'Meeting notes: mentor sync',
+    labels: ['Work'],
     content:
       '<p><strong>Feedback</strong></p><ul><li><p>Keep PRs small: one step, one PR</p></li>' +
       '<li><p>Show the Pino logs and the error format in the demo</p></li><li><p>Aim for 80% ' +
@@ -92,6 +106,7 @@ export const DEMO_NOTES: { title: string; content: string }[] = [
 export interface SeedDeps {
   users: Pick<UserRepository, 'findByEmail' | 'create' | 'setPasswordHash'>;
   notes: Pick<NoteRepository, 'deleteAllByUser'>;
+  labels: Pick<LabelRepository, 'deleteAllByUser' | 'create'>;
   noteService: Pick<NoteService, 'create'>;
   passwords: Pick<PasswordHasher, 'hash'>;
 }
@@ -101,6 +116,7 @@ export interface SeedResult {
   createdUser: boolean;
   removedNotes: number;
   createdNotes: number;
+  createdLabels: number;
 }
 
 /**
@@ -110,6 +126,7 @@ export interface SeedResult {
 export async function seedDemoData({
   users,
   notes,
+  labels,
   noteService,
   passwords,
 }: SeedDeps): Promise<SeedResult> {
@@ -130,11 +147,25 @@ export async function seedDemoData({
   }
 
   const removedNotes = await notes.deleteAllByUser(userId);
-
-  // Oldest first, so the first note in DEMO_NOTES ends up the most recently updated.
-  for (const note of [...DEMO_NOTES].reverse()) {
-    await noteService.create(userId, note);
+  await labels.deleteAllByUser(userId);
+  const labelIds = new Map<string, string>();
+  for (const name of DEMO_LABELS) {
+    labelIds.set(name, (await labels.create(userId, name)).id);
   }
 
-  return { userId, createdUser: !existing, removedNotes, createdNotes: DEMO_NOTES.length };
+  // Oldest first, so the first note in DEMO_NOTES ends up the most recently updated.
+  for (const { labels: names = [], ...note } of [...DEMO_NOTES].reverse()) {
+    await noteService.create(userId, {
+      ...note,
+      labelIds: names.flatMap((name) => labelIds.get(name) ?? []),
+    });
+  }
+
+  return {
+    userId,
+    createdUser: !existing,
+    removedNotes,
+    createdNotes: DEMO_NOTES.length,
+    createdLabels: DEMO_LABELS.length,
+  };
 }

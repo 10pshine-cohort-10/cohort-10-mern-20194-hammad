@@ -75,6 +75,12 @@ export interface Attachment {
   sizeBytes: number;
 }
 
+/** A label (backend/src/types/label.ts): on its own, and inside a note. */
+export interface Label {
+  id: string;
+  name: string;
+}
+
 /** A note as the API sends it (backend/src/types/note.ts). Dates are ISO strings. */
 export interface Note {
   id: string;
@@ -86,7 +92,8 @@ export interface Note {
   checklist: ChecklistItem[];
   /** A palette key; styles/variables.css maps it to a light and a dark colour. */
   color: NoteColor;
-  labels: string[];
+  /** Sorted by name. */
+  labels: Label[];
   isPinned: boolean;
   isArchived: boolean;
   trashedAt: string | null;

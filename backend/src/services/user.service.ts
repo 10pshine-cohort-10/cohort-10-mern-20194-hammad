@@ -1,6 +1,7 @@
+import type { LabelRepository } from '../repositories/label.repository';
 import type { NoteRepository } from '../repositories/note.repository';
 import type { UserRepository } from '../repositories/user.repository';
-import type { NoteStats } from '../types/note';
+import type { UserStats } from '../types/note';
 import { toPublicUser, type PublicUser } from '../types/user';
 import { BadRequestError } from '../utils/AppError';
 import type { TokenService } from '../utils/jwt';
@@ -15,7 +16,7 @@ import { accountGoneError, type AuthResult } from './auth.service';
 export interface UserService {
   getProfile(userId: string): Promise<PublicUser>;
   updateProfile(userId: string, input: UpdateProfileBody): Promise<PublicUser>;
-  getStats(userId: string): Promise<NoteStats>;
+  getStats(userId: string): Promise<UserStats>;
   /** Ends every session of the user; the returned token starts a new one for this client. */
   changePassword(userId: string, input: ChangePasswordBody): Promise<AuthResult>;
   /** Deletes the account and everything it owns. Returns how many notes were deleted. */
@@ -28,6 +29,7 @@ export interface UserServiceDeps {
     'findById' | 'findByIdWithPassword' | 'updateById' | 'changePassword' | 'deleteById'
   >;
   notes: Pick<NoteRepository, 'getStatsForUser' | 'deleteAllByUser'>;
+  labels: Pick<LabelRepository, 'countByUser' | 'deleteAllByUser'>;
   passwords: PasswordHasher;
   tokens: Pick<TokenService, 'sign'>;
 }
@@ -45,6 +47,7 @@ function wrongPasswordError(field: 'currentPassword' | 'password'): BadRequestEr
 export function createUserService({
   users,
   notes,
+  labels,
   passwords,
   tokens,
 }: UserServiceDeps): UserService {
@@ -71,7 +74,13 @@ export function createUserService({
       return toPublicUser(user);
     },
 
-    getStats: (userId) => notes.getStatsForUser(userId),
+    async getStats(userId) {
+      const [noteStats, labelCount] = await Promise.all([
+        notes.getStatsForUser(userId),
+        labels.countByUser(userId),
+      ]);
+      return { ...noteStats, labels: labelCount };
+    },
 
     async changePassword(userId, { currentPassword, newPassword }) {
       await checkPassword(userId, currentPassword, 'currentPassword');
@@ -86,8 +95,9 @@ export function createUserService({
     async deleteAccount(userId, { password }) {
       await checkPassword(userId, password, 'password');
       // Notes first: if this fails halfway the account still exists, so the user can retry.
-      // Steps that add collections owned by a user (labels, email tokens) must delete them here.
+      // Steps that add collections owned by a user (email tokens) must delete them here.
       const deletedNotes = await notes.deleteAllByUser(userId);
+      await labels.deleteAllByUser(userId);
       await users.deleteById(userId);
       return deletedNotes;
     },

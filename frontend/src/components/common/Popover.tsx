@@ -17,9 +17,16 @@ type Props = {
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   children: ReactNode;
-  role?: 'menu' | 'group';
+  role?: 'menu' | 'group' | 'dialog';
   label: string;
+  /**
+   * Tab moves between the panel's own controls (a form inside it) instead of closing it.
+   * Without it, Tab closes the panel like Esc (a menu or a palette).
+   */
+  trapFocus?: boolean;
 };
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href]';
 
 const GAP = 6;
 
@@ -34,6 +41,7 @@ export function Popover({
   children,
   role = 'group',
   label,
+  trapFocus = false,
 }: Props): ReactElement | null {
   const panelRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -54,9 +62,10 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return undefined;
-    // The chosen option if there is one, else the first.
+    // A field marked data-autofocus, else the chosen option, else the first button.
     const panel = panelRef.current;
     (
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
       panel?.querySelector<HTMLElement>('[aria-checked="true"]') ??
       panel?.querySelector<HTMLElement>('button')
     )?.focus();
@@ -64,20 +73,40 @@ export function Popover({
       const target = event.target as Node;
       if (!panelRef.current?.contains(target) && !anchorRef.current?.contains(target)) onClose();
     };
-    const onViewportChange = (): void => onClose();
+    const onResize = (): void => onClose();
+    // The page scrolled away from the anchor; scrolling a list inside the panel is fine.
+    const onScroll = (event: Event): void => {
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      onClose();
+    };
     document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('resize', onViewportChange);
-    window.addEventListener('scroll', onViewportChange, true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('resize', onViewportChange);
-      window.removeEventListener('scroll', onViewportChange, true);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [open, anchorRef, onClose]);
 
   if (!open) return null;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    // The panel is outside a dialog's DOM: keep a dialog around it from handling these keys.
+    if (event.key === 'Tab' && trapFocus) {
+      event.stopPropagation();
+      const focusable = [...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
     if (event.key === 'Escape' || event.key === 'Tab') {
       if (event.key === 'Escape') event.preventDefault();
       event.stopPropagation();

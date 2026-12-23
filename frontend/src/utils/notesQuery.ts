@@ -23,10 +23,13 @@ export const MAX_SEARCH_LENGTH = 100;
 
 /**
  * What narrows and orders a list of notes. Kept in the URL (?q=&color=&type=&sort=&order=),
- * except the view, which comes from the page: /archive or /trash. No view means the dashboard.
+ * except the view and label, which come from the page: /archive, /trash or /labels/:id. No view
+ * means the dashboard.
  */
 export interface NotesQuery {
   view?: Exclude<NoteView, 'active'>;
+  /** A label's page: only its notes. */
+  label?: string;
   q?: string;
   color?: NoteColor;
   type?: NoteType;

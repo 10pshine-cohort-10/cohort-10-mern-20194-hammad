@@ -5,6 +5,7 @@ import type { NoteView, Page } from '../types/note';
 import { asyncHandler } from '../utils/asyncHandler';
 import { currentUserId } from '../utils/currentUserId';
 import type { IdParams } from '../validators/common.schemas';
+import type { SetNoteLabelsBody } from '../validators/label.schemas';
 import type {
   CreateNoteBody,
   ListNotesQuery,
@@ -24,6 +25,7 @@ export interface NoteController {
   update: RequestHandler<IdParams, unknown, UpdateNoteBody>;
   copy: RequestHandler<IdParams>;
   reorder: RequestHandler<object, unknown, ReorderNotesBody>;
+  setLabels: RequestHandler<IdParams, unknown, SetNoteLabelsBody>;
   pin: RequestHandler<IdParams, unknown, PinNoteBody>;
   archive: RequestHandler<IdParams>;
   unarchive: RequestHandler<IdParams>;
@@ -81,6 +83,18 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
           'notes.reordered',
         );
         res.json({ success: true, data: null });
+      },
+    ),
+
+    setLabels: asyncHandler<IdParams, unknown, SetNoteLabelsBody>(
+      async (req, res: NoteResponse) => {
+        const owner = currentUserId(req);
+        const note = await noteService.setLabels(owner, req.params.id, req.body.labelIds);
+        req.log.info(
+          { userId: owner, noteId: note.id, count: note.labels.length, action: 'set_labels' },
+          'note.labels_set',
+        );
+        res.json({ success: true, data: { note } });
       },
     ),
 

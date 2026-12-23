@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 17 of the [roadmap](ROADMAP.md)).
+to 18 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -36,7 +36,7 @@ to 17 of the [roadmap](ROADMAP.md)).
 2. On **Log in**, enter `demo@inkwell.dev` with a wrong password. Show the error message and
    the `user.login_failed` warning in the terminal (it logs only the email's domain).
 3. Log in with `demo@inkwell.dev` / `Demo1234`. The dashboard shows the 10 seeded notes, newest
-   first, with formatted previews.
+   first, with formatted previews, and the sidebar lists the **Personal** and **Work** labels.
 4. Reload the page: you stay logged in (the session is an httpOnly cookie, restored through
    `GET /api/auth/me`).
 
@@ -57,13 +57,17 @@ to 17 of the [roadmap](ROADMAP.md)).
    editor. Use **More actions → Make a copy** on a card; the copy appears first. Drag a card to
    a new place, reload, and show the order was kept (`notes.reordered` in the terminal). For
    keyboard users: Tab to a card's move handle, press `Space`, the arrow keys, then `Space`.
-7. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+7. Open **Work** in the sidebar: only the work notes show. On a card, open **More actions → Change
+   labels**, type `Urgent` and press `Enter`: the label is created and added (the chip appears).
+   Then **Edit labels** in the sidebar: rename `Urgent` to `Today` (the chips follow) and delete
+   it (the notes stay). Show `label.created` and `note.labels_set` in the terminal.
+8. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
    match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
    then open **Filter** and sort by title.
-8. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+9. Optional: narrow the window to show the sidebar turning into a drawer and the grid
    reflowing.
-9. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
-   the delete-account check. Don't change the demo password (`npm run seed` restores it).
+10. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+    the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)
 

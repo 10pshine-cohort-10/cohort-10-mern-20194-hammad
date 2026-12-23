@@ -1,12 +1,19 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { DEMO_NOTES, DEMO_USER, seedDemoData, type SeedDeps } from '../../../src/db/demoSeed';
+import {
+  DEMO_LABELS,
+  DEMO_NOTES,
+  DEMO_USER,
+  seedDemoData,
+  type SeedDeps,
+} from '../../../src/db/demoSeed';
 import { buildNoteRecord, buildUserRecord } from '../../helpers/factories';
 
 function fakeDeps(): {
   deps: SeedDeps;
   users: Record<'findByEmail' | 'create' | 'setPasswordHash', sinon.SinonStub>;
   notes: { deleteAllByUser: sinon.SinonStub };
+  labels: { deleteAllByUser: sinon.SinonStub; create: sinon.SinonStub };
   noteService: { create: sinon.SinonStub };
 } {
   const users = {
@@ -15,12 +22,19 @@ function fakeDeps(): {
     setPasswordHash: sinon.stub().resolves(true),
   };
   const notes = { deleteAllByUser: sinon.stub().resolves(0) };
+  const labels = {
+    deleteAllByUser: sinon.stub().resolves(0),
+    create: sinon
+      .stub()
+      .callsFake((_userId: string, name: string) => Promise.resolve({ id: `id-${name}`, name })),
+  };
   const noteService = { create: sinon.stub().resolves(buildNoteRecord()) };
   const passwords = { hash: sinon.stub().resolves('demo-hash') };
   return {
-    deps: { users, notes, noteService, passwords },
+    deps: { users, notes, labels, noteService, passwords },
     users,
     notes,
+    labels,
     noteService,
   };
 }
@@ -43,13 +57,32 @@ describe('seedDemoData', () => {
     expect(notes.deleteAllByUser).to.have.been.calledOnceWithExactly(user.id);
     expect(noteService.create.callCount).to.equal(DEMO_NOTES.length);
     // The first demo note is created last, so it is the most recently updated.
-    expect(noteService.create.lastCall.args).to.deep.equal([user.id, DEMO_NOTES[0]]);
+    expect(noteService.create.lastCall.args).to.deep.equal([
+      user.id,
+      { title: DEMO_NOTES[0]?.title, content: DEMO_NOTES[0]?.content, labelIds: [] },
+    ]);
     expect(result).to.deep.equal({
       userId: user.id,
       createdUser: true,
       removedNotes: 0,
       createdNotes: DEMO_NOTES.length,
+      createdLabels: DEMO_LABELS.length,
     });
+  });
+
+  it('replaces the demo labels and tags notes with their ids', async () => {
+    const { deps, users, labels, noteService } = fakeDeps();
+    users.findByEmail.resolves(null);
+    users.create.resolves(buildUserRecord());
+
+    await seedDemoData(deps);
+
+    expect(labels.deleteAllByUser).to.have.been.calledBefore(labels.create);
+    expect(labels.create.args.map((args) => args[1] as string)).to.deep.equal([...DEMO_LABELS]);
+    const groceries = noteService.create.args.find(
+      (args) => (args[1] as { title: string }).title === 'Groceries',
+    );
+    expect(groceries?.[1]).to.deep.include({ labelIds: ['id-Personal'] });
   });
 
   it('reuses an existing demo user, resets its password and replaces its notes', async () => {

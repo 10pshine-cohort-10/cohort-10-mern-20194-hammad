@@ -4,6 +4,7 @@ import type { Note } from '../../types/models';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
 import { sanitizePreviewHtml } from '../../utils/sanitizeHtml';
 import { HighlightText } from '../common/HighlightText';
+import { LabelChips } from './LabelChips';
 import styles from './NoteCard.module.css';
 import { NoteActions } from './NoteActions';
 
@@ -73,6 +74,11 @@ export const NoteCard = memo(function NoteCard({
         >
           {body}
         </Link>
+      )}
+      {note.labels.length > 0 && (
+        <div className={styles.labels}>
+          <LabelChips labels={note.labels} />
+        </div>
       )}
       <footer className={styles.footer}>
         {inTrash ? (

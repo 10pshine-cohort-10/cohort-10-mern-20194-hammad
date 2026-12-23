@@ -1,9 +1,10 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { useNotes } from '../../hooks/useNotes';
 import type { Note } from '../../types/models';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icon, type IconName } from '../common/Icon';
 import { ColorPicker } from './ColorPicker';
+import { LabelPicker } from './LabelPicker';
 import styles from './NoteActions.module.css';
 import { NoteMenu } from './NoteMenu';
 
@@ -53,6 +54,9 @@ export function NoteActions({
     deleteForever,
   } = useNotes();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  // The label picker opens from the "More" button.
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const name = note.title.trim() || 'Untitled note';
 
   const move = (action: (id: string) => Promise<void>) => async (): Promise<void> => {
@@ -133,7 +137,23 @@ export function NoteActions({
         <NoteMenu
           noteName={name}
           buttonClassName={styles.button}
-          items={[{ label: 'Make a copy', icon: 'copy', onSelect: () => void copyNote(note.id) }]}
+          buttonRef={menuButtonRef}
+          items={[
+            {
+              label: note.labels.length > 0 ? 'Change labels' : 'Add label',
+              icon: 'label',
+              onSelect: () => setLabelsOpen(true),
+            },
+            { label: 'Make a copy', icon: 'copy', onSelect: () => void copyNote(note.id) },
+          ]}
+        />
+      )}
+      {editable && labelsOpen && (
+        <LabelPicker
+          note={note}
+          anchorRef={menuButtonRef}
+          onClose={() => setLabelsOpen(false)}
+          onChanged={onChanged}
         />
       )}
 

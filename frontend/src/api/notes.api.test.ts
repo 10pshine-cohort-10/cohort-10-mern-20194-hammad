@@ -3,7 +3,7 @@ import { NOTES_PAGE_LIMIT, notesApi } from './notes.api';
 import { buildNote, pageOf } from '../test-utils/renderApp';
 
 jest.mock('./client', () => ({
-  api: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  api: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }));
 
 const mockedApi = jest.mocked(api);
@@ -51,6 +51,10 @@ describe('notesApi', () => {
   it('pin, archive, unarchive and restore PATCH the note and unwrap it', async () => {
     const note = buildNote();
     mockedApi.patch.mockResolvedValue({ note });
+
+    mockedApi.put.mockResolvedValue({ note });
+    await expect(notesApi.setLabels('n1', ['l1'])).resolves.toBe(note);
+    expect(mockedApi.put).toHaveBeenCalledWith('/notes/n1/labels', { labelIds: ['l1'] });
 
     await expect(notesApi.setPinned('n1', true)).resolves.toBe(note);
     expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/pin', { isPinned: true });

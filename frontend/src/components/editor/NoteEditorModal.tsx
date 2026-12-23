@@ -5,6 +5,7 @@ import type { Note } from '../../types/models';
 import { Button } from '../common/Button';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Modal } from '../common/Modal';
+import { LabelChips } from '../notes/LabelChips';
 import { NoteActions } from '../notes/NoteActions';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
@@ -14,7 +15,7 @@ type Props = {
   note: Note | null;
   /** Called after saving, or when the user leaves without saving. */
   onClose: () => void;
-  /** Gets the saved note after its colour or pin changes from the editor's actions. */
+  /** Gets the saved note after its colour, pin or labels change from the editor. */
   onNoteChange?: (note: Note) => void;
 };
 
@@ -26,7 +27,7 @@ const MAX_TITLE = 255;
  * user is asked whether to discard them.
  */
 export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactElement {
-  const { createNote, updateNote } = useNotes();
+  const { createNote, updateNote, setNoteLabels } = useNotes();
   const toast = useToast();
   const initialTitle = note?.title ?? '';
   const initialContent = note?.content ?? '';
@@ -82,6 +83,15 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     }
     onClose();
     return true;
+  };
+
+  const removeLabel = async (labelId: string): Promise<void> => {
+    if (!note) return;
+    const saved = await setNoteLabels(
+      note.id,
+      note.labels.filter((label) => label.id !== labelId),
+    );
+    if (saved) onNoteChange?.(saved);
   };
 
   const requestClose = (): void => {
@@ -158,6 +168,9 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
               if (note) editor.commands.focus('end');
             }}
           />
+          {note && (
+            <LabelChips labels={note.labels} onRemove={(label) => void removeLabel(label.id)} />
+          )}
         </div>
       </Modal>
 

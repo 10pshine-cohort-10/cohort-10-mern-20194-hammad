@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useNotes } from '../../hooks/useNotes';
 import { isNarrowed } from '../../utils/notesQuery';
-import { VIEW_PATHS, type NoteView } from '../../utils/noteViews';
+import { labelPath, VIEW_PATHS, type NoteView } from '../../utils/noteViews';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
 import { EmptyState } from './EmptyState';
@@ -12,6 +12,8 @@ import styles from './NotesList.module.css';
 
 type Props = {
   view: NoteView;
+  /** A label's page: its notes, opened at /labels/:id/notes/:noteId. */
+  label?: string;
   /** Shown when the view has no notes at all (not just none matching a search). */
   empty: { title: string; body: string; action?: ReactNode };
 };
@@ -20,7 +22,7 @@ type Props = {
  * The notes of one page, in every state: loading, error, empty, no results, and the grid with
  * "Load more". On the dashboard, pinned notes get their own section.
  */
-export function NotesList({ view, empty }: Props): ReactElement {
+export function NotesList({ view, label, empty }: Props): ReactElement {
   const {
     notes,
     total,
@@ -35,15 +37,16 @@ export function NotesList({ view, empty }: Props): ReactElement {
   } = useNotes();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const basePath = VIEW_PATHS[view];
+  const basePath = label ? labelPath(label) : VIEW_PATHS[view];
   // Just switched pages: the notes still belong to the last one.
-  const loading = status === 'loading' || (query.view ?? 'active') !== view;
+  const loading =
+    status === 'loading' || (query.view ?? 'active') !== view || query.label !== label;
   const narrowed = isNarrowed(query);
   const pinned = view === 'active' ? notes.filter((note) => note.isPinned) : [];
   const others = pinned.length > 0 ? notes.filter((note) => !note.isPinned) : notes;
   const gridProps = { basePath, search, highlight: query.q };
   // Drag-and-drop only where the notes are shown in their manual order, all of them.
-  const canReorder = view !== 'trash' && !narrowed && !query.sort && !query.order;
+  const canReorder = view !== 'trash' && !label && !narrowed && !query.sort && !query.order;
 
   const grid = (list: typeof notes, label: string, headingLevel: 2 | 3): ReactElement =>
     canReorder ? (
