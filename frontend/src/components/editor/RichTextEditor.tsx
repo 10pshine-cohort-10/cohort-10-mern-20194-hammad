@@ -77,11 +77,17 @@ export function RichTextEditor({
         return false;
       },
     },
-    onCreate: ({ editor: created }) => onReadyRef.current?.(created),
     onUpdate: ({ editor: updated }) => {
       onChangeRef.current(updated.isEmpty ? '' : updated.getHTML());
     },
   });
+
+  // After mounting, not in onCreate: focusing from there changes state (the toolbar's) before
+  // it has mounted, which React warns about. In development React runs effects twice, and the
+  // editor of the first run has been destroyed by then.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) onReadyRef.current?.(editor);
+  }, [editor]);
 
   return (
     <div className={styles.editor}>

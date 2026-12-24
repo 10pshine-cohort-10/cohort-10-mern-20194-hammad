@@ -47,9 +47,9 @@ from the start with a default, so no data migration is needed when those feature
 | `user`           | ObjectId → users | Required, indexed. The owner; every query filters on it                                                               |
 | `title`          | String           | Trimmed, at most 255 characters, default `''`                                                                         |
 | `content`        | String           | Sanitized HTML (`utils/sanitize.ts`), at most 100,000 chars                                                           |
-| `contentText`    | String           | Plain text of `content`, for search, previews and export                                                              |
-| `type`           | String           | `text` \| `checklist`, default `text` (checklists: step 19)                                                           |
-| `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }` (step 19)                                                                |
+| `contentText`    | String           | Plain text of `content`, or a checklist's items one per line; for search, previews and export                         |
+| `type`           | String           | `text` \| `checklist`, default `text`. A checklist keeps `content` empty; a text note keeps `checklist` empty         |
+| `checklist`      | Embedded array   | `{ _id, text (≤ 500), isChecked, position }`, at most 200 items, positions numbered 0, 1, 2… in order                 |
 | `color`          | String           | `default`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `brown` or `gray`; default `default` |
 | `labels`         | ObjectId[]       | References the user's `labels`, default `[]`; API responses fill in `{ id, name }`                                    |
 | `isPinned`       | Boolean          | Default `false` (step 15)                                                                                             |

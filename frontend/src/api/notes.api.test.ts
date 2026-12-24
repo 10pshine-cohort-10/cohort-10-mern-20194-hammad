@@ -56,6 +56,11 @@ describe('notesApi', () => {
     await expect(notesApi.setLabels('n1', ['l1'])).resolves.toBe(note);
     expect(mockedApi.put).toHaveBeenCalledWith('/notes/n1/labels', { labelIds: ['l1'] });
 
+    await expect(notesApi.setChecklistItem('n1', 'i 1', true)).resolves.toBe(note);
+    expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/checklist/i%201', {
+      isChecked: true,
+    });
+
     await expect(notesApi.setPinned('n1', true)).resolves.toBe(note);
     expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/pin', { isPinned: true });
     await expect(notesApi.archive('n1')).resolves.toBe(note);

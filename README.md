@@ -48,6 +48,12 @@ message, details }, requestId }`), field-level validation messages with zod, and
   label from the sidebar to see its notes; a note created there gets the label. **Edit labels**
   in the sidebar creates, renames and deletes them (deleting a label keeps the notes). Names are
   unique per user whatever their case, up to 50 characters, up to 100 labels.
+- **Checklist notes:** **Show checkboxes** in the editor turns a note into a checklist (each line
+  becomes an item) and **Hide checkboxes** turns it back. `Enter` adds an item, `Backspace` in
+  an empty item deletes it, the arrow keys move between items, ticked items move to a
+  **Completed** group you can fold away, and items can be dragged (or moved with the keyboard)
+  into a new order. Cards show the first items with checkboxes you can tick right there. Up to
+  200 items of up to 500 characters; search finds the items' text.
 
 Reminders and real-time sync come in later steps of the roadmap.
 
@@ -204,36 +210,37 @@ repositories`. Every success response is `{ success: true, data }`.
 
 ## API (so far)
 
-| Method | Path                       | Auth | What it does                                                            |
-| ------ | -------------------------- | ---- | ----------------------------------------------------------------------- |
-| GET    | `/api/health`              | No   | Server and database status                                              |
-| POST   | `/api/auth/register`       | No   | Create an account and start a session                                   |
-| POST   | `/api/auth/login`          | No   | Log in and start a session                                              |
-| POST   | `/api/auth/logout`         | Yes  | End the session                                                         |
-| GET    | `/api/auth/me`             | Yes  | The logged-in user                                                      |
-| GET    | `/api/notes`               | Yes  | Your notes, paged; search, filters and sorting below                    |
-| POST   | `/api/notes`               | Yes  | Create a note (`title`, `content` as HTML, optional `labelIds`)         |
-| GET    | `/api/notes/:id`           | Yes  | One of your notes                                                       |
-| PATCH  | `/api/notes/:id`           | Yes  | Update a note's title, content or `color`                               |
-| DELETE | `/api/notes/:id`           | Yes  | Move a note to the trash                                                |
-| PATCH  | `/api/notes/:id/pin`       | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
-| PATCH  | `/api/notes/:id/archive`   | Yes  | Archive a note (this unpins it)                                         |
-| PATCH  | `/api/notes/:id/unarchive` | Yes  | Take a note out of the archive                                          |
-| PATCH  | `/api/notes/:id/restore`   | Yes  | Take a note out of the trash, back where it was                         |
-| DELETE | `/api/notes/:id/permanent` | Yes  | Delete a note in the trash for good                                     |
-| DELETE | `/api/notes/trash`         | Yes  | Empty the trash; answers `deletedCount`                                 |
-| POST   | `/api/notes/:id/copy`      | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
-| PATCH  | `/api/notes/reorder`       | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
-| PUT    | `/api/notes/:id/labels`    | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
-| GET    | `/api/labels`              | Yes  | Your labels, sorted by name                                             |
-| POST   | `/api/labels`              | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
-| PATCH  | `/api/labels/:id`          | Yes  | Rename a label (`name`)                                                 |
-| DELETE | `/api/labels/:id`          | Yes  | Delete a label and take it off your notes; answers `notesUpdated`       |
-| GET    | `/api/users/me`            | Yes  | Your profile                                                            |
-| PATCH  | `/api/users/me`            | Yes  | Change your name                                                        |
-| DELETE | `/api/users/me`            | Yes  | Delete your account and notes (`password`)                              |
-| GET    | `/api/users/me/stats`      | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
-| PATCH  | `/api/users/me/password`   | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
+| Method | Path                               | Auth | What it does                                                            |
+| ------ | ---------------------------------- | ---- | ----------------------------------------------------------------------- |
+| GET    | `/api/health`                      | No   | Server and database status                                              |
+| POST   | `/api/auth/register`               | No   | Create an account and start a session                                   |
+| POST   | `/api/auth/login`                  | No   | Log in and start a session                                              |
+| POST   | `/api/auth/logout`                 | Yes  | End the session                                                         |
+| GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                      |
+| GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                    |
+| POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)  |
+| GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                       |
+| PATCH  | `/api/notes/:id`                   | Yes  | Update a note's title, content, `color`, `type` or `checklist`          |
+| DELETE | `/api/notes/:id`                   | Yes  | Move a note to the trash                                                |
+| PATCH  | `/api/notes/:id/pin`               | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
+| PATCH  | `/api/notes/:id/archive`           | Yes  | Archive a note (this unpins it)                                         |
+| PATCH  | `/api/notes/:id/unarchive`         | Yes  | Take a note out of the archive                                          |
+| PATCH  | `/api/notes/:id/restore`           | Yes  | Take a note out of the trash, back where it was                         |
+| DELETE | `/api/notes/:id/permanent`         | Yes  | Delete a note in the trash for good                                     |
+| DELETE | `/api/notes/trash`                 | Yes  | Empty the trash; answers `deletedCount`                                 |
+| POST   | `/api/notes/:id/copy`              | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
+| PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
+| PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
+| PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                   |
+| GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                             |
+| POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
+| PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                 |
+| DELETE | `/api/labels/:id`                  | Yes  | Delete a label and take it off your notes; answers `notesUpdated`       |
+| GET    | `/api/users/me`                    | Yes  | Your profile                                                            |
+| PATCH  | `/api/users/me`                    | Yes  | Change your name                                                        |
+| DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                              |
+| GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
+| PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
@@ -259,6 +266,13 @@ A note's `color` is one of `default`, `red`, `orange`, `yellow`, `green`, `teal`
 
 Notes list their `labels` as `{ id, name }`, sorted by name. A label id that isn't one of yours
 answers 404 `LABEL_NOT_FOUND`, and changing a note's labels doesn't change its `updatedAt`.
+
+A checklist note (`type: "checklist"`) sends its items as `checklist: [{ id?, text, isChecked }]`
+in order; an item without an `id` is new, blank items are dropped, and the server numbers the
+positions. Its `content` is empty and its `contentText` is the items' text, one per line, so
+search finds them. Changing `type` alone converts the note: each line of the text becomes an
+unticked item, or each item becomes a paragraph. An item that isn't in the note answers 404
+`CHECKLIST_ITEM_NOT_FOUND`.
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 18 of the [roadmap](ROADMAP.md)).
+to 19 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -61,12 +61,16 @@ to 18 of the [roadmap](ROADMAP.md)).
    labels**, type `Urgent` and press `Enter`: the label is created and added (the chip appears).
    Then **Edit labels** in the sidebar: rename `Urgent` to `Today` (the chips follow) and delete
    it (the notes stay). Show `label.created` and `note.labels_set` in the terminal.
-8. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+8. Open **Groceries**, a checklist: tick an item on its card (it moves under "completed items").
+   Open it, press `Enter` after an item to add one, `Backspace` in an empty item to delete it,
+   and drag an item by its handle. Then open a text note and press **Show checkboxes** (the
+   list icon at the bottom left): each line becomes an item. **Hide checkboxes** turns them back.
+9. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
    match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
    then open **Filter** and sort by title.
-9. Optional: narrow the window to show the sidebar turning into a drawer and the grid
-   reflowing.
-10. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+10. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+    reflowing.
+11. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
     the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)
