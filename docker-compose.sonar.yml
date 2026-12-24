@@ -1,0 +1,59 @@
+# SonarQube Community Build for local code analysis. See "Code quality" in README.md.
+# Start:  npm run sonar:up      then open http://localhost:9000
+# Scan:   npm run sonar:scan    (needs SONAR_TOKEN in your environment)
+# Stop:   npm run sonar:down    (results are kept in the volumes)
+name: inkwell-sonar
+
+services:
+  sonar-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      # Local only: this database is not published to the host.
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:-sonar}
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sonar -d sonar']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    restart: unless-stopped
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:-sonar}
+    ports:
+      # Localhost only: nobody else on the network can open it.
+      - '127.0.0.1:9000:9000'
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+      - sonar-logs:/opt/sonarqube/logs
+
+  # Only runs when asked for: scripts/sonar-scan.* calls `docker compose run --rm sonar-scanner`.
+  sonar-scanner:
+    image: sonarsource/sonar-scanner-cli:12.5
+    profiles: ['scan']
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      # Passed through from your shell; never written to a file.
+      SONAR_TOKEN:
+    volumes:
+      - .:/usr/src
+      - sonar-scanner-cache:/opt/sonar-scanner/.sonar/cache
+
+volumes:
+  sonar-db-data:
+  sonar-data:
+  sonar-extensions:
+  sonar-logs:
+  sonar-scanner-cache:
