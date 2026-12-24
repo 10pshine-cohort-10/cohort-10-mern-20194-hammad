@@ -56,5 +56,7 @@ describe('demo seed (integration)', () => {
     expect(page.items[0]?.title).to.equal(DEMO_NOTES[0]?.title);
     const groceries = page.items.find((note) => note.title === 'Groceries');
     expect(groceries?.labels.map((label) => label.name)).to.deep.equal(['Personal']);
+    expect(groceries?.type).to.equal('checklist');
+    expect(groceries?.checklist.filter((item) => item.isChecked)).to.have.length(2);
   });
 });

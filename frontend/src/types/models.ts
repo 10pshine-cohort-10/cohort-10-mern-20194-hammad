@@ -66,6 +66,13 @@ export interface ChecklistItem {
   position: number;
 }
 
+/** A checklist item as sent to the API: no id for a new item, order given by the list. */
+export interface ChecklistItemInput {
+  id?: string;
+  text: string;
+  isChecked: boolean;
+}
+
 export interface Attachment {
   id: string;
   url: string;

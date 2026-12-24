@@ -25,7 +25,12 @@ describe('Notes API (integration)', () => {
 
   async function createNote(
     agent: ReturnType<typeof request.agent>,
-    body: { title?: string; content?: string },
+    body: {
+      title?: string;
+      content?: string;
+      type?: 'text' | 'checklist';
+      checklist?: { id?: string; text: string; isChecked?: boolean }[];
+    },
   ): Promise<NoteRecord> {
     const res = await agent.post('/api/notes').send(body).expect(201);
     return (res.body as NoteBody).data.note;
@@ -42,6 +47,7 @@ describe('Notes API (integration)', () => {
       await request(app).patch(`/api/notes/${id}/pin`).send({ isPinned: true }),
       await request(app).patch(`/api/notes/${id}/restore`),
       await request(app).delete('/api/notes/trash'),
+      await request(app).patch(`/api/notes/${id}/checklist/${newId()}`).send({ isChecked: true }),
     ]) {
       expect(res.status).to.equal(401);
       expect((res.body as ApiErrorBody).error.code).to.equal('AUTH_REQUIRED');
@@ -543,6 +549,130 @@ describe('Notes API (integration)', () => {
       expect((await Note.findById(theirs.id).lean())?.position).to.equal(theirs.position);
 
       await agent.patch('/api/notes/reorder').send({ id: mine.id }).expect(400);
+    });
+  });
+
+  describe('checklists', () => {
+    it('creates a checklist note, searchable by its items, and edits its items', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, {
+        title: 'Shopping',
+        type: 'checklist',
+        checklist: [{ text: 'Milk' }, { text: ' ' }, { text: 'Basmati rice', isChecked: true }],
+      });
+      expect(note).to.include({
+        type: 'checklist',
+        content: '',
+        contentText: 'Milk\nBasmati rice',
+      });
+      expect(
+        note.checklist.map(({ text, isChecked, position }) => [text, isChecked, position]),
+      ).to.deep.equal([
+        ['Milk', false, 0],
+        ['Basmati rice', true, 1],
+      ]);
+
+      const found = await agent.get('/api/notes?q=basmati&type=checklist').expect(200);
+      expect((found.body as ListBody).data.items.map((n) => n.id)).to.deep.equal([note.id]);
+
+      // Keep the first item (same id), drop the second, add a new one.
+      const [milk] = note.checklist;
+      const res = await agent
+        .patch(`/api/notes/${note.id}`)
+        .send({ checklist: [{ text: 'Bread' }, { id: milk!.id, text: 'Milk', isChecked: true }] })
+        .expect(200);
+      const edited = (res.body as NoteBody).data.note;
+      expect(edited.checklist.map((item) => item.text)).to.deep.equal(['Bread', 'Milk']);
+      expect(edited.checklist[1]).to.include({ id: milk!.id, isChecked: true, position: 1 });
+    });
+
+    it('ticks one item without changing the others, and only the owner’s', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const note = await createNote(agent, {
+        type: 'checklist',
+        checklist: [{ text: 'a' }, { text: 'b' }],
+      });
+      const [a, b] = note.checklist;
+
+      const res = await agent
+        .patch(`/api/notes/${note.id}/checklist/${b!.id}`)
+        .send({ isChecked: true })
+        .expect(200);
+      const ticked = (res.body as NoteBody).data.note;
+      expect(ticked.checklist.map((item) => item.isChecked)).to.deep.equal([false, true]);
+
+      await other
+        .patch(`/api/notes/${note.id}/checklist/${a!.id}`)
+        .send({ isChecked: true })
+        .expect(404);
+      const missing = await agent
+        .patch(`/api/notes/${note.id}/checklist/${newId()}`)
+        .send({ isChecked: true })
+        .expect(404);
+      expect((missing.body as ApiErrorBody).error.code).to.equal('CHECKLIST_ITEM_NOT_FOUND');
+      await agent.patch(`/api/notes/${note.id}/checklist/${a!.id}`).send({}).expect(400);
+
+      await agent.delete(`/api/notes/${note.id}`).expect(200);
+      const trashed = await agent
+        .patch(`/api/notes/${note.id}/checklist/${a!.id}`)
+        .send({ isChecked: true })
+        .expect(409);
+      expect((trashed.body as ApiErrorBody).error.code).to.equal('NOTE_IN_TRASH');
+    });
+
+    it('converts text to a checklist and back, keeping the lines', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, {
+        title: 'Plan',
+        content: '<ul><li><p>Book <b>tickets</b></p></li><li><p>Pack &amp; go</p></li></ul>',
+      });
+
+      const toList = await agent
+        .patch(`/api/notes/${note.id}`)
+        .send({ type: 'checklist' })
+        .expect(200);
+      const list = (toList.body as NoteBody).data.note;
+      expect(list).to.include({ type: 'checklist', content: '' });
+      expect(list.checklist.map((item) => item.text)).to.deep.equal(['Book tickets', 'Pack & go']);
+
+      const toText = await agent.patch(`/api/notes/${note.id}`).send({ type: 'text' }).expect(200);
+      const text = (toText.body as NoteBody).data.note;
+      expect(text).to.include({
+        type: 'text',
+        content: '<p>Book tickets</p><p>Pack &amp; go</p>',
+        contentText: 'Book tickets\nPack & go',
+      });
+      expect(text.checklist).to.deep.equal([]);
+    });
+
+    it('copies a checklist with new item ids and counts checklists in the stats', async () => {
+      const agent = await loggedInAgent();
+      const note = await createNote(agent, {
+        type: 'checklist',
+        checklist: [{ text: 'x', isChecked: true }],
+      });
+      const res = await agent.post(`/api/notes/${note.id}/copy`).expect(201);
+      const copy = (res.body as NoteBody).data.note;
+      expect(copy.type).to.equal('checklist');
+      expect(copy.checklist[0]).to.include({ text: 'x', isChecked: true });
+      expect(copy.checklist[0]!.id).to.not.equal(note.checklist[0]!.id);
+
+      const stats = await agent.get('/api/users/me/stats').expect(200);
+      expect(
+        (stats.body as ApiSuccess<{ stats: { checklists: number } }>).data.stats.checklists,
+      ).to.equal(2);
+    });
+
+    it('rejects bad checklists with 400', async () => {
+      const agent = await loggedInAgent();
+      for (const body of [
+        { type: 'checklist', checklist: [{ text: 5 }] },
+        { type: 'checklist', checklist: Array.from({ length: 201 }, () => ({ text: 'x' })) },
+        { type: 'checklist', checklist: [] },
+      ]) {
+        await agent.post('/api/notes').send(body).expect(400);
+      }
     });
   });
 });

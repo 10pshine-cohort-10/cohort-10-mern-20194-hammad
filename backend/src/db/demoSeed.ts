@@ -10,18 +10,22 @@ export const DEMO_USER = {
   password: 'Demo1234',
 } as const;
 
-/**
- * The demo notes, newest first (the dashboard shows the most recently updated first). They
- * show off the editor: headings, marks, lists, quotes, code and links.
- */
 /** The demo labels; DEMO_NOTES refer to them by name. */
 export const DEMO_LABELS = ['Personal', 'Work'] as const;
 
-export const DEMO_NOTES: {
+/** One demo note: a text note (content) or a checklist (checklist). */
+export interface DemoNote {
   title: string;
   content: string;
+  checklist?: { text: string; isChecked: boolean }[];
   labels?: (typeof DEMO_LABELS)[number][];
-}[] = [
+}
+
+/**
+ * The demo notes, newest first (the dashboard shows the most recently updated first). They
+ * show off the editor: headings, marks, lists, quotes, code and links, plus one checklist.
+ */
+export const DEMO_NOTES: DemoNote[] = [
   {
     title: 'Welcome to Inkwell ✍️',
     content:
@@ -44,9 +48,14 @@ export const DEMO_NOTES: {
   {
     title: 'Groceries',
     labels: ['Personal'],
-    content:
-      '<ul><li><p>Milk and eggs</p></li><li><p>Basmati rice (5 kg)</p></li><li><p>Tomatoes, ' +
-      'onions, ginger, garlic</p></li><li><p>Green tea</p></li><li><p>Something sweet 🍫</p></li></ul>',
+    content: '',
+    checklist: [
+      { text: 'Milk and eggs', isChecked: true },
+      { text: 'Basmati rice (5 kg)', isChecked: false },
+      { text: 'Tomatoes, onions, ginger, garlic', isChecked: false },
+      { text: 'Green tea', isChecked: true },
+      { text: 'Something sweet 🍫', isChecked: false },
+    ],
   },
   {
     title: 'Book notes: Atomic Habits',
@@ -154,9 +163,10 @@ export async function seedDemoData({
   }
 
   // Oldest first, so the first note in DEMO_NOTES ends up the most recently updated.
-  for (const { labels: names = [], ...note } of [...DEMO_NOTES].reverse()) {
+  for (const { labels: names = [], checklist, ...note } of [...DEMO_NOTES].reverse()) {
     await noteService.create(userId, {
       ...note,
+      ...(checklist && { type: 'checklist', checklist }),
       labelIds: names.flatMap((name) => labelIds.get(name) ?? []),
     });
   }

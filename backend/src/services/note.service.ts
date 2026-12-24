@@ -1,13 +1,22 @@
 import { MAX_TITLE_LENGTH } from '../models/note.model';
 import type { LabelRepository } from '../repositories/label.repository';
 import type {
+  NoteBodyData,
   NoteContentData,
+  NoteEditData,
   NotePosition,
   NoteRepository,
   NoteStateData,
 } from '../repositories/note.repository';
-import type { NoteRecord, NoteView, Page } from '../types/note';
+import type { ChecklistItemRecord, NoteRecord, NoteView, Page } from '../types/note';
 import { BadRequestError, ConflictError, NotFoundError } from '../utils/AppError';
+import {
+  checklistToHtml,
+  checklistToText,
+  normalizeChecklist,
+  textToChecklist,
+  type ChecklistItemInput,
+} from '../utils/checklist';
 import { MS_PER_DAY } from '../utils/duration';
 import { htmlToText } from '../utils/htmlToText';
 import { sanitizeNoteHtml } from '../utils/sanitize';
@@ -22,6 +31,13 @@ export interface NoteService {
   copy(userId: string, noteId: string): Promise<NoteRecord>;
   /** Saves a new manual order; every note must be the user's. */
   reorder(userId: string, items: NotePosition[]): Promise<void>;
+  /** Ticks or unticks one item of a checklist note. */
+  setChecklistItem(
+    userId: string,
+    noteId: string,
+    itemId: string,
+    isChecked: boolean,
+  ): Promise<NoteRecord>;
   /** Replaces a note's labels; every label must be the user's. */
   setLabels(userId: string, noteId: string, labelIds: string[]): Promise<NoteRecord>;
   /** Pinning an archived note also takes it out of the archive. */
@@ -39,8 +55,9 @@ export interface NoteService {
   emptyTrash(userId: string): Promise<number>;
 }
 
-/** A new note; labelIds (default none) must be the user's labels. */
-export type NewNoteInput = Omit<CreateNoteBody, 'labelIds'> & { labelIds?: string[] };
+/** A new note: a text note unless type says otherwise; labelIds must be the user's labels. */
+export type NewNoteInput = Pick<CreateNoteBody, 'title' | 'content'> &
+  Partial<Pick<CreateNoteBody, 'type' | 'checklist' | 'labelIds'>>;
 
 export interface NoteServiceDeps {
   notes: NoteRepository;
@@ -74,10 +91,50 @@ function emptyNote(): BadRequestError {
   ]);
 }
 
+function itemNotFound(): NotFoundError {
+  return new NotFoundError('Checklist item not found', 'CHECKLIST_ITEM_NOT_FOUND');
+}
+
 /** Sanitizes the HTML and derives its plain text. */
 function prepareContent(html: string): Pick<NoteContentData, 'content' | 'contentText'> {
   const content = sanitizeNoteHtml(html);
   return { content, contentText: htmlToText(content) };
+}
+
+type NoteBody = Omit<NoteBodyData, 'title' | 'type'>;
+
+/** A text note's body: its HTML, and no checklist. */
+function textBody(html: string): NoteBody {
+  return { ...prepareContent(html), checklist: [] };
+}
+
+/** A checklist note's body: its items, no HTML, and the items' text for search. */
+function checklistBody(items: readonly ChecklistItemInput[]): NoteBody {
+  const checklist = normalizeChecklist(items);
+  return { content: '', contentText: checklistToText(checklist), checklist };
+}
+
+/**
+ * The body an edit leads to: new content or items if sent (whichever the note's type uses),
+ * or the old ones converted if only the type changed. Undefined when the body stays as it is.
+ */
+function editedBody(
+  existing: NoteRecord,
+  nextType: NoteRecord['type'],
+  { content, checklist }: Pick<UpdateNoteBody, 'content' | 'checklist'>,
+): NoteBody | undefined {
+  if (nextType === 'checklist') {
+    if (checklist !== undefined) return checklistBody(checklist);
+    if (existing.type !== 'checklist') return checklistBody(textToChecklist(existing.contentText));
+    return undefined;
+  }
+  if (content !== undefined) return textBody(content);
+  if (existing.type !== 'text') return textBody(checklistToHtml(existing.checklist));
+  return undefined;
+}
+
+function itemInputs(items: readonly ChecklistItemRecord[]): ChecklistItemInput[] {
+  return items.map(({ text, isChecked }) => ({ text, isChecked }));
 }
 
 const COPY_SUFFIX = ' (copy)';
@@ -139,31 +196,33 @@ export function createNoteService({
       return withPurgeCountdown(note);
     },
 
-    async create(userId, { title, content, labelIds = [] }) {
-      const prepared = prepareContent(content);
-      if (isEmpty(title, prepared.contentText)) throw emptyNote();
+    async create(userId, { title, content, type = 'text', checklist = [], labelIds = [] }) {
+      const body = type === 'checklist' ? checklistBody(checklist) : textBody(content);
+      if (isEmpty(title, body.contentText)) throw emptyNote();
       await checkLabels(userId, labelIds);
       return notes.create(userId, {
         title,
-        ...prepared,
+        type,
+        ...body,
         ...(labelIds.length > 0 && { labels: labelIds }),
       });
     },
 
-    async update(userId, noteId, { title, content, color }) {
+    async update(userId, noteId, { title, content, color, type, checklist }) {
       // A colour alone isn't an edit: it keeps the "last edited" time, like pinning does.
-      if (title === undefined && content === undefined && color !== undefined) {
-        return setState(userId, noteId, { color });
-      }
+      const onlyColor = [title, content, type, checklist].every((value) => value === undefined);
+      if (onlyColor && color !== undefined) return setState(userId, noteId, { color });
 
       const existing = await notes.findByIdForUser(noteId, userId);
       if (!existing) throw noteNotFound();
       if (existing.trashedAt) throw noteInTrash();
 
-      const update: Partial<NoteContentData & Pick<NoteStateData, 'color'>> = {
+      const body = editedBody(existing, type ?? existing.type, { content, checklist });
+      const update: NoteEditData = {
         ...(title !== undefined && { title }),
         ...(color !== undefined && { color }),
-        ...(content !== undefined && prepareContent(content)),
+        ...(type !== undefined && { type }),
+        ...body,
       };
       const nextTitle = update.title ?? existing.title;
       const nextText = update.contentText ?? existing.contentText;
@@ -185,13 +244,19 @@ export function createNoteService({
         contentText: source.contentText,
         color: source.color,
         type: source.type,
-        checklist: source.checklist.map(({ text, isChecked, position }) => ({
-          text,
-          isChecked,
-          position,
-        })),
+        // New ids: the copy's items are its own.
+        checklist: normalizeChecklist(itemInputs(source.checklist)),
         labels: source.labels.map((label) => label.id),
       });
+    },
+
+    async setChecklistItem(userId, noteId, itemId, isChecked) {
+      const note = await notes.setChecklistItemForUser(noteId, userId, itemId, isChecked);
+      if (note) return note;
+      const existing = await notes.findByIdForUser(noteId, userId);
+      if (!existing) throw noteNotFound();
+      if (existing.trashedAt) throw noteInTrash();
+      throw itemNotFound();
     },
 
     async setLabels(userId, noteId, labelIds) {

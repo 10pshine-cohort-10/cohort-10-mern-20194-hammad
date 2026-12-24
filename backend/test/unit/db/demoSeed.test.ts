@@ -82,7 +82,7 @@ describe('seedDemoData', () => {
     const groceries = noteService.create.args.find(
       (args) => (args[1] as { title: string }).title === 'Groceries',
     );
-    expect(groceries?.[1]).to.deep.include({ labelIds: ['id-Personal'] });
+    expect(groceries?.[1]).to.deep.include({ labelIds: ['id-Personal'], type: 'checklist' });
   });
 
   it('reuses an existing demo user, resets its password and replaces its notes', async () => {
@@ -102,11 +102,13 @@ describe('seedDemoData', () => {
     });
   });
 
-  it('ships ten demo notes that the note rules accept', () => {
+  it('ships ten demo notes that the note rules accept, one of them a checklist', () => {
     expect(DEMO_NOTES).to.have.length(10);
     for (const note of DEMO_NOTES) {
       expect(note.title.length).to.be.at.most(255);
-      expect(note.content).to.match(/^</);
+      if (note.checklist) expect(note.checklist.length).to.be.within(1, 200);
+      else expect(note.content).to.match(/^</);
     }
+    expect(DEMO_NOTES.filter((note) => note.checklist)).to.have.length(1);
   });
 });

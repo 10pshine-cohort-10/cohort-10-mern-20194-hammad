@@ -15,7 +15,8 @@ function setup(): {
     | 'deleteTrashedForUser'
     | 'deleteAllTrashedByUser'
     | 'reorderForUser'
-    | 'setLabelsForUser',
+    | 'setLabelsForUser'
+    | 'setChecklistItemForUser',
     sinon.SinonStub
   >;
   labels: { countOwnedByUser: sinon.SinonStub };
@@ -33,6 +34,7 @@ function setup(): {
     deleteTrashedBefore: sinon.stub(),
     reorderForUser: sinon.stub(),
     setLabelsForUser: sinon.stub(),
+    setChecklistItemForUser: sinon.stub(),
     removeLabelFromAll: sinon.stub(),
     deleteAllByUser: sinon.stub(),
     getStatsForUser: sinon.stub(),
@@ -102,8 +104,10 @@ describe('note service', () => {
     expect(result).to.equal(created);
     expect(notes.create).to.have.been.calledOnceWithExactly(userId, {
       title: 'Hi',
+      type: 'text',
       content: '<p>Safe x</p>',
       contentText: 'Safe x',
+      checklist: [],
     });
   });
 
@@ -166,6 +170,7 @@ describe('note service', () => {
     expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
       content: '<p>New</p>',
       contentText: 'New',
+      checklist: [],
     });
   });
 
@@ -429,8 +434,184 @@ describe('note service', () => {
       contentText: source.contentText,
       color: 'teal',
       type: 'checklist',
-      checklist: [{ text: 'step', isChecked: true, position: 2 }],
+      checklist: [{ text: 'step', isChecked: true, position: 0 }],
       labels: ['l1'],
+    });
+  });
+
+  describe('checklists', () => {
+    const items = (
+      ...list: [string, boolean][]
+    ): { id: string; text: string; isChecked: boolean; position: number }[] =>
+      list.map(([text, isChecked], position) => ({ id: newId(), text, isChecked, position }));
+
+    it('create() stores a checklist: blank items dropped, positions numbered, no HTML', async () => {
+      const { notes, service } = setup();
+      notes.create.resolves(buildNoteRecord());
+      const keep = newId();
+
+      await service.create(userId, {
+        title: '',
+        content: '<p>ignored</p>',
+        type: 'checklist',
+        checklist: [
+          { id: keep, text: 'Milk', isChecked: true },
+          { text: '   ', isChecked: false },
+          { text: 'Eggs', isChecked: false },
+        ],
+      });
+
+      expect(notes.create).to.have.been.calledOnceWithExactly(userId, {
+        title: '',
+        type: 'checklist',
+        content: '',
+        contentText: 'Milk\nEggs',
+        checklist: [
+          { id: keep, text: 'Milk', isChecked: true, position: 0 },
+          { text: 'Eggs', isChecked: false, position: 1 },
+        ],
+      });
+    });
+
+    it('create() rejects an untitled checklist with only blank items', async () => {
+      const { notes, service } = setup();
+      const err = await failure(
+        service.create(userId, {
+          title: '',
+          content: '',
+          type: 'checklist',
+          checklist: [{ text: ' ', isChecked: false }],
+        }),
+      );
+      expect(err).to.be.instanceOf(BadRequestError).and.include({ code: 'NOTE_EMPTY' });
+      expect(notes.create).not.to.have.been.called;
+    });
+
+    it('update() replaces the items of a checklist note', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(
+        buildNoteRecord({ type: 'checklist', checklist: items(['Old', false]) }),
+      );
+      notes.updateForUser.resolves(buildNoteRecord());
+
+      await service.update(userId, noteId, { checklist: [{ text: 'New', isChecked: true }] });
+
+      expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+        content: '',
+        contentText: 'New',
+        checklist: [{ text: 'New', isChecked: true, position: 0 }],
+      });
+    });
+
+    it('update() to a checklist turns each line of the text into an item', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(
+        buildNoteRecord({ content: '<p>a</p><p>b</p>', contentText: 'a\n\nb ' }),
+      );
+      notes.updateForUser.resolves(buildNoteRecord());
+
+      await service.update(userId, noteId, { type: 'checklist' });
+
+      expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+        type: 'checklist',
+        content: '',
+        contentText: 'a\nb',
+        checklist: [
+          { text: 'a', isChecked: false, position: 0 },
+          { text: 'b', isChecked: false, position: 1 },
+        ],
+      });
+    });
+
+    it('update() to text turns each item into a paragraph, escaping its text', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(
+        buildNoteRecord({
+          type: 'checklist',
+          content: '',
+          checklist: items(['Fish & <chips>', true], ['Tea', false]),
+        }),
+      );
+      notes.updateForUser.resolves(buildNoteRecord());
+
+      await service.update(userId, noteId, { type: 'text' });
+
+      expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+        type: 'text',
+        content: '<p>Fish &amp; &lt;chips&gt;</p><p>Tea</p>',
+        contentText: 'Fish & <chips>\nTea',
+        checklist: [],
+      });
+    });
+
+    it('update() with a new type and its new body uses the body sent', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(buildNoteRecord({ contentText: 'old text' }));
+      notes.updateForUser.resolves(buildNoteRecord());
+
+      await service.update(userId, noteId, {
+        type: 'checklist',
+        checklist: [{ text: 'fresh', isChecked: false }],
+      });
+
+      expect(notes.updateForUser.firstCall.args[2]).to.deep.include({
+        contentText: 'fresh',
+        checklist: [{ text: 'fresh', isChecked: false, position: 0 }],
+      });
+    });
+
+    it('update() leaves the body alone when the field sent doesn’t match the type', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(buildNoteRecord({ title: 'T' }));
+      notes.updateForUser.resolves(buildNoteRecord());
+
+      await service.update(userId, noteId, { title: 'T2', checklist: [] });
+
+      expect(notes.updateForUser).to.have.been.calledOnceWithExactly(noteId, userId, {
+        title: 'T2',
+      });
+    });
+
+    it('update() rejects emptying an untitled checklist', async () => {
+      const { notes, service } = setup();
+      notes.findByIdForUser.resolves(
+        buildNoteRecord({ title: '', type: 'checklist', checklist: items(['x', false]) }),
+      );
+      const err = await failure(service.update(userId, noteId, { checklist: [] }));
+      expect(err).to.be.instanceOf(BadRequestError).and.include({ code: 'NOTE_EMPTY' });
+    });
+
+    it('setChecklistItem() returns the updated note', async () => {
+      const { notes, service } = setup();
+      const note = buildNoteRecord();
+      notes.setChecklistItemForUser.resolves(note);
+      expect(await service.setChecklistItem(userId, noteId, 'item', true)).to.equal(note);
+      expect(notes.setChecklistItemForUser).to.have.been.calledOnceWithExactly(
+        noteId,
+        userId,
+        'item',
+        true,
+      );
+    });
+
+    it('setChecklistItem() explains a miss: no note, a trashed note, or no such item', async () => {
+      const { notes, service } = setup();
+      notes.setChecklistItemForUser.resolves(null);
+
+      notes.findByIdForUser.resolves(null);
+      expect(await failure(service.setChecklistItem(userId, noteId, 'i', true)))
+        .to.be.instanceOf(NotFoundError)
+        .and.include({ code: 'NOTE_NOT_FOUND' });
+
+      notes.findByIdForUser.resolves(buildNoteRecord({ trashedAt: new Date() }));
+      expect(await failure(service.setChecklistItem(userId, noteId, 'i', true)))
+        .to.be.instanceOf(ConflictError)
+        .and.include({ code: 'NOTE_IN_TRASH' });
+
+      notes.findByIdForUser.resolves(buildNoteRecord());
+      expect(await failure(service.setChecklistItem(userId, noteId, 'i', true)))
+        .to.be.instanceOf(NotFoundError)
+        .and.include({ code: 'CHECKLIST_ITEM_NOT_FOUND' });
     });
   });
 

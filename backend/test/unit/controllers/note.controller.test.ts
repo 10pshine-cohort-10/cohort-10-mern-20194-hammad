@@ -21,6 +21,7 @@ function setup(): {
     | 'copy'
     | 'reorder'
     | 'setLabels'
+    | 'setChecklistItem'
     | 'setPinned'
     | 'archive'
     | 'unarchive'
@@ -39,6 +40,7 @@ function setup(): {
     copy: sinon.stub(),
     reorder: sinon.stub(),
     setLabels: sinon.stub(),
+    setChecklistItem: sinon.stub(),
     setPinned: sinon.stub(),
     archive: sinon.stub(),
     unarchive: sinon.stub(),
@@ -292,6 +294,32 @@ describe('note controller', () => {
       { userId: user.id, noteId: labelled.id, count: 1, action: 'set_labels' },
       'note.labels_set',
     );
+  });
+
+  it('setChecklistItem: answers the note and logs the item id, not its text', async () => {
+    const { controller, noteService } = setup();
+    const note = buildNoteRecord({ type: 'checklist' });
+    const itemId = newId();
+    noteService.setChecklistItem.resolves(note);
+
+    for (const isChecked of [true, false]) {
+      const { req, res } = await run(controller.setChecklistItem, {
+        method: 'PATCH',
+        params: { id: note.id, itemId },
+        body: { isChecked },
+      });
+      expect(noteService.setChecklistItem).to.have.been.calledWithExactly(
+        user.id,
+        note.id,
+        itemId,
+        isChecked,
+      );
+      expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: { note } });
+      expect(req.log.info).to.have.been.calledOnceWithExactly(
+        { userId: user.id, noteId: note.id, itemId, action: isChecked ? 'check' : 'uncheck' },
+        'note.checklist_item_set',
+      );
+    }
   });
 
   it('reorder: answers data null and logs how many notes moved', async () => {

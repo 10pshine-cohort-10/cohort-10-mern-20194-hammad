@@ -288,6 +288,49 @@ describe('note repository', () => {
     expect(record?.title).to.equal('New');
   });
 
+  it('updateForUser() stores checklist ids as _id and leaves new items without one', async () => {
+    const { model, repo } = setup();
+    model.findOneAndUpdate.returns(fakeQuery(buildLeanNote()));
+    const id = newId();
+    const itemId = newId();
+
+    await repo.updateForUser(id, userId, {
+      checklist: [
+        { id: itemId, text: 'a', isChecked: true, position: 0 },
+        { text: 'b', isChecked: false, position: 1 },
+      ],
+    });
+
+    expect(model.findOneAndUpdate.firstCall.args[1]).to.deep.equal({
+      $set: {
+        checklist: [
+          { _id: itemId, text: 'a', isChecked: true, position: 0 },
+          { text: 'b', isChecked: false, position: 1 },
+        ],
+      },
+    });
+  });
+
+  it('setChecklistItemForUser() ticks the matched item of a checklist outside the trash', async () => {
+    const { model, repo } = setup();
+    model.findOneAndUpdate.returns(fakeQuery(buildLeanNote()));
+    const id = newId();
+    const itemId = newId();
+
+    expect(await repo.setChecklistItemForUser(id, userId, itemId, true)).not.to.equal(null);
+    expect(model.findOneAndUpdate).to.have.been.calledOnceWithExactly(
+      { _id: id, user: userId, trashedAt: null, type: 'checklist', 'checklist._id': itemId },
+      { $set: { 'checklist.$.isChecked': true } },
+      { returnDocument: 'after', runValidators: true },
+    );
+  });
+
+  it('setChecklistItemForUser() answers null for a bad item id without a query', async () => {
+    const { model, repo } = setup();
+    expect(await repo.setChecklistItemForUser(newId(), userId, 'nope', true)).to.equal(null);
+    expect(model.findOneAndUpdate).not.to.have.been.called;
+  });
+
   it('updateForUser() returns null when nothing matches', async () => {
     const { model, repo } = setup();
     model.findOneAndUpdate.returns(fakeQuery(null));

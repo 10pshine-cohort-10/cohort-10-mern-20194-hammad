@@ -1,11 +1,15 @@
-import type { Note, NoteColor, Page } from '../types/models';
+import type { ChecklistItemInput, Note, NoteColor, NoteType, Page } from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
 import { api } from './client';
 
 export interface NoteInput {
   title?: string;
-  /** HTML; the server sanitizes it. */
+  /** HTML; the server sanitizes it. Text notes only. */
   content?: string;
+  /** Changing it converts the note unless its new content or checklist comes with it. */
+  type?: NoteType;
+  /** Checklist notes only: every item, in order. Blank items are dropped. */
+  checklist?: ChecklistItemInput[];
   /** Changing only the colour doesn't count as an edit. */
   color?: NoteColor;
   /** New notes only: the labels to start with. */
@@ -51,6 +55,14 @@ export const notesApi = {
   /** Replaces the note's labels (an empty list removes them). Not an edit. */
   setLabels: async (id: string, labelIds: string[]): Promise<Note> =>
     (await api.put<NotePayload>(`${noteUrl(id)}/labels`, { labelIds })).note,
+
+  /** Ticks or unticks one item of a checklist note. */
+  setChecklistItem: async (id: string, itemId: string, isChecked: boolean): Promise<Note> =>
+    (
+      await api.patch<NotePayload>(`${noteUrl(id)}/checklist/${encodeURIComponent(itemId)}`, {
+        isChecked,
+      })
+    ).note,
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

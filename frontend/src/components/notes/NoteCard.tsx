@@ -4,6 +4,7 @@ import type { Note } from '../../types/models';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
 import { sanitizePreviewHtml } from '../../utils/sanitizeHtml';
 import { HighlightText } from '../common/HighlightText';
+import { ChecklistPreview } from './ChecklistPreview';
 import { LabelChips } from './LabelChips';
 import styles from './NoteCard.module.css';
 import { NoteActions } from './NoteActions';
@@ -30,7 +31,8 @@ function purgeText(days: number | undefined): string {
 
 /**
  * One note in the grid: title, a formatted preview (sanitized again with DOMPurify, links
- * flattened to text), the date and the note's actions. The title and preview open the editor.
+ * flattened to text) or a checklist's first items, the date and the note's actions. The title
+ * and preview open the editor; a checklist's boxes tick its items.
  */
 export const NoteCard = memo(function NoteCard({
   note,
@@ -46,13 +48,15 @@ export const NoteCard = memo(function NoteCard({
   const preview = useMemo(() => sanitizePreviewHtml(note.content), [note.content]);
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   const inTrash = note.trashedAt !== null;
+  const isChecklist = note.type === 'checklist';
+  const to = { pathname: `${basePath.replace(/\/$/, '')}/notes/${note.id}`, search };
 
   const body = (
     <>
       <Heading id={titleId} className={title ? styles.title : 'visually-hidden'}>
         {title ? <HighlightText text={title} query={highlight} /> : label}
       </Heading>
-      {preview && (
+      {!isChecklist && preview && (
         // Safe: sanitizePreviewHtml (DOMPurify) allows formatting tags only.
         <div className={styles.preview} dangerouslySetInnerHTML={{ __html: preview }} />
       )}
@@ -66,7 +70,7 @@ export const NoteCard = memo(function NoteCard({
         <div className={styles.open}>{body}</div>
       ) : (
         <Link
-          to={{ pathname: `${basePath.replace(/\/$/, '')}/notes/${note.id}`, search }}
+          to={to}
           className={styles.open}
           aria-label={`Open note: ${label}`}
           // The card is dragged by drag-and-drop, not the browser's own link dragging.
@@ -74,6 +78,10 @@ export const NoteCard = memo(function NoteCard({
         >
           {body}
         </Link>
+      )}
+      {isChecklist && (
+        // Outside the link: a checkbox can't sit inside one.
+        <ChecklistPreview note={note} to={inTrash ? undefined : to} highlight={highlight} />
       )}
       {note.labels.length > 0 && (
         <div className={styles.labels}>

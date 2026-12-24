@@ -7,6 +7,8 @@ import { currentUserId } from '../utils/currentUserId';
 import type { IdParams } from '../validators/common.schemas';
 import type { SetNoteLabelsBody } from '../validators/label.schemas';
 import type {
+  ChecklistItemParams,
+  ChecklistItemStateBody,
   CreateNoteBody,
   ListNotesQuery,
   PinNoteBody,
@@ -26,6 +28,7 @@ export interface NoteController {
   copy: RequestHandler<IdParams>;
   reorder: RequestHandler<object, unknown, ReorderNotesBody>;
   setLabels: RequestHandler<IdParams, unknown, SetNoteLabelsBody>;
+  setChecklistItem: RequestHandler<ChecklistItemParams, unknown, ChecklistItemStateBody>;
   pin: RequestHandler<IdParams, unknown, PinNoteBody>;
   archive: RequestHandler<IdParams>;
   unarchive: RequestHandler<IdParams>;
@@ -93,6 +96,21 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
         req.log.info(
           { userId: owner, noteId: note.id, count: note.labels.length, action: 'set_labels' },
           'note.labels_set',
+        );
+        res.json({ success: true, data: { note } });
+      },
+    ),
+
+    setChecklistItem: asyncHandler<ChecklistItemParams, unknown, ChecklistItemStateBody>(
+      async (req, res: NoteResponse) => {
+        const owner = currentUserId(req);
+        const { id, itemId } = req.params;
+        const { isChecked } = req.body;
+        const note = await noteService.setChecklistItem(owner, id, itemId, isChecked);
+        // The item's text is note content, so only its id is logged.
+        req.log.info(
+          { userId: owner, noteId: note.id, itemId, action: isChecked ? 'check' : 'uncheck' },
+          'note.checklist_item_set',
         );
         res.json({ success: true, data: { note } });
       },
