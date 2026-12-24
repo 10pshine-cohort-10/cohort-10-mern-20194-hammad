@@ -2,6 +2,7 @@ import { isValidObjectId, trusted, Types } from 'mongoose';
 import type { LeanLabel } from '../models/label.model';
 import type { INote, LeanNote, NoteModel } from '../models/note.model';
 import type { NoteRecord, NoteStats } from '../types/note';
+import type { ChecklistItemData } from '../utils/checklist';
 import {
   buildNoteFilter,
   buildNoteSort,
@@ -17,13 +18,22 @@ export interface NoteContentData {
   contentText: string;
 }
 
-/** A new note: its content, and for a copy everything else that is copied. */
-export interface NoteCreateData extends NoteContentData {
-  color?: INote['color'];
-  type?: INote['type'];
-  checklist?: Pick<INote['checklist'][number], 'text' | 'isChecked' | 'position'>[];
-  labels?: string[];
+/** What a note says: its title and either its text or its checklist. */
+export interface NoteBodyData extends NoteContentData {
+  type: INote['type'];
+  /** An item with an id keeps it; a new item gets one. */
+  checklist: ChecklistItemData[];
 }
+
+/** A new note: its content, and for a copy everything else that is copied. */
+export type NoteCreateData = NoteContentData &
+  Partial<Pick<NoteBodyData, 'type' | 'checklist'>> & {
+    color?: INote['color'];
+    labels?: string[];
+  };
+
+/** An edit: any of the note's body fields and its colour. */
+export type NoteEditData = Partial<NoteBodyData & Pick<INote, 'color'>>;
 
 /** A lean note whose label ids have been replaced by the labels' names. */
 export type PopulatedLeanNote = Omit<LeanNote, 'labels'> & {
@@ -54,10 +64,16 @@ export interface NoteRepository {
   /** Creates a note first in the manual order. */
   create(userId: string, data: NoteCreateData): Promise<NoteRecord>;
   /** Edits a note. Null if it doesn't exist or is in the trash. */
-  updateForUser(
+  updateForUser(id: string, userId: string, update: NoteEditData): Promise<NoteRecord | null>;
+  /**
+   * Ticks or unticks one item of a checklist note. Null if the note doesn't exist, is in the
+   * trash, isn't a checklist or has no such item.
+   */
+  setChecklistItemForUser(
     id: string,
     userId: string,
-    update: Partial<NoteContentData & Pick<INote, 'color'>>,
+    itemId: string,
+    isChecked: boolean,
   ): Promise<NoteRecord | null>;
   /** Pins, archives, trashes or colours a note. Null if it doesn't exist or is in the trash. */
   setStateForUser(
@@ -137,6 +153,21 @@ export function toNoteRecord(doc: PopulatedLeanNote): NoteRecord {
   };
 }
 
+/** Checklist items as stored: an existing item's id becomes its _id. */
+function toChecklistDocs(
+  items: readonly ChecklistItemData[],
+): (Omit<ChecklistItemData, 'id'> & { _id?: string })[] {
+  return items.map(({ id, ...item }) => (id === undefined ? item : { _id: id, ...item }));
+}
+
+/** The repository's write shape, with checklist ids renamed for MongoDB. */
+function toDocFields<T extends { checklist?: readonly ChecklistItemData[] }>(
+  data: T,
+): Omit<T, 'checklist'> & { checklist?: ReturnType<typeof toChecklistDocs> } {
+  const { checklist, ...rest } = data;
+  return checklist === undefined ? rest : { ...rest, checklist: toChecklistDocs(checklist) };
+}
+
 /** Titles in dictionary order: "apple" before "Banana", "Note 2" before "Note 10". */
 const TITLE_COLLATION = { locale: 'en', strength: 2, numericOrdering: true };
 
@@ -166,7 +197,7 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     id: string,
     userId: string,
     where: Record<string, unknown>,
-    update: Partial<NoteContentData & NoteStateData> & { labels?: string[] },
+    update: Record<string, unknown>,
     options: { timestamps?: false } = {},
   ): Promise<NoteRecord | null> {
     if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
@@ -229,7 +260,7 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
         .lean<Pick<LeanNote, 'position'>>()
         .exec();
       const position = first ? first.position - 1 : 0;
-      const doc = await NoteModel.create({ ...data, user: userId, position });
+      const doc = await NoteModel.create({ ...toDocFields(data), user: userId, position });
       const created = doc.toObject<LeanNote>();
       if (created.labels.length === 0) return toNoteRecord({ ...created, labels: [] });
       // Read it back for the labels' names.
@@ -238,7 +269,18 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     },
 
     updateForUser(id, userId, update) {
-      return updateOne(id, userId, { trashedAt: null }, update);
+      return updateOne(id, userId, { trashedAt: null }, toDocFields(update));
+    },
+
+    setChecklistItemForUser(id, userId, itemId, isChecked) {
+      if (!isValidObjectId(itemId)) return Promise.resolve(null);
+      // The positional $ is the item the filter matched.
+      return updateOne(
+        id,
+        userId,
+        { trashedAt: null, type: 'checklist', 'checklist._id': itemId },
+        { 'checklist.$.isChecked': isChecked },
+      );
     },
 
     // timestamps: false keeps updatedAt, the "last edited" time that notes are sorted by.

@@ -4,6 +4,8 @@ import { validate } from '../middlewares/validate';
 import { idParamsSchema } from '../validators/common.schemas';
 import { setNoteLabelsBodySchema } from '../validators/label.schemas';
 import {
+  checklistItemParamsSchema,
+  checklistItemStateBodySchema,
   createNoteBodySchema,
   listNotesQuerySchema,
   pinNoteBodySchema,
@@ -43,6 +45,11 @@ export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): R
     controller.pin,
   );
   router.post('/:id/copy', withId, controller.copy);
+  router.patch(
+    '/:id/checklist/:itemId',
+    validate({ params: checklistItemParamsSchema, body: checklistItemStateBodySchema }),
+    controller.setChecklistItem,
+  );
   router.put(
     '/:id/labels',
     validate({ params: idParamsSchema, body: setNoteLabelsBodySchema }),

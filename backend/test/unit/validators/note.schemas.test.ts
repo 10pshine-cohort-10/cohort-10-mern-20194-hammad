@@ -1,5 +1,7 @@
 import { expect } from 'chai';
 import {
+  checklistItemParamsSchema,
+  checklistItemStateBodySchema,
   createNoteBodySchema,
   listNotesQuerySchema,
   pinNoteBodySchema,
@@ -9,12 +11,64 @@ import {
 
 describe('note schemas', () => {
   it('create: trims the title and defaults missing fields to empty', () => {
+    const empty = { title: '', content: '', type: 'text', checklist: [], labelIds: [] };
     expect(createNoteBodySchema.parse({ title: '  Hi  ' })).to.deep.equal({
+      ...empty,
       title: 'Hi',
-      content: '',
-      labelIds: [],
     });
-    expect(createNoteBodySchema.parse({})).to.deep.equal({ title: '', content: '', labelIds: [] });
+    expect(createNoteBodySchema.parse({})).to.deep.equal(empty);
+  });
+
+  describe('checklists', () => {
+    const id = 'a'.repeat(24);
+
+    it('create: accepts a checklist, trimming items and defaulting isChecked', () => {
+      expect(
+        createNoteBodySchema.parse({
+          type: 'checklist',
+          checklist: [{ id, text: ' Milk ', isChecked: true }, { text: 'Eggs' }],
+        }).checklist,
+      ).to.deep.equal([
+        { id, text: 'Milk', isChecked: true },
+        { text: 'Eggs', isChecked: false },
+      ]);
+    });
+
+    it('rejects an unknown type, more than 200 items, long items and repeated ids', () => {
+      const parse = (body: object): boolean => createNoteBodySchema.safeParse(body).success;
+      expect(parse({ type: 'drawing' })).to.equal(false);
+      expect(parse({ checklist: Array.from({ length: 201 }, () => ({ text: 'x' })) })).to.equal(
+        false,
+      );
+      expect(parse({ checklist: Array.from({ length: 200 }, () => ({ text: 'x' })) })).to.equal(
+        true,
+      );
+      expect(parse({ checklist: [{ text: 'x'.repeat(501) }] })).to.equal(false);
+      expect(
+        parse({
+          checklist: [
+            { id, text: 'a' },
+            { id, text: 'b' },
+          ],
+        }),
+      ).to.equal(false);
+      expect(parse({ checklist: [{ id: 'nope', text: 'a' }] })).to.equal(false);
+      expect(parse({ checklist: [{ text: 'a', isChecked: 'yes' }] })).to.equal(false);
+    });
+
+    it('update: a type or a checklist alone is enough', () => {
+      expect(updateNoteBodySchema.parse({ type: 'checklist' })).to.deep.equal({
+        type: 'checklist',
+      });
+      expect(updateNoteBodySchema.parse({ checklist: [] })).to.deep.equal({ checklist: [] });
+    });
+
+    it('item route: needs two ids and a boolean', () => {
+      expect(checklistItemParamsSchema.safeParse({ id, itemId: id }).success).to.equal(true);
+      expect(checklistItemParamsSchema.safeParse({ id, itemId: 'x' }).success).to.equal(false);
+      expect(checklistItemStateBodySchema.safeParse({ isChecked: false }).success).to.equal(true);
+      expect(checklistItemStateBodySchema.safeParse({}).success).to.equal(false);
+    });
   });
 
   it('create: rejects a title over 255 and content over 100k characters', () => {

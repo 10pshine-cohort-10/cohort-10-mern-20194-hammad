@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import {
+  MAX_CHECKLIST_TEXT_LENGTH,
   MAX_CONTENT_LENGTH,
   MAX_TITLE_LENGTH,
   NOTE_COLORS,
   NOTE_TYPES,
 } from '../models/note.model';
 import { NOTE_SORTS, NOTE_VIEWS, SORT_ORDERS } from '../repositories/noteQuery';
-import { objectIdSchema, paginationQuerySchema } from './common.schemas';
+import { MAX_CHECKLIST_ITEMS } from '../utils/checklist';
+import { idParamsSchema, objectIdSchema, paginationQuerySchema } from './common.schemas';
 import { labelIdsSchema } from './label.schemas';
 
 const titleSchema = z
@@ -18,26 +20,70 @@ const contentSchema = z
   .string({ error: 'Content must be text' })
   .max(MAX_CONTENT_LENGTH, `Content must be at most ${MAX_CONTENT_LENGTH} characters`);
 
-/** A new note. The service checks that it has a title or some content, and its labels. */
+const noteTypeSchema = z.enum(NOTE_TYPES, { error: 'Type must be text or checklist' });
+
+/** One checklist line. A new item has no id; blank items are dropped when the note is saved. */
+const checklistItemSchema = z.object({
+  id: objectIdSchema.optional(),
+  text: z
+    .string({ error: 'Item text must be text' })
+    .trim()
+    .max(
+      MAX_CHECKLIST_TEXT_LENGTH,
+      `Each item must be at most ${MAX_CHECKLIST_TEXT_LENGTH} characters`,
+    ),
+  isChecked: z.boolean({ error: 'isChecked must be true or false' }).default(false),
+});
+
+/** A checklist's items in display order (the server numbers their positions). */
+export const checklistSchema = z
+  .array(checklistItemSchema, { error: 'Checklist must be a list of items' })
+  .max(MAX_CHECKLIST_ITEMS, `A checklist can have at most ${MAX_CHECKLIST_ITEMS} items`)
+  .refine(
+    (items) => {
+      const ids = items.flatMap((item) => (item.id ? [item.id] : []));
+      return new Set(ids).size === ids.length;
+    },
+    { error: 'Each item may appear only once' },
+  );
+
+/**
+ * A new note. A text note uses content, a checklist note uses checklist (the other is
+ * ignored). The service checks that it has a title or something in it, and its labels.
+ */
 export const createNoteBodySchema = z.object({
   title: titleSchema.default(''),
   content: contentSchema.default(''),
+  type: noteTypeSchema.default('text'),
+  checklist: checklistSchema.default([]),
   labelIds: labelIdsSchema.default([]),
 });
 
 const colorSchema = z.enum(NOTE_COLORS, { error: 'Choose one of the palette colours' });
 
-/** A partial update: at least one field. */
+/**
+ * A partial update: at least one field. Changing the type converts the note (text lines become
+ * items and back) unless the new content or checklist is sent with it.
+ */
 export const updateNoteBodySchema = z
   .object({
     title: titleSchema.optional(),
     content: contentSchema.optional(),
     color: colorSchema.optional(),
+    type: noteTypeSchema.optional(),
+    checklist: checklistSchema.optional(),
   })
-  .refine(
-    (body) => body.title !== undefined || body.content !== undefined || body.color !== undefined,
-    { error: 'Send a title, content or colour to update' },
-  );
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    error: 'Send a title, content, colour, type or checklist to update',
+  });
+
+/** /notes/:id/checklist/:itemId */
+export const checklistItemParamsSchema = idParamsSchema.extend({ itemId: objectIdSchema });
+
+/** The wanted state rather than a toggle, so a repeated request does no harm. */
+export const checklistItemStateBodySchema = z.object({
+  isChecked: z.boolean({ error: 'isChecked must be true or false' }),
+});
 
 export const MAX_REORDER_ITEMS = 500;
 /** Positions stay well inside the range a double holds exactly. */
@@ -84,4 +130,6 @@ export type CreateNoteBody = z.infer<typeof createNoteBodySchema>;
 export type UpdateNoteBody = z.infer<typeof updateNoteBodySchema>;
 export type ReorderNotesBody = z.infer<typeof reorderNotesBodySchema>;
 export type PinNoteBody = z.infer<typeof pinNoteBodySchema>;
+export type ChecklistItemParams = z.infer<typeof checklistItemParamsSchema>;
+export type ChecklistItemStateBody = z.infer<typeof checklistItemStateBodySchema>;
 export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;
