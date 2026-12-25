@@ -2,9 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { authApi } from '../../api/auth.api';
 import { notesApi } from '../../api/notes.api';
+import { lastSocket } from '../../test-utils/fakeSocket';
 import { apiError, buildNote, demoUser, pageOf, renderAt } from '../../test-utils/renderApp';
 import type { Note } from '../../types/models';
-import { REMINDER_POLL_MS } from '../layout/ReminderAlerts';
 
 jest.mock('../../api/auth.api');
 jest.mock('../../api/notes.api');
@@ -171,23 +171,59 @@ describe('Reminders page', () => {
 });
 
 describe('Due reminders', () => {
-  const tick = (): Promise<void> => act(() => jest.advanceTimersByTimeAsync(REMINDER_POLL_MS));
+  /** The server says that a reminder fell due. */
+  const announce = (noteId = 'n'): Promise<void> =>
+    act(async () => {
+      lastSocket().receive('reminder:due', { noteId }, null);
+      await jest.advanceTimersByTimeAsync(0);
+    });
 
-  it('polls every minute from the last check, and opens the note from the toast', async () => {
+  it('asks what is due when the server announces it, and opens the note from the toast', async () => {
     const note = buildNote({ title: 'Dentist', reminderAt: iso(5, 10) });
     const user = await openAt('/', [note]);
     expect(mockedNotes.dueReminders).toHaveBeenCalledTimes(1);
     expect(mockedNotes.dueReminders).toHaveBeenLastCalledWith(undefined);
 
     mockedNotes.dueReminders.mockResolvedValueOnce({ notes: [note], checkedAt: 'next' });
-    await tick();
+    await announce();
     expect(mockedNotes.dueReminders).toHaveBeenLastCalledWith(CHECKED_AT);
     expect(screen.getByText('Reminder: Dentist')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByRole('dialog', { name: 'Edit note' })).toBeInTheDocument();
-    await tick();
+    await announce();
     expect(mockedNotes.dueReminders).toHaveBeenLastCalledWith('next');
+  });
+
+  it('does not poll, but asks again on reconnecting', async () => {
+    await openAt('/', [buildNote({ title: 'One' })]);
+    await act(() => jest.advanceTimersByTimeAsync(10 * 60_000));
+    expect(mockedNotes.dueReminders).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      lastSocket().happen('connect');
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(mockedNotes.dueReminders).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once more when a reminder is announced during a check', async () => {
+    await openAt('/', [buildNote({ title: 'One' })]);
+    let answer: (due: { notes: Note[]; checkedAt: string }) => void = () => undefined;
+    mockedNotes.dueReminders.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await announce('a');
+    await announce('b');
+    expect(mockedNotes.dueReminders).toHaveBeenCalledTimes(2);
+
+    mockedNotes.dueReminders.mockResolvedValueOnce({
+      notes: [buildNote({ title: 'Late' })],
+      checkedAt: 'later',
+    });
+    await act(async () => {
+      answer({ notes: [], checkedAt: 'middle' });
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(mockedNotes.dueReminders).toHaveBeenLastCalledWith('middle');
+    expect(screen.getByText('Reminder: Late')).toBeInTheDocument();
   });
 
   it('does not leave an open editor', async () => {
@@ -198,7 +234,7 @@ describe('Due reminders', () => {
     const editor = await screen.findByRole('dialog', { name: 'Edit note' });
 
     mockedNotes.dueReminders.mockResolvedValueOnce({ notes: [due], checkedAt: 'next' });
-    await tick();
+    await announce();
     await user.click(screen.getByRole('button', { name: 'Open' }));
 
     expect(screen.getByText('Close the note you have open first.')).toBeInTheDocument();
@@ -208,14 +244,14 @@ describe('Due reminders', () => {
   it('sums up many, and tries again from the same time after a failure', async () => {
     const user = await openAt('/', [buildNote({ title: 'One' })]);
     mockedNotes.dueReminders.mockRejectedValueOnce(apiError(0, 'NETWORK_ERROR', 'Offline'));
-    await tick();
+    await announce();
     expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
 
     mockedNotes.dueReminders.mockResolvedValueOnce({
       notes: [1, 2, 3, 4].map(() => buildNote()),
       checkedAt: 'next',
     });
-    await tick();
+    await announce();
     expect(mockedNotes.dueReminders).toHaveBeenLastCalledWith(CHECKED_AT);
     expect(screen.getByText('4 reminders are due')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'View' }));

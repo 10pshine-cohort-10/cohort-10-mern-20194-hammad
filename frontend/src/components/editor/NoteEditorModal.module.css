@@ -39,6 +39,12 @@
   font-size: var(--text-sm);
 }
 
+.notice {
+  flex-basis: 100%;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
 .typeToggle {
   display: inline-flex;
   align-items: center;

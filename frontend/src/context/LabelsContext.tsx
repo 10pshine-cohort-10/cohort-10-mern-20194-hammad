@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { labelsApi } from '../api/labels.api';
 import { useNotes } from '../hooks/useNotes';
+import { useRealtimeEvent } from '../hooks/useRealtimeEvent';
 import type { Label } from '../types/models';
 import { sortLabels } from '../utils/labels';
 
@@ -46,7 +47,8 @@ export function LabelsProvider({ children }: { children: ReactNode }): ReactElem
         setStatus('ready');
       })
       .catch(() => {
-        if (active) setStatus('error');
+        // A quiet reload that fails keeps the labels there are.
+        if (active) setStatus((current) => (current === 'ready' ? current : 'error'));
       });
     return () => {
       active = false;
@@ -58,29 +60,58 @@ export function LabelsProvider({ children }: { children: ReactNode }): ReactElem
     setAttempt((count) => count + 1);
   }, []);
 
-  const createLabel = useCallback(async (name: string) => {
-    const label = await labelsApi.create(name);
-    setLabels((current) => sortLabels([...current.filter((l) => l.id !== label.id), label]));
-    return label;
-  }, []);
+  /** Adds the label, or replaces the one with its id. */
+  const showLabel = useCallback(
+    (label: Label) =>
+      setLabels((current) => sortLabels([...current.filter((l) => l.id !== label.id), label])),
+    [],
+  );
+  const forgetLabel = useCallback(
+    (id: string) => {
+      setLabels((current) => current.filter((label) => label.id !== id));
+      removeLabelFromNotes(id);
+    },
+    [removeLabelFromNotes],
+  );
+
+  // Changes made in the user's other tabs.
+  useRealtimeEvent('label:changed', (change) => {
+    if (change.action === 'deleted') {
+      forgetLabel(change.labelId);
+      return;
+    }
+    showLabel(change.label);
+    if (change.action === 'renamed') renameLabelInNotes(change.label);
+  });
+  useRealtimeEvent('connected', ({ missed }) => {
+    if (missed) setAttempt((count) => count + 1);
+  });
+
+  const createLabel = useCallback(
+    async (name: string) => {
+      const label = await labelsApi.create(name);
+      showLabel(label);
+      return label;
+    },
+    [showLabel],
+  );
 
   const renameLabel = useCallback(
     async (id: string, name: string) => {
       const label = await labelsApi.rename(id, name);
-      setLabels((current) => sortLabels(current.map((l) => (l.id === id ? label : l))));
+      showLabel(label);
       renameLabelInNotes(label);
       return label;
     },
-    [renameLabelInNotes],
+    [showLabel, renameLabelInNotes],
   );
 
   const deleteLabel = useCallback(
     async (id: string) => {
       await labelsApi.remove(id);
-      setLabels((current) => current.filter((label) => label.id !== id));
-      removeLabelFromNotes(id);
+      forgetLabel(id);
     },
-    [removeLabelFromNotes],
+    [forgetLabel],
   );
 
   const value = useMemo<LabelsContextValue>(

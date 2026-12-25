@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router';
 import { LabelsProvider } from '../../context/LabelsContext';
 import { NotesProvider } from '../../context/NotesContext';
+import { RealtimeProvider } from '../../context/RealtimeContext';
 import { parseNotesQuery } from '../../utils/notesQuery';
 import { labelOfPath, viewOfPath } from '../../utils/noteViews';
 import styles from './AppLayout.module.css';
@@ -47,25 +48,27 @@ export function AppLayout(): ReactElement {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   return (
-    <NotesProvider query={query}>
-      <LabelsProvider>
-        <ReminderAlerts />
-        <div className={styles.shell}>
-          <a className={styles.skipLink} href="#main">
-            Skip to content
-          </a>
-          <Topbar
-            onToggleMenu={toggleMenu}
-            menuExpanded={isMobileWidth() ? drawerOpen : !collapsed}
-          />
-          <div className={styles.body}>
-            <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
-            <main id="main" className={styles.main} tabIndex={-1}>
-              <Outlet />
-            </main>
+    <RealtimeProvider>
+      <NotesProvider query={query}>
+        <LabelsProvider>
+          <ReminderAlerts />
+          <div className={styles.shell}>
+            <a className={styles.skipLink} href="#main">
+              Skip to content
+            </a>
+            <Topbar
+              onToggleMenu={toggleMenu}
+              menuExpanded={isMobileWidth() ? drawerOpen : !collapsed}
+            />
+            <div className={styles.body}>
+              <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
+              <main id="main" className={styles.main} tabIndex={-1}>
+                <Outlet />
+              </main>
+            </div>
           </div>
-        </div>
-      </LabelsProvider>
-    </NotesProvider>
+        </LabelsProvider>
+      </NotesProvider>
+    </RealtimeProvider>
   );
 }

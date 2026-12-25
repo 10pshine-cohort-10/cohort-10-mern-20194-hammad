@@ -6,6 +6,7 @@ import { Modal } from '../components/common/Modal';
 import { Spinner } from '../components/common/Spinner';
 import { NoteEditorModal } from '../components/editor/NoteEditorModal';
 import { useNotes } from '../hooks/useNotes';
+import { useRealtimeEvent } from '../hooks/useRealtimeEvent';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
 import { listPathOf } from '../utils/noteViews';
@@ -66,6 +67,16 @@ export function NoteEditorRoute(): ReactElement | null {
     };
   }, [needsFetch, id, navigate, listPath, search, toast]);
 
+  // A note that isn't in the list doesn't get the list's updates: keep its newest copy here (a
+  // new colour or label shows at once, and so do changes made in another tab).
+  const keepNewest = (saved: Note): void => {
+    const keep = (current: Note | null): Note | null =>
+      current?.id === saved.id ? saved : current;
+    setFetched(keep);
+    setLastLoaded(keep);
+  };
+  useRealtimeEvent('note:updated', ({ note: changed }) => keepNewest(changed));
+
   if (!id) return <NoteEditorModal key="new" note={null} onClose={close} />;
 
   const note = loaded ?? (fetched?.id === id ? fetched : null) ?? (movedAway ? lastLoaded : null);
@@ -76,19 +87,5 @@ export function NoteEditorRoute(): ReactElement | null {
       </Modal>
     );
   }
-  return (
-    <NoteEditorModal
-      key={note.id}
-      note={note}
-      onClose={close}
-      // A note that isn't in the list doesn't get the list's updates: keep the saved copy
-      // here (a new colour or label shows at once).
-      onNoteChange={(saved) => {
-        const keep = (current: Note | null): Note | null =>
-          current?.id === saved.id ? saved : current;
-        setFetched(keep);
-        setLastLoaded(keep);
-      }}
-    />
-  );
+  return <NoteEditorModal key={note.id} note={note} onClose={close} onNoteChange={keepNewest} />;
 }
