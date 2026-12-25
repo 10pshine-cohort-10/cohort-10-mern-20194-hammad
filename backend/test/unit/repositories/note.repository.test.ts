@@ -35,7 +35,8 @@ function setup(): {
     | 'deleteMany'
     | 'aggregate'
     | 'bulkWrite'
-    | 'updateMany',
+    | 'updateMany'
+    | 'insertMany',
     sinon.SinonStub
   >;
   repo: ReturnType<typeof createNoteRepository>;
@@ -51,6 +52,7 @@ function setup(): {
     aggregate: sinon.stub(),
     bulkWrite: sinon.stub(),
     updateMany: sinon.stub(),
+    insertMany: sinon.stub(),
   };
   return { model, repo: createNoteRepository(model as unknown as NoteModel) };
 }
@@ -528,5 +530,41 @@ describe('note repository', () => {
     expect(await repo.restoreForUser('nope', userId)).to.equal(null);
     expect(await repo.deleteTrashedForUser('nope', userId)).to.equal(false);
     for (const stub of Object.values(model)) expect(stub).to.not.have.been.called;
+  });
+
+  it('findAllForExport reads every note outside the trash, in order', async () => {
+    const { model, repo } = setup();
+    const query = fakeQuery([buildLeanNote({ title: 'One' })]);
+    model.find.returns(query);
+
+    const notes = await repo.findAllForExport(userId);
+
+    expect(model.find).to.have.been.calledOnceWithExactly({ user: userId, trashedAt: null });
+    expect(query.sort).to.have.been.calledOnceWithExactly({ position: 1, _id: -1 });
+    expect(notes.map((note) => note.title)).to.deep.equal(['One']);
+    expect(await repo.findAllForExport('bad')).to.deep.equal([]);
+  });
+
+  it('importForUser adds the notes ahead of the others, in order, for this user', async () => {
+    const { model, repo } = setup();
+    const { _id, user, labels, trashedAt, position, attachments, ...item } = buildLeanNote();
+    model.findOne.returns(fakeQuery({ position: 4 }));
+    model.insertMany.resolves([{}, {}]);
+
+    const items = [
+      { ...item, checklist: [], labels: [] },
+      { ...item, title: 'Second', checklist: [], labels: [] },
+    ];
+    expect(await repo.importForUser(userId, items)).to.equal(2);
+
+    const [docs, options] = model.insertMany.firstCall.args as [Record<string, unknown>[], object];
+    expect(docs.map((doc) => [doc.user, doc.position, doc.title])).to.deep.equal([
+      [userId, 2, 'Shopping list'],
+      [userId, 3, 'Second'],
+    ]);
+    expect(options).to.deep.equal({ ordered: false });
+    expect(await repo.importForUser(userId, [])).to.equal(0);
+    expect(await repo.importForUser('bad', items)).to.equal(0);
+    expect(model.insertMany).to.have.been.calledOnce;
   });
 });

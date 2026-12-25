@@ -32,6 +32,19 @@ export type NoteCreateData = NoteContentData &
     labels?: string[];
   };
 
+/** A note from an import file, with its own state and dates. */
+export type NoteImportData = NoteBodyData &
+  Pick<
+    INote,
+    | 'color'
+    | 'isPinned'
+    | 'isArchived'
+    | 'reminderAt'
+    | 'reminderSentAt'
+    | 'createdAt'
+    | 'updatedAt'
+  > & { labels: string[] };
+
 /** An edit: any of the note's body fields and its colour. */
 export type NoteEditData = Partial<NoteBodyData & Pick<INote, 'color'>>;
 
@@ -74,6 +87,13 @@ export interface NoteRepository {
   findByIdForUser(id: string, userId: string): Promise<NoteRecord | null>;
   /** Creates a note first in the manual order. */
   create(userId: string, data: NoteCreateData): Promise<NoteRecord>;
+  /** Every note of the user outside the trash, in their manual order. */
+  findAllForExport(userId: string): Promise<NoteRecord[]>;
+  /**
+   * Adds notes ahead of the user's others, keeping their order (the caller checks the labels
+   * are the user's). Returns how many were saved.
+   */
+  importForUser(userId: string, items: NoteImportData[]): Promise<number>;
   /** Edits a note. Null if it doesn't exist or is in the trash. */
   updateForUser(id: string, userId: string, update: NoteEditData): Promise<NoteRecord | null>;
   /**
@@ -249,6 +269,16 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     return doc ? toNoteRecord(doc) : null;
   }
 
+  /** Where `count` new notes start to go before the user's first one (may be negative). */
+  async function positionBeforeFirst(userId: string, count: number): Promise<number> {
+    const first = await NoteModel.findOne({ user: userId })
+      .sort({ position: 1 })
+      .select('position')
+      .lean<Pick<LeanNote, 'position'>>()
+      .exec();
+    return first ? first.position - count : 0;
+  }
+
   return {
     async findAllByUser(userId, { page, limit, ...options }) {
       if (!isValidObjectId(userId)) return { items: [], total: 0 };
@@ -328,19 +358,38 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     findByIdForUser: findOwned,
 
     async create(userId, data) {
-      // Before the user's first note in the manual order (positions may be negative).
-      const first = await NoteModel.findOne({ user: userId })
-        .sort({ position: 1 })
-        .select('position')
-        .lean<Pick<LeanNote, 'position'>>()
-        .exec();
-      const position = first ? first.position - 1 : 0;
+      const position = await positionBeforeFirst(userId, 1);
       const doc = await NoteModel.create({ ...toDocFields(data), user: userId, position });
       const created = doc.toObject<LeanNote>();
       if (created.labels.length === 0) return toNoteRecord({ ...created, labels: [] });
       // Read it back for the labels' names.
       const withLabels = await findOwned(created._id.toString(), userId);
       return withLabels ?? toNoteRecord({ ...created, labels: [] });
+    },
+
+    async findAllForExport(userId) {
+      if (!isValidObjectId(userId)) return [];
+      const docs = await NoteModel.find({ user: userId, trashedAt: null })
+        .sort({ position: 1, _id: -1 })
+        .populate(WITH_LABELS)
+        .lean<PopulatedLeanNote[]>()
+        .exec();
+      return docs.map(toNoteRecord);
+    },
+
+    async importForUser(userId, items) {
+      if (!isValidObjectId(userId) || items.length === 0) return 0;
+      const start = await positionBeforeFirst(userId, items.length);
+      // Mongoose fills in createdAt and updatedAt only where they are missing.
+      const docs = await NoteModel.insertMany(
+        items.map((item, index) => ({
+          ...toDocFields(item),
+          user: userId,
+          position: start + index,
+        })),
+        { ordered: false },
+      );
+      return docs.length;
     },
 
     updateForUser(id, userId, update) {

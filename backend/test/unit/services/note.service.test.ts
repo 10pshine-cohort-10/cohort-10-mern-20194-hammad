@@ -44,6 +44,8 @@ function setup(): {
     removeLabelFromAll: sinon.stub(),
     deleteAllByUser: sinon.stub(),
     getStatsForUser: sinon.stub(),
+    findAllForExport: sinon.stub(),
+    importForUser: sinon.stub(),
   };
   const labels = { countOwnedByUser: sinon.stub() };
   return { notes, labels, service: createNoteService({ notes, labels, trashRetentionDays: 30 }) };

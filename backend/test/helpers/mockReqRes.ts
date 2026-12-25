@@ -64,6 +64,7 @@ export interface MockResponse {
   json: sinon.SinonStub;
   send: sinon.SinonStub;
   setHeader: sinon.SinonStub;
+  attachment: sinon.SinonStub;
   cookie: sinon.SinonStub;
   clearCookie: sinon.SinonStub;
   headersSent: boolean;
@@ -76,11 +77,19 @@ export function mockResponse(): Response & MockResponse {
     json: sinon.stub(),
     send: sinon.stub(),
     setHeader: sinon.stub(),
+    attachment: sinon.stub(),
     cookie: sinon.stub(),
     clearCookie: sinon.stub(),
     headersSent: false,
   };
-  for (const method of [res.status, res.json, res.send, res.cookie, res.clearCookie]) {
+  for (const method of [
+    res.status,
+    res.json,
+    res.send,
+    res.attachment,
+    res.cookie,
+    res.clearCookie,
+  ]) {
     method.returns(res);
   }
   return res as unknown as Response & MockResponse;
