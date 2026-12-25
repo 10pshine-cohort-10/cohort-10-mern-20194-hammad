@@ -1,6 +1,7 @@
-import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
+import axios, { AxiosError, AxiosHeaders, type AxiosRequestConfig } from 'axios';
 import { API_URL } from '../config';
 import type { ApiError, ApiErrorBody, ApiSuccess } from '../types/models';
+import { filenameFrom, type DownloadedFile } from '../utils/download';
 
 /** Thrown by every API helper: an Error that also carries the normalized ApiError fields. */
 export class ApiRequestError extends Error implements ApiError {
@@ -36,13 +37,23 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   );
 }
 
+/** A download asks for text, so its JSON error body arrives unparsed. */
+function parseIfText(body: unknown): unknown {
+  if (typeof body !== 'string') return body;
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return body;
+  }
+}
+
 /** Turns anything axios can throw into one ApiRequestError shape. */
 export function normalizeError(err: unknown): ApiRequestError {
   if (err instanceof ApiRequestError) return err;
 
   if (axios.isAxiosError(err)) {
     const status = err.response?.status ?? 0;
-    const body: unknown = err.response?.data;
+    const body = parseIfText(err.response?.data);
     if (isApiErrorBody(body)) {
       return new ApiRequestError({
         ...body.error,
@@ -102,7 +113,44 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
   return response.data.data;
 }
 
+/** Exports and imports carry many notes, so they may take longer than other requests. */
+const TRANSFER_TIMEOUT_MS = 60_000;
+
+/** Gets a file: its text as sent, and its name. */
+async function download(url: string, config?: AxiosRequestConfig): Promise<DownloadedFile> {
+  const response = await http.request<string>({
+    timeout: TRANSFER_TIMEOUT_MS,
+    ...config,
+    method: 'GET',
+    url,
+    responseType: 'text',
+  });
+  return {
+    text: response.data,
+    filename: filenameFrom(
+      AxiosHeaders.from(response.headers as AxiosHeaders).get('Content-Disposition'),
+    ),
+  };
+}
+
+/** Sends one file as the multipart field "file". */
+function upload<T>(url: string, file: File, config?: AxiosRequestConfig): Promise<T> {
+  const data = new FormData();
+  data.append('file', file);
+  return request<T>({
+    timeout: TRANSFER_TIMEOUT_MS,
+    // Instead of the JSON default; the browser adds the boundary.
+    headers: { 'Content-Type': 'multipart/form-data' },
+    ...config,
+    method: 'POST',
+    url,
+    data,
+  });
+}
+
 export const api = {
+  download,
+  upload,
   get: <T>(url: string, config?: AxiosRequestConfig): Promise<T> =>
     request<T>({ ...config, method: 'GET', url }),
   post: <T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> =>

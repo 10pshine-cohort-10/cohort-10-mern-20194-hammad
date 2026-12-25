@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MAX_LABEL_NAME_LENGTH, MAX_LABELS_PER_USER } from '../models/label.model';
 import { objectIdSchema } from './common.schemas';
 
-const labelNameSchema = z
+export const labelNameSchema = z
   .string({ error: 'Name must be text' })
   .trim()
   .min(1, 'Give the label a name')

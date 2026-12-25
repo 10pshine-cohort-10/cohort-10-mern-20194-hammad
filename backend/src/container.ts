@@ -3,6 +3,10 @@ import { env } from './config/env';
 import { createAuthController, type AuthController } from './controllers/auth.controller';
 import { createLabelController, type LabelController } from './controllers/label.controller';
 import { createNoteController, type NoteController } from './controllers/note.controller';
+import {
+  createTransferController,
+  type TransferController,
+} from './controllers/transfer.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createRequireAuth } from './middlewares/auth';
 import { Label } from './models/label.model';
@@ -14,6 +18,7 @@ import { createUserRepository } from './repositories/user.repository';
 import { createAuthService } from './services/auth.service';
 import { createLabelService } from './services/label.service';
 import { createNoteService } from './services/note.service';
+import { createTransferService } from './services/transfer.service';
 import { createUserService } from './services/user.service';
 import type { AuthCookieConfig } from './utils/cookies';
 import { durationToMs } from './utils/duration';
@@ -25,6 +30,7 @@ export interface Container {
   requireAuth: RequestHandler;
   authController: AuthController;
   noteController: NoteController;
+  transferController: TransferController;
   labelController: LabelController;
   userController: UserController;
 }
@@ -56,6 +62,9 @@ export function createContainer(): Container {
         labels,
         trashRetentionDays: env.TRASH_RETENTION_DAYS,
       }),
+    }),
+    transferController: createTransferController({
+      transferService: createTransferService({ notes, labels }),
     }),
     labelController: createLabelController({
       labelService: createLabelService({ labels, notes }),

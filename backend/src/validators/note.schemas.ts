@@ -11,16 +11,16 @@ import { MAX_CHECKLIST_ITEMS } from '../utils/checklist';
 import { idParamsSchema, objectIdSchema, paginationQuerySchema } from './common.schemas';
 import { labelIdsSchema } from './label.schemas';
 
-const titleSchema = z
+export const titleSchema = z
   .string({ error: 'Title must be text' })
   .trim()
   .max(MAX_TITLE_LENGTH, `Title must be at most ${MAX_TITLE_LENGTH} characters`);
 
-const contentSchema = z
+export const contentSchema = z
   .string({ error: 'Content must be text' })
   .max(MAX_CONTENT_LENGTH, `Content must be at most ${MAX_CONTENT_LENGTH} characters`);
 
-const noteTypeSchema = z.enum(NOTE_TYPES, { error: 'Type must be text or checklist' });
+export const noteTypeSchema = z.enum(NOTE_TYPES, { error: 'Type must be text or checklist' });
 
 /** One checklist line. A new item has no id; blank items are dropped when the note is saved. */
 const checklistItemSchema = z.object({
@@ -59,7 +59,7 @@ export const createNoteBodySchema = z.object({
   labelIds: labelIdsSchema.default([]),
 });
 
-const colorSchema = z.enum(NOTE_COLORS, { error: 'Choose one of the palette colours' });
+export const colorSchema = z.enum(NOTE_COLORS, { error: 'Choose one of the palette colours' });
 
 /**
  * A partial update: at least one field. Changing the type converts the note (text lines become
@@ -78,7 +78,7 @@ export const updateNoteBodySchema = z
   });
 
 /** An ISO date and time with a time zone ("2027-01-05T08:00:00+05:00"), as a Date. */
-const isoDateTimeSchema = z.iso
+export const isoDateTimeSchema = z.iso
   .datetime({
     offset: true,
     error: 'Give a date and time with a time zone, such as 2027-01-05T08:00:00Z',

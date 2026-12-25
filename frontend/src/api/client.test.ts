@@ -46,6 +46,41 @@ describe('api client', () => {
     expect(user).toEqual({ id: 'u1' });
   });
 
+  it('download gives the text as sent, even JSON, and the name', async () => {
+    const adapter: AxiosAdapter = async (config) => ({
+      ...(await respond(200, '{"version":1}')(config)),
+      headers: new AxiosHeaders({ 'Content-Disposition': 'attachment; filename="a.json"' }),
+    });
+    await expect(api.download('/x', { adapter })).resolves.toEqual({
+      text: '{"version":1}',
+      filename: 'a.json',
+    });
+  });
+
+  it('download reads the error out of a text answer', async () => {
+    const text = JSON.stringify(errorBody('NOTE_NOT_FOUND', 'Note not found'));
+    await expect(api.download('/x', { adapter: respond(404, text) })).rejects.toMatchObject({
+      code: 'NOTE_NOT_FOUND',
+      status: 404,
+    });
+    await expect(api.download('/x', { adapter: respond(502, '<html>') })).rejects.toMatchObject({
+      code: 'UNKNOWN_ERROR',
+      status: 502,
+    });
+  });
+
+  it('upload sends the file as a form, not as JSON', async () => {
+    let sent: unknown;
+    const adapter: AxiosAdapter = (config) => {
+      sent = config.data;
+      return respond(200, { success: true, data: { imported: 1 } })(config);
+    };
+    const file = new File(['{}'], 'notes.json');
+    await expect(api.upload('/x', file, { adapter })).resolves.toEqual({ imported: 1 });
+    expect(sent).toBeInstanceOf(FormData);
+    expect((sent as FormData).get('file')).toMatchObject({ name: 'notes.json' });
+  });
+
   it('sends the body and method for post/patch/put/delete', async () => {
     const seen: { method?: string; data?: unknown }[] = [];
     const adapter: AxiosAdapter = (config) => {

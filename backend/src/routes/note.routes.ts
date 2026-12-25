@@ -1,5 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { NoteController } from '../controllers/note.controller';
+import type { TransferController } from '../controllers/transfer.controller';
+import { uploadImport } from '../middlewares/uploadImport';
 import { validate } from '../middlewares/validate';
 import { idParamsSchema } from '../validators/common.schemas';
 import { setNoteLabelsBodySchema } from '../validators/label.schemas';
@@ -14,13 +16,19 @@ import {
   reorderNotesBodySchema,
   updateNoteBodySchema,
 } from '../validators/note.schemas';
+import { exportQuerySchema } from '../validators/transfer.schemas';
 
 export interface NoteRouterDeps {
   controller: NoteController;
+  transferController: TransferController;
   requireAuth: RequestHandler;
 }
 
-export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): Router {
+export function createNoteRouter({
+  controller,
+  transferController,
+  requireAuth,
+}: NoteRouterDeps): Router {
   const router = Router();
   const withId = validate({ params: idParamsSchema });
 
@@ -37,8 +45,15 @@ export function createNoteRouter({ controller, requireAuth }: NoteRouterDeps): R
     validate({ query: dueRemindersQuerySchema }),
     controller.dueReminders,
   );
+  router.get('/export', transferController.exportAll);
+  router.post('/import', uploadImport, transferController.importNotes);
 
   router.get('/:id', withId, controller.get);
+  router.get(
+    '/:id/export',
+    validate({ params: idParamsSchema, query: exportQuerySchema }),
+    transferController.exportNote,
+  );
   router.patch(
     '/:id',
     validate({ params: idParamsSchema, body: updateNoteBodySchema }),

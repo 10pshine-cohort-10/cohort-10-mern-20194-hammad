@@ -74,7 +74,7 @@ export interface NoteServiceDeps {
 }
 
 /** Same answer for "doesn't exist" and "belongs to someone else", so ids can't be probed. */
-function noteNotFound(): NotFoundError {
+export function noteNotFound(): NotFoundError {
   return new NotFoundError('Note not found', 'NOTE_NOT_FOUND');
 }
 
@@ -132,15 +132,15 @@ function prepareContent(html: string): Pick<NoteContentData, 'content' | 'conten
   return { content, contentText: htmlToText(content) };
 }
 
-type NoteBody = Omit<NoteBodyData, 'title' | 'type'>;
+export type NoteBody = Omit<NoteBodyData, 'title' | 'type'>;
 
 /** A text note's body: its HTML, and no checklist. */
-function textBody(html: string): NoteBody {
+export function textBody(html: string): NoteBody {
   return { ...prepareContent(html), checklist: [] };
 }
 
 /** A checklist note's body: its items, no HTML, and the items' text for search. */
-function checklistBody(items: readonly ChecklistItemInput[]): NoteBody {
+export function checklistBody(items: readonly ChecklistItemInput[]): NoteBody {
   const checklist = normalizeChecklist(items);
   return { content: '', contentText: checklistToText(checklist), checklist };
 }
@@ -176,7 +176,7 @@ export function copyTitle(title: string): string {
   return title.slice(0, MAX_TITLE_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX;
 }
 
-function isEmpty(title: string, contentText: string): boolean {
+export function isEmpty(title: string, contentText: string): boolean {
   return title.trim() === '' && contentText.trim() === '';
 }
 

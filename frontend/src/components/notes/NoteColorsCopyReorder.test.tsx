@@ -109,9 +109,11 @@ describe('Make a copy', () => {
     await user.keyboard('{ArrowDown}');
     expect(within(menu).getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Download as…' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
     expect(within(menu).getByRole('menuitem', { name: 'Add label' })).toHaveFocus();
     await user.keyboard('{End}');
-    expect(within(menu).getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
+    expect(within(menu).getByRole('menuitem', { name: 'Download as…' })).toHaveFocus();
     await user.click(within(menu).getByRole('menuitem', { name: 'Make a copy' }));
 
     expect(mockedNotes.copy).toHaveBeenCalledWith(note.id);

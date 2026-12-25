@@ -127,6 +127,19 @@ export interface DueReminders {
   checkedAt: string;
 }
 
+export type ExportFormat = 'txt' | 'md' | 'json';
+
+/** POST /notes/import (backend/src/types/transfer.ts). */
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  errors: {
+    /** The note's place in the file, from 1; null when it isn't about one note. */
+    note: number | null;
+    message: string;
+  }[];
+}
+
 /** Counts for the profile screen. Trashed notes only count towards `trashed`. */
 export interface NoteStats {
   total: number;

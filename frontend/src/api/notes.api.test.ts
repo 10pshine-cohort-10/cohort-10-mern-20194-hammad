@@ -3,7 +3,15 @@ import { NOTES_PAGE_LIMIT, notesApi } from './notes.api';
 import { buildNote, pageOf } from '../test-utils/renderApp';
 
 jest.mock('./client', () => ({
-  api: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  api: {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+    patch: jest.fn(),
+    delete: jest.fn(),
+    download: jest.fn(),
+    upload: jest.fn(),
+  },
 }));
 
 const mockedApi = jest.mocked(api);
@@ -86,5 +94,22 @@ describe('notesApi', () => {
     expect(mockedApi.delete).toHaveBeenCalledWith('/notes/n1/permanent');
     await expect(notesApi.emptyTrash()).resolves.toBe(4);
     expect(mockedApi.delete).toHaveBeenLastCalledWith('/notes/trash');
+  });
+
+  it('exports download a file, and import uploads one', async () => {
+    const file = { filename: 'a.md', text: '# A' };
+    mockedApi.download.mockResolvedValue(file);
+    await expect(notesApi.exportNote('a/b', 'md')).resolves.toBe(file);
+    expect(mockedApi.download).toHaveBeenCalledWith('/notes/a%2Fb/export', {
+      params: { format: 'md' },
+    });
+    await notesApi.exportAll();
+    expect(mockedApi.download).toHaveBeenLastCalledWith('/notes/export');
+
+    const result = { imported: 1, skipped: 0, errors: [] };
+    mockedApi.upload.mockResolvedValue(result);
+    const upload = new File(['{}'], 'a.json');
+    await expect(notesApi.importNotes(upload)).resolves.toBe(result);
+    expect(mockedApi.upload).toHaveBeenCalledWith('/notes/import', upload);
   });
 });

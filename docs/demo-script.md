@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 21 of the [roadmap](ROADMAP.md)).
+to 22 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -74,9 +74,11 @@ to 21 of the [roadmap](ROADMAP.md)).
 11. In the top bar, press the **theme** button to step through dark, light and system, and the
     **view** button to show the notes as a list. Refresh the page: both are remembered, with no
     white flash. They are saved to the account, so another browser gets them after login.
-12. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+12. On a card, open **More actions → Download as…** and pick Markdown, then open the file. On the
+    **Profile** page, **Export all notes** saves everything to one JSON file.
+13. Optional: narrow the window to show the sidebar turning into a drawer and the grid
     reflowing.
-13. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+14. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
     the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

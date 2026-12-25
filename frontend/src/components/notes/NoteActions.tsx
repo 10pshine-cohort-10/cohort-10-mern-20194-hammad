@@ -4,6 +4,7 @@ import type { Note } from '../../types/models';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icon, type IconName } from '../common/Icon';
 import { ColorPicker } from './ColorPicker';
+import { DownloadMenu } from './DownloadMenu';
 import { LabelPicker } from './LabelPicker';
 import styles from './NoteActions.module.css';
 import { NoteMenu } from './NoteMenu';
@@ -57,7 +58,8 @@ export function NoteActions({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
-  // The label and reminder pickers open from the "More" button.
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  // The label and reminder pickers and the download menu open from the "More" button.
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const name = note.title.trim() || 'Untitled note';
 
@@ -152,6 +154,7 @@ export function NoteActions({
               onSelect: () => setReminderOpen(true),
             },
             { label: 'Make a copy', icon: 'copy', onSelect: () => void copyNote(note.id) },
+            { label: 'Download as…', icon: 'download', onSelect: () => setDownloadOpen(true) },
           ]}
         />
       )}
@@ -170,6 +173,14 @@ export function NoteActions({
           anchorRef={menuButtonRef}
           onClose={() => setReminderOpen(false)}
           onChanged={onChanged}
+        />
+      )}
+
+      {editable && downloadOpen && (
+        <DownloadMenu
+          note={note}
+          anchorRef={menuButtonRef}
+          onClose={() => setDownloadOpen(false)}
         />
       )}
 
