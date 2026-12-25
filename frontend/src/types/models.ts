@@ -114,6 +114,13 @@ export interface Note {
   daysUntilPurge?: number;
 }
 
+/** GET /notes/reminders/due (backend/src/types/note.ts). */
+export interface DueReminders {
+  notes: Note[];
+  /** The server's time of this check: send it as `since` next time. */
+  checkedAt: string;
+}
+
 /** Counts for the profile screen. Trashed notes only count towards `trashed`. */
 export interface NoteStats {
   total: number;

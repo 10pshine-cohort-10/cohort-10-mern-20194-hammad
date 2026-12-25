@@ -5,6 +5,7 @@ import { NotesProvider } from '../../context/NotesContext';
 import { parseNotesQuery } from '../../utils/notesQuery';
 import { labelOfPath, viewOfPath } from '../../utils/noteViews';
 import styles from './AppLayout.module.css';
+import { ReminderAlerts } from './ReminderAlerts';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
@@ -25,7 +26,7 @@ export function AppLayout(): ReactElement {
 
   const [params] = useSearchParams();
   const search = params.toString();
-  // The page picks the view (/archive, /trash) or label; the URL's query string narrows it.
+  // The page picks the view (/archive, /trash, /reminders) or label; the URL's query string narrows it.
   const { pathname } = useLocation();
   const view = viewOfPath(pathname);
   const label = labelOfPath(pathname);
@@ -48,6 +49,7 @@ export function AppLayout(): ReactElement {
   return (
     <NotesProvider query={query}>
       <LabelsProvider>
+        <ReminderAlerts />
         <div className={styles.shell}>
           <a className={styles.skipLink} href="#main">
             Skip to content

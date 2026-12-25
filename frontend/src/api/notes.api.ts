@@ -1,4 +1,11 @@
-import type { ChecklistItemInput, Note, NoteColor, NoteType, Page } from '../types/models';
+import type {
+  ChecklistItemInput,
+  DueReminders,
+  Note,
+  NoteColor,
+  NoteType,
+  Page,
+} from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
 import { api } from './client';
 
@@ -63,6 +70,17 @@ export const notesApi = {
         isChecked,
       })
     ).note,
+
+  /** Sets a reminder (an ISO time in the future). Not an edit. */
+  setReminder: async (id: string, reminderAt: string): Promise<Note> =>
+    (await api.put<NotePayload>(`${noteUrl(id)}/reminder`, { reminderAt })).note,
+
+  clearReminder: async (id: string): Promise<Note> =>
+    (await api.delete<NotePayload>(`${noteUrl(id)}/reminder`)).note,
+
+  /** Reminders that fell due since the last check (its checkedAt); none on the first one. */
+  dueReminders: (since?: string): Promise<DueReminders> =>
+    api.get<DueReminders>('/notes/reminders/due', { params: since ? { since } : {} }),
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

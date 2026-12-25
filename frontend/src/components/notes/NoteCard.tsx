@@ -8,6 +8,7 @@ import { ChecklistPreview } from './ChecklistPreview';
 import { LabelChips } from './LabelChips';
 import styles from './NoteCard.module.css';
 import { NoteActions } from './NoteActions';
+import { ReminderChip } from './ReminderChip';
 
 type Props = {
   note: Note;
@@ -83,8 +84,9 @@ export const NoteCard = memo(function NoteCard({
         // Outside the link: a checkbox can't sit inside one.
         <ChecklistPreview note={note} to={inTrash ? undefined : to} highlight={highlight} />
       )}
-      {note.labels.length > 0 && (
+      {(note.reminderAt ?? note.labels.length > 0) && (
         <div className={styles.labels}>
+          {note.reminderAt && <ReminderChip reminderAt={note.reminderAt} />}
           <LabelChips labels={note.labels} />
         </div>
       )}

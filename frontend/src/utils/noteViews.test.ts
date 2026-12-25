@@ -16,6 +16,7 @@ describe('note views', () => {
     expect(viewOfPath('/')).toBe('active');
     expect(viewOfPath('/archive/notes/1')).toBe('archived');
     expect(viewOfPath('/trash')).toBe('trash');
+    expect(viewOfPath('/reminders/notes/1')).toBe('reminders');
     expect(viewOfPath('/profile')).toBe('active');
   });
 

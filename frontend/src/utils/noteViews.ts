@@ -1,11 +1,15 @@
-/** Where notes are kept: the dashboard, the archive or the trash. Matches the API's ?view=. */
-export type NoteView = 'active' | 'archived' | 'trash';
+/**
+ * Where notes are kept: the dashboard, the archive or the trash; or the ones with a reminder.
+ * Matches the API's ?view=.
+ */
+export type NoteView = 'active' | 'archived' | 'trash' | 'reminders';
 
 /** The page that lists each view. */
 export const VIEW_PATHS: Record<NoteView, string> = {
   active: '/',
   archived: '/archive',
   trash: '/trash',
+  reminders: '/reminders',
 };
 
 /** A label's page lists its notes. */

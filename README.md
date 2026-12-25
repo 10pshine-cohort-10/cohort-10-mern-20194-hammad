@@ -54,8 +54,12 @@ message, details }, requestId }`), field-level validation messages with zod, and
   **Completed** group you can fold away, and items can be dragged (or moved with the keyboard)
   into a new order. Cards show the first items with checkboxes you can tick right there. Up to
   200 items of up to 500 characters; search finds the items' text.
+- **Reminders:** **Remind me** in a note's **More actions** menu offers later today, tomorrow,
+  next week or any date and time. The note shows the time (red once it has passed), and the
+  **Reminders** page lists upcoming reminders soonest first, then past ones. While the app is
+  open, a message appears within about a minute of a reminder falling due.
 
-Reminders and real-time sync come in later steps of the roadmap.
+Real-time sync comes in a later step of the roadmap.
 
 ## Tech stack
 
@@ -232,6 +236,9 @@ repositories`. Every success response is `{ success: true, data }`.
 | PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
 | PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
 | PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                   |
+| PUT    | `/api/notes/:id/reminder`          | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)       |
+| DELETE | `/api/notes/:id/reminder`          | Yes  | Remove a note's reminder                                                |
+| GET    | `/api/notes/reminders/due`         | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`     |
 | GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                             |
 | POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
 | PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                 |
@@ -246,7 +253,7 @@ repositories`. Every success response is `{ success: true, data }`.
 
 | Parameter       | Values                                                                          |
 | --------------- | ------------------------------------------------------------------------------- |
-| `view`          | `active` (default), `archived` or `trash`                                       |
+| `view`          | `active` (default), `archived`, `trash` or `reminders`                          |
 | `page`, `limit` | Page number and page size (default 1 and 20)                                    |
 | `q`             | Search text, up to 100 characters. Best matches come first unless `sort` is set |
 | `type`          | `text` or `checklist`                                                           |
@@ -273,6 +280,13 @@ positions. Its `content` is empty and its `contentText` is the items' text, one 
 search finds them. Changing `type` alone converts the note: each line of the text becomes an
 unticked item, or each item becomes a paragraph. An item that isn't in the note answers 404
 `CHECKLIST_ITEM_NOT_FOUND`.
+
+`reminderAt` needs a time zone (`2027-01-05T08:00:00+05:00`) and is stored in UTC. A time that
+has passed answers 400 `REMINDER_IN_PAST`, one more than ten years ahead 400
+`REMINDER_TOO_FAR`. Setting or removing a reminder doesn't change `updatedAt`. `view=reminders`
+includes archived notes. A job runs every minute, marks due reminders as sent
+(`reminderSentAt`) and logs `reminder.due`. Clients poll `/api/notes/reminders/due`: the first
+call without `since`, later ones with the last `checkedAt`; it looks back at most a day.
 
 ## Troubleshooting
 

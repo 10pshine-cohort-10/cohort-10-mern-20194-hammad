@@ -8,8 +8,11 @@ import styles from './Sidebar.module.css';
 
 type SidebarLink = { to: string; label: string; icon: IconName };
 
-/** Notes first, then the user's labels and "Edit labels", then Archive and Trash. */
-const NOTES: SidebarLink = { to: '/', label: 'Notes', icon: 'notes' };
+/** Notes and Reminders first, then the user's labels and "Edit labels", then Archive and Trash. */
+const TOP: SidebarLink[] = [
+  { to: '/', label: 'Notes', icon: 'notes' },
+  { to: '/reminders', label: 'Reminders', icon: 'bell' },
+];
 const PLACES: SidebarLink[] = [
   { to: '/archive', label: 'Archive', icon: 'archive' },
   { to: '/trash', label: 'Trash', icon: 'trash' },
@@ -29,7 +32,7 @@ export function Sidebar({ collapsed, drawerOpen, onCloseDrawer }: Props): ReactE
   const { labels } = useLabels();
   const [editingLabels, setEditingLabels] = useState(false);
   const links: SidebarLink[] = [
-    NOTES,
+    ...TOP,
     ...labels.map((label) => ({
       to: labelPath(label.id),
       label: label.name,

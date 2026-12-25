@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 19 of the [roadmap](ROADMAP.md)).
+to 20 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -65,12 +65,15 @@ to 19 of the [roadmap](ROADMAP.md)).
    Open it, press `Enter` after an item to add one, `Backspace` in an empty item to delete it,
    and drag an item by its handle. Then open a text note and press **Show checkboxes** (the
    list icon at the bottom left): each line becomes an item. **Hide checkboxes** turns them back.
-9. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
-   match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
-   then open **Filter** and sort by title.
-10. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+9. On a card, open **More actions → Remind me** and pick a time two minutes ahead. Open
+   **Reminders** in the sidebar and carry on: when it falls due, a message appears within about a
+   minute, the time turns red, and the terminal shows `reminder.due`.
+10. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+    match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
+    then open **Filter** and sort by title.
+11. Optional: narrow the window to show the sidebar turning into a drawer and the grid
     reflowing.
-11. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+12. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
     the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

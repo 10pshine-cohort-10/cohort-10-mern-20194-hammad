@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Modal } from '../common/Modal';
 import { LabelChips } from '../notes/LabelChips';
 import { NoteActions } from '../notes/NoteActions';
+import { ReminderChip } from '../notes/ReminderChip';
 import { ChecklistEditor } from './ChecklistEditor';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
@@ -40,7 +41,7 @@ const MAX_TITLE = 255;
  * them.
  */
 export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactElement {
-  const { createNote, updateNote, setNoteLabels } = useNotes();
+  const { createNote, updateNote, setNoteLabels, setReminder } = useNotes();
   const toast = useToast();
   const initialTitle = note?.title ?? '';
   const initialContent = note?.content ?? '';
@@ -132,6 +133,11 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
       note.id,
       note.labels.filter((label) => label.id !== labelId),
     );
+    if (saved) onNoteChange?.(saved);
+  };
+
+  const removeReminder = async (): Promise<void> => {
+    const saved = note && (await setReminder(note.id, null));
     if (saved) onNoteChange?.(saved);
   };
 
@@ -229,6 +235,9 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
                 if (note || textStart.version > 0) editor.commands.focus('end');
               }}
             />
+          )}
+          {note?.reminderAt && (
+            <ReminderChip reminderAt={note.reminderAt} onRemove={() => void removeReminder()} />
           )}
           {note && (
             <LabelChips labels={note.labels} onRemove={(label) => void removeLabel(label.id)} />
