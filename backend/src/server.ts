@@ -4,6 +4,7 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { connect, disconnect } from './db/connect';
 import { startPurgeTrashJob } from './jobs/purgeTrash.job';
+import { startRemindersJob } from './jobs/reminders.job';
 import { Note } from './models/note.model';
 import { createNoteRepository } from './repositories/note.repository';
 
@@ -57,11 +58,9 @@ async function start(): Promise<void> {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server.started');
   });
 
-  startPurgeTrashJob({
-    notes: createNoteRepository(Note),
-    retentionDays: env.TRASH_RETENTION_DAYS,
-    log: logger,
-  });
+  const notes = createNoteRepository(Note);
+  startPurgeTrashJob({ notes, retentionDays: env.TRASH_RETENTION_DAYS, log: logger });
+  startRemindersJob({ notes, log: logger });
 
   registerShutdownHandlers(server);
 }

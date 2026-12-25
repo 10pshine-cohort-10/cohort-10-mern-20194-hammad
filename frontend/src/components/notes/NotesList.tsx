@@ -46,7 +46,8 @@ export function NotesList({ view, label, empty }: Props): ReactElement {
   const others = pinned.length > 0 ? notes.filter((note) => !note.isPinned) : notes;
   const gridProps = { basePath, search, highlight: query.q };
   // Drag-and-drop only where the notes are shown in their manual order, all of them.
-  const canReorder = view !== 'trash' && !label && !narrowed && !query.sort && !query.order;
+  const canReorder =
+    view !== 'trash' && view !== 'reminders' && !label && !narrowed && !query.sort && !query.order;
 
   const grid = (list: typeof notes, label: string, headingLevel: 2 | 3): ReactElement =>
     canReorder ? (

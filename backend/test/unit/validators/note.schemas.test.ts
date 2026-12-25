@@ -2,6 +2,8 @@ import { expect } from 'chai';
 import {
   checklistItemParamsSchema,
   checklistItemStateBodySchema,
+  dueRemindersQuerySchema,
+  reminderBodySchema,
   createNoteBodySchema,
   listNotesQuerySchema,
   pinNoteBodySchema,
@@ -17,6 +19,17 @@ describe('note schemas', () => {
       title: 'Hi',
     });
     expect(createNoteBodySchema.parse({})).to.deep.equal(empty);
+  });
+
+  it('reminder: takes an ISO time with a zone, as a UTC date', () => {
+    expect(reminderBodySchema.parse({ reminderAt: '2027-01-05T08:00:00+05:00' })).to.deep.equal({
+      reminderAt: new Date('2027-01-05T03:00:00Z'),
+    });
+    for (const reminderAt of ['2027-01-05T08:00:00', '2027-01-05', 'soon', 5, null, undefined]) {
+      expect(reminderBodySchema.safeParse({ reminderAt }).success).to.equal(false);
+    }
+    expect(dueRemindersQuerySchema.parse({})).to.deep.equal({});
+    expect(dueRemindersQuerySchema.safeParse({ since: 'x' }).success).to.equal(false);
   });
 
   describe('checklists', () => {

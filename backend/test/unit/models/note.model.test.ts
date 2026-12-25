@@ -55,6 +55,7 @@ describe('Note model', () => {
       position: 1,
     });
     expect(indexes).to.deep.include({ user: 1, reminderAt: 1 });
+    expect(indexes).to.deep.include({ reminderSentAt: 1, reminderAt: 1 });
     expect(indexes).to.deep.include({ user: 1, labels: 1 });
     expect(indexes).to.deep.include({ title: 'text', contentText: 'text' });
   });

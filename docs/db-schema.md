@@ -56,8 +56,8 @@ from the start with a default, so no data migration is needed when those feature
 | `isArchived`     | Boolean          | Default `false` (step 15)                                                                                             |
 | `trashedAt`      | Date \| null     | Default `null`; set when moved to the trash (step 15)                                                                 |
 | `position`       | Number           | Manual order, lowest first; a new note or copy gets the user's lowest − 1                                             |
-| `reminderAt`     | Date \| null     | Default `null` (step 20)                                                                                              |
-| `reminderSentAt` | Date \| null     | Default `null` (step 20)                                                                                              |
+| `reminderAt`     | Date \| null     | When to remind the user (UTC), default `null`                                                                         |
+| `reminderSentAt` | Date \| null     | When the reminders job sent it; `null` again when the reminder changes                                                |
 | `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }` (step 26)                                           |
 
 Indexes:
@@ -66,7 +66,9 @@ Indexes:
   archive and trash lists.
 - `{ trashedAt: 1 }`: the nightly purge of notes trashed more than `TRASH_RETENTION_DAYS`
   (30) days ago.
-- `{ user: 1, reminderAt: 1 }`: due reminders.
+- `{ user: 1, reminderAt: 1 }`: the Reminders page and a user's due reminders.
+- `{ reminderSentAt: 1, reminderAt: 1 }`: the every-minute job, which looks for due reminders not
+  sent yet across all users.
 - `{ user: 1, labels: 1 }`: notes with a label.
 - Text index on `title` and `contentText` (title weighted 5×) for search (step 14).
 

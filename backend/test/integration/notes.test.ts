@@ -552,6 +552,100 @@ describe('Notes API (integration)', () => {
     });
   });
 
+  describe('reminders', () => {
+    const MINUTE = 60_000;
+    const fromNow = (ms: number): Date => new Date(Date.now() + ms);
+    const titles = (body: unknown): string[] =>
+      (body as ListBody).data.items.map((note) => note.title);
+
+    it('sets, moves and clears a reminder without counting as an edit', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const note = await createNote(agent, { title: 'Dentist' });
+      const url = `/api/notes/${note.id}/reminder`;
+      const reminderAt = fromNow(MINUTE * 60).toISOString();
+      await Note.updateOne({ _id: note.id }, { reminderSentAt: new Date() }, { timestamps: false });
+
+      const set = await agent.put(url).send({ reminderAt }).expect(200);
+      expect((set.body as NoteBody).data.note).to.include({
+        reminderAt,
+        reminderSentAt: null,
+        updatedAt: note.updatedAt,
+      });
+
+      const past = await agent
+        .put(url)
+        .send({ reminderAt: fromNow(-MINUTE) })
+        .expect(400);
+      expect((past.body as ApiErrorBody).error.code).to.equal('REMINDER_IN_PAST');
+      await agent.put(url).send({}).expect(400);
+      await other.put(url).send({ reminderAt }).expect(404);
+      await other.delete(url).expect(404);
+      await request(app).put(url).send({ reminderAt }).expect(401);
+
+      const cleared = await agent.delete(url).expect(200);
+      expect((cleared.body as NoteBody).data.note.reminderAt).to.equal(null);
+    });
+
+    it('lists upcoming reminders soonest first, then past ones latest first, across pages', async () => {
+      const agent = await loggedInAgent();
+      for (const [title, minutes] of [
+        ['past long ago', -100],
+        ['later', 100],
+        ['just past', -1],
+        ['soon', 10],
+        ['trashed', 5],
+      ] as const) {
+        const { id } = await createNote(agent, { title });
+        await Note.updateOne({ _id: id }, { reminderAt: fromNow(minutes * MINUTE) });
+        if (title === 'trashed') await agent.delete(`/api/notes/${id}`).expect(200);
+        if (title === 'later') await agent.patch(`/api/notes/${id}/archive`).expect(200);
+      }
+      await createNote(agent, { title: 'no reminder' });
+
+      const all = await agent.get('/api/notes?view=reminders').expect(200);
+      expect(titles(all.body)).to.deep.equal(['soon', 'later', 'just past', 'past long ago']);
+
+      const pages = [];
+      for (const page of [1, 2, 3]) {
+        const res = await agent.get(`/api/notes?view=reminders&limit=1&page=${page}`).expect(200);
+        expect((res.body as ListBody).data.total).to.equal(4);
+        pages.push(...titles(res.body));
+      }
+      expect(pages).to.deep.equal(['soon', 'later', 'just past']);
+      const middle = await agent.get('/api/notes?view=reminders&limit=3&page=1').expect(200);
+      expect(titles(middle.body)).to.deep.equal(['soon', 'later', 'just past']);
+      const found = await agent.get('/api/notes?view=reminders&q=past').expect(200);
+      expect(titles(found.body)).to.have.members(['just past', 'past long ago']);
+    });
+
+    it('the job sends each due reminder once; polling finds it from the last check on', async () => {
+      const agent = await loggedInAgent();
+      const other = await loggedInAgent();
+      const due = await createNote(agent, { title: 'due' });
+      const later = await createNote(agent, { title: 'later' });
+      const first = await agent.get('/api/notes/reminders/due').expect(200);
+      expect(first.body).to.have.nested.property('data.notes').that.deep.equals([]);
+
+      await Note.updateOne({ _id: due.id }, { reminderAt: fromNow(-MINUTE) });
+      await Note.updateOne({ _id: later.id }, { reminderAt: fromNow(MINUTE) });
+
+      const repo = createNoteRepository(Note);
+      const claimed = await repo.claimDueReminders(new Date());
+      expect(claimed.map((reminder) => reminder.noteId)).to.deep.equal([due.id]);
+      expect(await repo.claimDueReminders(new Date())).to.deep.equal([]);
+
+      const url = '/api/notes/reminders/due';
+      const poll = async (agentOf: typeof agent, since: Date): Promise<string[]> => {
+        const res = await agentOf.get(url).query({ since: since.toISOString() }).expect(200);
+        return (res.body as ApiSuccess<{ notes: NoteRecord[] }>).data.notes.map((n) => n.title);
+      };
+      expect(await poll(agent, fromNow(-2 * MINUTE))).to.deep.equal(['due']);
+      expect(await poll(agent, fromNow(0))).to.deep.equal([]);
+      expect(await poll(other, fromNow(-2 * MINUTE))).to.deep.equal([]);
+    });
+  });
+
   describe('checklists', () => {
     it('creates a checklist note, searchable by its items, and edits its items', async () => {
       const agent = await loggedInAgent();

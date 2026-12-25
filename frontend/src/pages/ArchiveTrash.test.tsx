@@ -7,6 +7,7 @@ import { authApi } from '../api/auth.api';
 import { notesApi } from '../api/notes.api';
 import { buildNote, demoUser, pageOf, renderAt } from '../test-utils/renderApp';
 import type { Note } from '../types/models';
+import type { NoteView } from '../utils/noteViews';
 
 jest.mock('../api/auth.api');
 jest.mock('../api/notes.api');
@@ -28,7 +29,7 @@ const where = (): string => screen.getByTestId('where').textContent ?? '';
 /** Opens the app at `path`; the server lists these notes for each view. */
 async function openAt(
   path: string,
-  lists: { active?: Note[]; archived?: Note[]; trash?: Note[] },
+  lists: Partial<Record<NoteView, Note[]>>,
   heading: string,
 ): Promise<ReturnType<typeof userEvent.setup>> {
   jest.mocked(authApi).me.mockResolvedValue(demoUser);

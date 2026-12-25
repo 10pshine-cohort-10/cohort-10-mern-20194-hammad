@@ -20,6 +20,8 @@ export interface ToastAction {
 
 export interface ToastOptions {
   action?: ToastAction;
+  /** How long it stays up, if not the usual time for its kind. */
+  durationMs?: number;
 }
 
 export interface ToastItem {
@@ -65,11 +67,11 @@ export function ToastProvider({ children }: Props): ReactElement {
   }, []);
 
   const show = useCallback(
-    (message: string, kind: ToastKind = 'info', { action }: ToastOptions = {}) => {
+    (message: string, kind: ToastKind = 'info', { action, durationMs }: ToastOptions = {}) => {
       const id = nextId.current++;
       const toast: ToastItem = { id, kind, message, ...(action && { action }) };
       setToasts((current) => [...current, toast].slice(-MAX_TOASTS));
-      const duration = action ? ACTION_TOAST_DURATION_MS : TOAST_DURATION_MS[kind];
+      const duration = durationMs ?? (action ? ACTION_TOAST_DURATION_MS : TOAST_DURATION_MS[kind]);
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), duration),

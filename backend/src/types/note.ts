@@ -45,6 +45,13 @@ export interface NoteView extends NoteRecord {
   daysUntilPurge?: number;
 }
 
+/** Reminders that fell due since the last check. */
+export interface DueReminders {
+  notes: NoteRecord[];
+  /** The server's time of this check: send it as `since` next time. */
+  checkedAt: Date;
+}
+
 /** One page of a list. */
 export interface Page<T> {
   items: T[];

@@ -49,6 +49,17 @@ export interface NotePosition {
   position: number;
 }
 
+/** A reminder the job has just marked as sent. */
+export interface DueReminder {
+  noteId: string;
+  userId: string;
+}
+
+/** The most reminders a request for due ones returns. */
+export const MAX_DUE_REMINDERS = 50;
+/** The most reminders one run of the job sends; the next run (a minute later) takes the rest. */
+export const REMINDER_BATCH = 500;
+
 export interface Pagination {
   page: number;
   limit: number;
@@ -86,6 +97,22 @@ export interface NoteRepository {
    * exist or is in the trash. Not an edit: updatedAt stays.
    */
   setLabelsForUser(id: string, userId: string, labelIds: string[]): Promise<NoteRecord | null>;
+  /**
+   * Sets (a Date) or clears (null) a note's reminder; either way it hasn't been sent. Null if
+   * the note doesn't exist or is in the trash. Not an edit: updatedAt stays.
+   */
+  setReminderForUser(
+    id: string,
+    userId: string,
+    reminderAt: Date | null,
+  ): Promise<NoteRecord | null>;
+  /** The user's notes outside the trash whose reminder fell due after `since`, oldest first. */
+  findDueForUser(userId: string, since: Date, now: Date): Promise<NoteRecord[]>;
+  /**
+   * Every user's reminders that are due and not sent yet, outside the trash: marks them sent
+   * and returns them. For the reminders job only.
+   */
+  claimDueReminders(now: Date): Promise<DueReminder[]>;
   /** Takes a deleted label off all the user's notes; returns how many notes changed. */
   removeLabelFromAll(userId: string, labelId: string): Promise<number>;
   /** Takes a note out of the trash. Null if it isn't there. */
@@ -226,7 +253,55 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
     async findAllByUser(userId, { page, limit, ...options }) {
       if (!isValidObjectId(userId)) return { items: [], total: 0 };
 
+      // The reminders page: upcoming reminders soonest first, then past ones latest first.
+      const remindersInOrder = async (
+        mode: SearchMode,
+      ): Promise<{ items: NoteRecord[]; total: number }> => {
+        const now = new Date();
+        const filter = buildNoteFilter(userId, options, mode);
+        const upcomingFilter = { ...filter, reminderAt: trusted({ $gte: now }) };
+        const pastFilter = { ...filter, reminderAt: trusted({ $lt: now }) };
+        const [upcomingCount, pastCount] = await Promise.all([
+          NoteModel.countDocuments(upcomingFilter).exec(),
+          NoteModel.countDocuments(pastFilter).exec(),
+        ]);
+        const fetch = async (
+          where: Record<string, unknown>,
+          direction: 1 | -1,
+          skip: number,
+          take: number,
+        ): Promise<NoteRecord[]> => {
+          if (take <= 0) return [];
+          const docs = await NoteModel.find(where)
+            .sort({ reminderAt: direction, _id: direction })
+            .skip(skip)
+            .limit(take)
+            .populate(WITH_LABELS)
+            .lean<PopulatedLeanNote[]>()
+            .exec();
+          return docs.map(toNoteRecord);
+        };
+        const start = (page - 1) * limit;
+        const upcoming = await fetch(
+          upcomingFilter,
+          1,
+          start,
+          Math.min(limit, upcomingCount - start),
+        );
+        const past = await fetch(
+          pastFilter,
+          -1,
+          Math.max(0, start - upcomingCount),
+          limit - upcoming.length,
+        );
+        return { items: [...upcoming, ...past], total: upcomingCount + pastCount };
+      };
+
       const run = async (mode: SearchMode): Promise<{ items: NoteRecord[]; total: number }> => {
+        // A chosen sort or a full-text search decides the order instead.
+        if (options.view === 'reminders' && !options.sort && mode !== 'text') {
+          return remindersInOrder(mode);
+        }
         const filter = buildNoteFilter(userId, options, mode);
         const found = NoteModel.find(filter);
         if (options.sort === 'title') found.collation(TITLE_COLLATION);
@@ -296,6 +371,54 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
         { labels: labelIds },
         { timestamps: false },
       );
+    },
+
+    setReminderForUser(id, userId, reminderAt) {
+      return updateOne(
+        id,
+        userId,
+        { trashedAt: null },
+        { reminderAt, reminderSentAt: null },
+        { timestamps: false },
+      );
+    },
+
+    async findDueForUser(userId, since, now) {
+      if (!isValidObjectId(userId)) return [];
+      const docs = await NoteModel.find({
+        user: userId,
+        trashedAt: null,
+        reminderAt: trusted({ $gt: since, $lte: now }),
+      })
+        .sort({ reminderAt: 1, _id: 1 })
+        .limit(MAX_DUE_REMINDERS)
+        .populate(WITH_LABELS)
+        .lean<PopulatedLeanNote[]>()
+        .exec();
+      return docs.map(toNoteRecord);
+    },
+
+    async claimDueReminders(now) {
+      // A fresh object each time: Mongoose may change filters.
+      const due = (): Record<string, unknown> => ({
+        reminderSentAt: null,
+        trashedAt: null,
+        reminderAt: trusted({ $lte: now }),
+      });
+      const docs = await NoteModel.find(due())
+        .sort({ reminderAt: 1 })
+        .limit(REMINDER_BATCH)
+        .select('user')
+        .lean<Pick<LeanNote, '_id' | 'user'>[]>()
+        .exec();
+      if (docs.length === 0) return [];
+      // Still due and unsent in the filter: a reminder moved or sent meanwhile isn't touched.
+      await NoteModel.updateMany(
+        { ...due(), _id: trusted({ $in: docs.map((doc) => doc._id) }) },
+        { $set: { reminderSentAt: now } },
+        { timestamps: false },
+      ).exec();
+      return docs.map((doc) => ({ noteId: doc._id.toString(), userId: doc.user.toString() }));
     },
 
     async removeLabelFromAll(userId, labelId) {

@@ -7,6 +7,7 @@ import { ColorPicker } from './ColorPicker';
 import { LabelPicker } from './LabelPicker';
 import styles from './NoteActions.module.css';
 import { NoteMenu } from './NoteMenu';
+import { ReminderPicker } from './ReminderPicker';
 
 type Props = {
   note: Note;
@@ -55,7 +56,8 @@ export function NoteActions({
   } = useNotes();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
-  // The label picker opens from the "More" button.
+  const [reminderOpen, setReminderOpen] = useState(false);
+  // The label and reminder pickers open from the "More" button.
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const name = note.title.trim() || 'Untitled note';
 
@@ -144,6 +146,11 @@ export function NoteActions({
               icon: 'label',
               onSelect: () => setLabelsOpen(true),
             },
+            {
+              label: note.reminderAt ? 'Change reminder' : 'Remind me',
+              icon: 'bell',
+              onSelect: () => setReminderOpen(true),
+            },
             { label: 'Make a copy', icon: 'copy', onSelect: () => void copyNote(note.id) },
           ]}
         />
@@ -153,6 +160,15 @@ export function NoteActions({
           note={note}
           anchorRef={menuButtonRef}
           onClose={() => setLabelsOpen(false)}
+          onChanged={onChanged}
+        />
+      )}
+
+      {editable && reminderOpen && (
+        <ReminderPicker
+          note={note}
+          anchorRef={menuButtonRef}
+          onClose={() => setReminderOpen(false)}
           onChanged={onChanged}
         />
       )}

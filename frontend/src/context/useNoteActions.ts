@@ -155,6 +155,18 @@ export function useNoteActions({
     [changeNote],
   );
 
+  /** Leaves the list, except on the Reminders page, which lists archived notes too. */
+  const setArchived = useCallback(
+    async (id: string, isArchived: boolean) => {
+      const move = isArchived ? MOVES.archive : MOVES.unarchive;
+      if (queryRef.current.view !== 'reminders') return moveOut(id, move);
+      const change = isArchived ? { isArchived, isPinned: false } : { isArchived };
+      const saved = await changeNote(id, change, () => move.request(id), move.failed);
+      if (saved) toast.success(move.done);
+    },
+    [changeNote, moveOut, toast],
+  );
+
   const reorderNotes = useCallback(
     async (orderedIds: string[]) => {
       const before = notesRef.current;
@@ -226,13 +238,13 @@ export function useNoteActions({
       setColor,
       reorderNotes,
       copyNote,
-      archiveNote: (id: string) => moveOut(id, MOVES.archive),
-      unarchiveNote: (id: string) => moveOut(id, MOVES.unarchive),
+      archiveNote: (id: string) => setArchived(id, true),
+      unarchiveNote: (id: string) => setArchived(id, false),
       trashNote: (id: string) => moveOut(id, MOVES.trash),
       restoreNote: (id: string) => moveOut(id, MOVES.restore),
       deleteForever: (id: string) => moveOut(id, MOVES.deleteForever),
       emptyTrash,
     }),
-    [setPinned, setColor, reorderNotes, copyNote, moveOut, emptyTrash],
+    [setPinned, setColor, setArchived, reorderNotes, copyNote, moveOut, emptyTrash],
   );
 }

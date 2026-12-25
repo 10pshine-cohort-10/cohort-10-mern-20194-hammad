@@ -16,7 +16,10 @@ function setup(): {
     | 'deleteAllTrashedByUser'
     | 'reorderForUser'
     | 'setLabelsForUser'
-    | 'setChecklistItemForUser',
+    | 'setChecklistItemForUser'
+    | 'setReminderForUser'
+    | 'findDueForUser'
+    | 'claimDueReminders',
     sinon.SinonStub
   >;
   labels: { countOwnedByUser: sinon.SinonStub };
@@ -35,6 +38,9 @@ function setup(): {
     reorderForUser: sinon.stub(),
     setLabelsForUser: sinon.stub(),
     setChecklistItemForUser: sinon.stub(),
+    setReminderForUser: sinon.stub(),
+    findDueForUser: sinon.stub(),
+    claimDueReminders: sinon.stub(),
     removeLabelFromAll: sinon.stub(),
     deleteAllByUser: sinon.stub(),
     getStatsForUser: sinon.stub(),
@@ -436,6 +442,75 @@ describe('note service', () => {
       type: 'checklist',
       checklist: [{ text: 'step', isChecked: true, position: 0 }],
       labels: ['l1'],
+    });
+  });
+
+  describe('reminders', () => {
+    const NOW = new Date('2027-01-05T08:00:00Z');
+    const after = (ms: number): Date => new Date(NOW.getTime() + ms);
+    const DAY = 86_400_000;
+
+    beforeEach(() => {
+      sinon.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    });
+
+    it('setReminder() stores a time in the future', async () => {
+      const { notes, service } = setup();
+      const note = buildNoteRecord();
+      notes.setReminderForUser.resolves(note);
+      expect(await service.setReminder(userId, noteId, after(1))).to.equal(note);
+      expect(notes.setReminderForUser).to.have.been.calledOnceWithExactly(noteId, userId, after(1));
+    });
+
+    it('setReminder() refuses now, the past, and more than ten years ahead', async () => {
+      const { notes, service } = setup();
+      for (const [time, code] of [
+        [after(0), 'REMINDER_IN_PAST'],
+        [after(-DAY), 'REMINDER_IN_PAST'],
+        [after(3651 * DAY), 'REMINDER_TOO_FAR'],
+      ] as const) {
+        expect(await failure(service.setReminder(userId, noteId, time)))
+          .to.be.instanceOf(BadRequestError)
+          .and.include({ code });
+      }
+      expect(notes.setReminderForUser).not.to.have.been.called;
+    });
+
+    it('clearReminder() removes it; both explain a missing or trashed note', async () => {
+      const { notes, service } = setup();
+      notes.setReminderForUser.resolves(buildNoteRecord());
+      await service.clearReminder(userId, noteId);
+      expect(notes.setReminderForUser).to.have.been.calledOnceWithExactly(noteId, userId, null);
+
+      notes.setReminderForUser.resolves(null);
+      notes.findByIdForUser.resolves(null);
+      expect(await failure(service.clearReminder(userId, noteId))).to.include({
+        code: 'NOTE_NOT_FOUND',
+      });
+      notes.findByIdForUser.resolves(buildNoteRecord({ trashedAt: new Date() }));
+      expect(await failure(service.setReminder(userId, noteId, after(DAY)))).to.include({
+        code: 'NOTE_IN_TRASH',
+      });
+    });
+
+    it('dueReminders() continues from the last check, at most a day back', async () => {
+      const { notes, service } = setup();
+      const due = [buildNoteRecord()];
+      notes.findDueForUser.resolves(due);
+
+      expect(await service.dueReminders(userId, after(-60_000))).to.deep.equal({
+        notes: due,
+        checkedAt: NOW,
+      });
+      expect(notes.findDueForUser).to.have.been.calledWithExactly(userId, after(-60_000), NOW);
+      await service.dueReminders(userId, after(-7 * DAY));
+      expect(notes.findDueForUser).to.have.been.calledWithExactly(userId, after(-DAY), NOW);
+    });
+
+    it('dueReminders() on a first check only gives the time', async () => {
+      const { notes, service } = setup();
+      expect(await service.dueReminders(userId)).to.deep.equal({ notes: [], checkedAt: NOW });
+      expect(notes.findDueForUser).not.to.have.been.called;
     });
   });
 

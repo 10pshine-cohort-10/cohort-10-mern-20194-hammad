@@ -56,6 +56,14 @@ describe('notesApi', () => {
     await expect(notesApi.setLabels('n1', ['l1'])).resolves.toBe(note);
     expect(mockedApi.put).toHaveBeenCalledWith('/notes/n1/labels', { labelIds: ['l1'] });
 
+    await expect(notesApi.setReminder('n1', '2027-01-05T08:00:00.000Z')).resolves.toBe(note);
+    expect(mockedApi.put).toHaveBeenLastCalledWith('/notes/n1/reminder', {
+      reminderAt: '2027-01-05T08:00:00.000Z',
+    });
+    mockedApi.delete.mockResolvedValueOnce({ note });
+    await expect(notesApi.clearReminder('n1')).resolves.toBe(note);
+    expect(mockedApi.delete).toHaveBeenLastCalledWith('/notes/n1/reminder');
+
     await expect(notesApi.setChecklistItem('n1', 'i 1', true)).resolves.toBe(note);
     expect(mockedApi.patch).toHaveBeenLastCalledWith('/notes/n1/checklist/i%201', {
       isChecked: true,

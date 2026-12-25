@@ -5,8 +5,11 @@ import { escapeRegex } from '../utils/escapeRegex';
 export const NOTE_SORTS = ['updated', 'created', 'title', 'manual'] as const;
 export type NoteSort = (typeof NOTE_SORTS)[number];
 
-/** Where a note is: on the dashboard, in the archive or in the trash. */
-export const NOTE_VIEWS = ['active', 'archived', 'trash'] as const;
+/**
+ * Where a note is: on the dashboard, in the archive or in the trash. "reminders" lists the
+ * notes with a reminder, archived ones included, outside the trash.
+ */
+export const NOTE_VIEWS = ['active', 'archived', 'trash', 'reminders'] as const;
 export type NoteListView = (typeof NOTE_VIEWS)[number];
 
 export const SORT_ORDERS = ['asc', 'desc'] as const;
@@ -52,6 +55,7 @@ export function isTrashed(): Record<string, unknown> {
 /** A trashed note keeps its isArchived flag, so restoring puts it back where it was. */
 function buildView(view: NoteListView): Record<string, unknown> {
   if (view === 'trash') return isTrashed();
+  if (view === 'reminders') return { trashedAt: null, reminderAt: trusted({ $ne: null }) };
   return { isArchived: view === 'archived', trashedAt: null };
 }
 

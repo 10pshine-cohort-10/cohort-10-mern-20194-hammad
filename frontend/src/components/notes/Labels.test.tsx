@@ -45,7 +45,7 @@ describe('Labels', () => {
     const names = within(sidebar())
       .getAllByRole('link')
       .map((item) => item.textContent);
-    expect(names).toEqual(['Notes', 'Home', 'Work', 'Archive', 'Trash']);
+    expect(names).toEqual(['Notes', 'Reminders', 'Home', 'Work', 'Archive', 'Trash']);
   });
 
   it('shows a note’s labels as chips that open the label’s page', async () => {

@@ -105,6 +105,8 @@ describe('Make a copy', () => {
     // The first item has focus; the arrow keys move between them.
     expect(within(menu).getByRole('menuitem', { name: 'Add label' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Remind me' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
     expect(within(menu).getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(within(menu).getByRole('menuitem', { name: 'Add label' })).toHaveFocus();

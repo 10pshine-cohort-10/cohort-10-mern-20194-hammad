@@ -80,7 +80,9 @@
 }
 
 .labels {
-  padding: 0 var(--space-4) var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .footer {

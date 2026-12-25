@@ -16,11 +16,12 @@ import { errorMessage } from './noteMoves';
 import { useChecklistActions, type ChecklistActionsApi } from './useChecklistActions';
 import { useNoteActions, type NoteActionsApi } from './useNoteActions';
 import { useNoteLabelActions, type NoteLabelActionsApi } from './useNoteLabelActions';
+import { useReminderActions, type ReminderActionsApi } from './useReminderActions';
 
 export type NotesStatus = 'loading' | 'ready' | 'error';
 
 export interface NotesContextValue
-  extends NoteActionsApi, NoteLabelActionsApi, ChecklistActionsApi {
+  extends NoteActionsApi, NoteLabelActionsApi, ChecklistActionsApi, ReminderActionsApi {
   notes: Note[];
   /** How many notes the server has in total (may be more than are loaded). */
   total: number;
@@ -148,6 +149,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
   const actions = useNoteActions({ notes, query, setNotes, setTotal, fetchFirstPage, toast });
   const labelActions = useNoteLabelActions({ notes, query, setNotes, setTotal, toast });
   const checklistActions = useChecklistActions({ setNotes, toast });
+  const reminderActions = useReminderActions({ notes, query, setNotes, setTotal, toast });
 
   const value = useMemo<NotesContextValue>(
     () => ({
@@ -165,6 +167,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       ...actions,
       ...labelActions,
       ...checklistActions,
+      ...reminderActions,
     }),
     [
       notes,
@@ -181,6 +184,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       actions,
       labelActions,
       checklistActions,
+      reminderActions,
     ],
   );
 

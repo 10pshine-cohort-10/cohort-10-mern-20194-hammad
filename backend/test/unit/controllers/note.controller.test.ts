@@ -22,6 +22,9 @@ function setup(): {
     | 'reorder'
     | 'setLabels'
     | 'setChecklistItem'
+    | 'setReminder'
+    | 'clearReminder'
+    | 'dueReminders'
     | 'setPinned'
     | 'archive'
     | 'unarchive'
@@ -41,6 +44,9 @@ function setup(): {
     reorder: sinon.stub(),
     setLabels: sinon.stub(),
     setChecklistItem: sinon.stub(),
+    setReminder: sinon.stub(),
+    clearReminder: sinon.stub(),
+    dueReminders: sinon.stub(),
     setPinned: sinon.stub(),
     archive: sinon.stub(),
     unarchive: sinon.stub(),
@@ -320,6 +326,51 @@ describe('note controller', () => {
         'note.checklist_item_set',
       );
     }
+  });
+
+  it('setReminder and clearReminder: answer the note and log ids only', async () => {
+    const { controller, noteService } = setup();
+    const note = buildNoteRecord();
+    const reminderAt = new Date('2027-01-05T08:00:00Z');
+    noteService.setReminder.resolves(note);
+    noteService.clearReminder.resolves(note);
+
+    const set = await run(controller.setReminder, {
+      params: { id: note.id },
+      body: { reminderAt },
+    });
+    expect(noteService.setReminder).to.have.been.calledOnceWithExactly(
+      user.id,
+      note.id,
+      reminderAt,
+    );
+    expect(set.res.json).to.have.been.calledOnceWithExactly({ success: true, data: { note } });
+    expect(set.req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: note.id, action: 'set_reminder' },
+      'note.reminder_set',
+    );
+
+    const cleared = await run(controller.clearReminder, { params: { id: note.id } });
+    expect(noteService.clearReminder).to.have.been.calledOnceWithExactly(user.id, note.id);
+    expect(cleared.req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, noteId: note.id, action: 'clear_reminder' },
+      'note.reminder_cleared',
+    );
+  });
+
+  it('dueReminders: answers what is due, without logging the poll', async () => {
+    const { controller, noteService } = setup();
+    const data = { notes: [buildNoteRecord()], checkedAt: new Date() };
+    noteService.dueReminders.resolves(data);
+    const since = new Date();
+
+    const { req, res } = await run(controller.dueReminders, {
+      query: { since },
+    });
+
+    expect(noteService.dueReminders).to.have.been.calledOnceWithExactly(user.id, since);
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data });
+    expect(req.log.info).to.not.have.been.called;
   });
 
   it('reorder: answers data null and logs how many notes moved', async () => {
