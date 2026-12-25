@@ -1,11 +1,14 @@
 import type {
   ChecklistItemInput,
   DueReminders,
+  ExportFormat,
+  ImportResult,
   Note,
   NoteColor,
   NoteType,
   Page,
 } from '../types/models';
+import type { DownloadedFile } from '../utils/download';
 import type { NotesQuery } from '../utils/notesQuery';
 import { api } from './client';
 
@@ -81,6 +84,17 @@ export const notesApi = {
   /** Reminders that fell due since the last check (its checkedAt); none on the first one. */
   dueReminders: (since?: string): Promise<DueReminders> =>
     api.get<DueReminders>('/notes/reminders/due', { params: since ? { since } : {} }),
+
+  /** One note as a file. The JSON one can be imported again. */
+  exportNote: (id: string, format: ExportFormat): Promise<DownloadedFile> =>
+    api.download(`${noteUrl(id)}/export`, { params: { format } }),
+
+  /** Every note outside the trash, as a JSON file. */
+  exportAll: (): Promise<DownloadedFile> => api.download('/notes/export'),
+
+  /** Adds the notes of a JSON export to the user's own. */
+  importNotes: (file: File): Promise<ImportResult> =>
+    api.upload<ImportResult>('/notes/import', file),
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

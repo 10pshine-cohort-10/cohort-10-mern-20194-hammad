@@ -30,6 +30,37 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>): void {
   items[step(index, items.length)]?.focus();
 }
 
+/** The buttons of a menu, inside a Popover with role="menu". */
+export function MenuItems({
+  items,
+  onChoose,
+}: {
+  items: NoteMenuItem[];
+  /** Runs before the chosen item's own action: closes the menu. */
+  onChoose: () => void;
+}): ReactElement {
+  return (
+    <>
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          role="menuitem"
+          className={styles.item}
+          onKeyDown={moveFocus}
+          onClick={() => {
+            onChoose();
+            item.onSelect();
+          }}
+        >
+          <Icon name={item.icon} size={18} />
+          {item.label}
+        </button>
+      ))}
+    </>
+  );
+}
+
 type Props = {
   items: NoteMenuItem[];
   noteName: string;
@@ -65,23 +96,13 @@ export function NoteMenu({
         <Icon name="more" size={18} />
       </button>
       <Popover open={open} anchorRef={buttonRef} onClose={close} role="menu" label="More actions">
-        {items.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            className={styles.item}
-            onKeyDown={moveFocus}
-            onClick={() => {
-              setOpen(false);
-              buttonRef.current?.focus();
-              item.onSelect();
-            }}
-          >
-            <Icon name={item.icon} size={18} />
-            {item.label}
-          </button>
-        ))}
+        <MenuItems
+          items={items}
+          onChoose={() => {
+            setOpen(false);
+            buttonRef.current?.focus();
+          }}
+        />
       </Popover>
     </>
   );

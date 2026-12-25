@@ -65,16 +65,23 @@ message, details }, requestId }`), field-level validation messages with zod, and
   right theme without a flash. Text meets the WCAG AA contrast ratio in both themes, on every
   note colour.
 
+- **Export and import:** **Download as…** in a note's **More actions** menu saves it as plain
+  text, Markdown or JSON. The profile page exports every note outside the trash to one JSON file
+  and imports such a file, here or in another account: up to 500 notes and 2 MB at a time. An
+  import keeps colours, labels (missing ones are created), pins, reminders and dates, cleans the
+  HTML like any other note, and lists the notes it left out and why. Attached files are exported
+  as links only and are not imported.
+
 Real-time sync comes in a later step of the roadmap.
 
 ## Tech stack
 
-| Area     | Tools                                                                                               |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html                 |
-| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                    |
-| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library     |
-| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube |
+| Area     | Tools                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                      |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library       |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube   |
 
 ## Prerequisites
 

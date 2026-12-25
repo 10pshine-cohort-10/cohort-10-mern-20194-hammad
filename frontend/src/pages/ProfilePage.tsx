@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { Button } from '../components/common/Button';
 import { Icon } from '../components/common/Icon';
 import { ChangePasswordForm } from '../components/profile/ChangePasswordForm';
+import { DataSection } from '../components/profile/DataSection';
 import { DeleteAccountDialog } from '../components/profile/DeleteAccountDialog';
 import cards from '../components/profile/Profile.module.css';
 import { ProfileHeader } from '../components/profile/ProfileHeader';
@@ -13,6 +14,8 @@ import styles from './ProfilePage.module.css';
 export function ProfilePage(): ReactElement | null {
   const { user, logout } = useAuth();
   const [deleting, setDeleting] = useState(false);
+  /** Goes up to load the stats again. */
+  const [statsVersion, setStatsVersion] = useState(0);
 
   // ProtectedRoute only renders this with a user.
   if (!user) return null;
@@ -31,7 +34,8 @@ export function ProfilePage(): ReactElement | null {
       </div>
 
       <ProfileHeader user={user} />
-      <StatsCards />
+      <StatsCards key={statsVersion} />
+      <DataSection onImported={() => setStatsVersion((version) => version + 1)} />
       <ChangePasswordForm />
 
       <section className={`${cards.card} ${cards.danger}`} aria-labelledby="danger-heading">
