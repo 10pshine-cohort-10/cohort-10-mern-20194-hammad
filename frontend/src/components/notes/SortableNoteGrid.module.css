@@ -1,0 +1,46 @@
+.item {
+  /* The card can be grabbed anywhere; touch screens scroll unless it is long-pressed. */
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.dragging {
+  position: relative;
+  z-index: 2;
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
+.dragging article {
+  box-shadow: var(--shadow-lg);
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  opacity: 0;
+}
+
+.handle:hover {
+  background: var(--color-surface-2);
+}
+
+:global(article):hover .handle,
+:global(article):focus-within .handle,
+.handle:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .handle {
+    display: none;
+  }
+}

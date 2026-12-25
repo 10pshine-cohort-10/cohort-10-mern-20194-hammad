@@ -1,0 +1,81 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.surface {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The ProseMirror element itself. */
+.content {
+  min-height: 14rem;
+  padding: var(--space-3) var(--space-1);
+  line-height: 1.6;
+  outline: none;
+  overflow-wrap: break-word;
+}
+
+.content > * + * {
+  margin-top: 0.6em;
+}
+
+.content h1 {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+}
+
+.content h2 {
+  font-size: var(--text-xl);
+}
+
+.content h3 {
+  font-size: var(--text-lg);
+}
+
+.content ul,
+.content ol {
+  padding-left: 1.5em;
+}
+
+.content blockquote {
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.content code {
+  padding: 0.1em 0.3em;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.content pre {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  overflow-x: auto;
+}
+
+.content pre code {
+  padding: 0;
+  background: none;
+}
+
+.content a {
+  cursor: text;
+}
+
+/* TipTap's Placeholder marks the empty first paragraph with data-placeholder. */
+.content :global(p.is-editor-empty:first-child)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
