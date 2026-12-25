@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createContainer } from '../container';
+import type { Container } from '../container';
 import { createAuthRouter } from './auth.routes';
 import { createHealthRouter } from './health.routes';
 import { createLabelRouter } from './label.routes';
@@ -7,7 +7,7 @@ import { createNoteRouter } from './note.routes';
 import { createUserRouter } from './user.routes';
 
 /** Mounts every feature router; app.ts serves this under /api. */
-export function createApiRouter(): Router {
+export function createApiRouter(container: Container): Router {
   const router = Router();
   const {
     authController,
@@ -16,7 +16,7 @@ export function createApiRouter(): Router {
     labelController,
     userController,
     requireAuth,
-  } = createContainer();
+  } = container;
 
   router.use('/health', createHealthRouter());
   router.use('/auth', createAuthRouter({ controller: authController, requireAuth }));

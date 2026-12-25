@@ -13,6 +13,7 @@ import type {
   UpdateProfileBody,
 } from '../validators/user.schemas';
 import { accountGoneError, type AuthResult } from './auth.service';
+import { noRealtime, type RealtimeService } from './realtime.service';
 
 export interface UserService {
   getProfile(userId: string): Promise<PublicUser>;
@@ -39,6 +40,7 @@ export interface UserServiceDeps {
   labels: Pick<LabelRepository, 'countByUser' | 'deleteAllByUser'>;
   passwords: PasswordHasher;
   tokens: Pick<TokenService, 'sign'>;
+  realtime?: Pick<RealtimeService, 'disconnectUser'>;
 }
 
 /**
@@ -57,6 +59,7 @@ export function createUserService({
   labels,
   passwords,
   tokens,
+  realtime = noRealtime,
 }: UserServiceDeps): UserService {
   async function checkPassword(
     userId: string,
@@ -99,6 +102,7 @@ export function createUserService({
       await checkPassword(userId, currentPassword, 'currentPassword');
       const user = await users.changePassword(userId, await passwords.hash(newPassword));
       if (!user) throw accountGoneError();
+      realtime.disconnectUser(userId);
       return {
         user: toPublicUser(user),
         token: tokens.sign({ sub: user.id, tv: user.tokenVersion }),
@@ -112,6 +116,7 @@ export function createUserService({
       const deletedNotes = await notes.deleteAllByUser(userId);
       await labels.deleteAllByUser(userId);
       await users.deleteById(userId);
+      realtime.disconnectUser(userId);
       return deletedNotes;
     },
   };

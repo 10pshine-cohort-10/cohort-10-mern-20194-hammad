@@ -3,6 +3,7 @@ import type { NoteController } from '../controllers/note.controller';
 import type { TransferController } from '../controllers/transfer.controller';
 import { uploadImport } from '../middlewares/uploadImport';
 import { validate } from '../middlewares/validate';
+import { clientContext } from '../utils/clientContext';
 import { idParamsSchema } from '../validators/common.schemas';
 import { setNoteLabelsBodySchema } from '../validators/label.schemas';
 import {
@@ -46,7 +47,8 @@ export function createNoteRouter({
     controller.dueReminders,
   );
   router.get('/export', transferController.exportAll);
-  router.post('/import', uploadImport, transferController.importNotes);
+  // clientContext again: reading the upload loses the first one.
+  router.post('/import', uploadImport, clientContext, transferController.importNotes);
 
   router.get('/:id', withId, controller.get);
   router.get(

@@ -1,23 +1,30 @@
 import { schedule, type ScheduledTask } from 'node-cron';
 import type { Logger } from 'pino';
 import type { NoteRepository } from '../repositories/note.repository';
+import type { RealtimeEmitter } from '../services/realtime.service';
 
 /** Every minute. */
 export const REMINDERS_SCHEDULE = '* * * * *';
 
 export interface RemindersJobDeps {
   notes: Pick<NoteRepository, 'claimDueReminders'>;
+  realtime: RealtimeEmitter;
   log: Pick<Logger, 'info' | 'error'>;
 }
 
 /**
- * Marks the reminders that have fallen due as sent and logs each one (ids only, never the
- * note's content). The app shows them by polling GET /api/notes/reminders/due.
+ * Marks the reminders that have fallen due as sent, tells the user's open tabs and logs each
+ * one (ids only, never the note's content).
  */
-export async function sendDueReminders({ notes, log }: RemindersJobDeps): Promise<number> {
+export async function sendDueReminders({
+  notes,
+  realtime,
+  log,
+}: RemindersJobDeps): Promise<number> {
   try {
     const due = await notes.claimDueReminders(new Date());
     for (const { userId, noteId } of due) {
+      realtime.emitToUser(userId, 'reminder:due', { noteId });
       log.info({ userId, noteId, action: 'reminder_due' }, 'reminder.due');
     }
     return due.length;

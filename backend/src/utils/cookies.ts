@@ -1,6 +1,12 @@
+import { parse } from 'cookie';
 import type { CookieOptions, Response } from 'express';
 
 export const AUTH_COOKIE_NAME = 'token';
+
+/** The JWT in a raw Cookie header, for sockets: cookie-parser only sees Express requests. */
+export function readAuthCookie(header: string | undefined): string | undefined {
+  return (header && parse(header)[AUTH_COOKIE_NAME]) || undefined;
+}
 
 export interface AuthCookieConfig {
   /** HTTPS only. On in production unless COOKIE_SECURE says otherwise. */

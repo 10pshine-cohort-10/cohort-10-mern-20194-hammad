@@ -6,9 +6,14 @@ import { mockLogger } from '../../helpers/mockReqRes';
 
 function deps(): {
   notes: { claimDueReminders: sinon.SinonStub };
+  realtime: { emitToUser: sinon.SinonStub };
   log: ReturnType<typeof mockLogger>;
 } {
-  return { notes: { claimDueReminders: sinon.stub().resolves([]) }, log: mockLogger() };
+  return {
+    notes: { claimDueReminders: sinon.stub().resolves([]) },
+    realtime: { emitToUser: sinon.stub() },
+    log: mockLogger(),
+  };
 }
 
 describe('reminders job', () => {
@@ -19,7 +24,7 @@ describe('reminders job', () => {
     task = undefined;
   });
 
-  it('logs each reminder that fell due, ids only', async () => {
+  it('tells the user about each reminder that fell due and logs it, ids only', async () => {
     const d = deps();
     d.notes.claimDueReminders.resolves([
       { userId: 'u1', noteId: 'n1' },
@@ -28,6 +33,10 @@ describe('reminders job', () => {
 
     expect(await sendDueReminders(d)).to.equal(2);
 
+    expect(d.realtime.emitToUser.args).to.deep.equal([
+      ['u1', 'reminder:due', { noteId: 'n1' }],
+      ['u2', 'reminder:due', { noteId: 'n2' }],
+    ]);
     expect(d.log.info).to.have.been.calledTwice;
     expect(d.log.info).to.have.been.calledWithExactly(
       { userId: 'u1', noteId: 'n1', action: 'reminder_due' },

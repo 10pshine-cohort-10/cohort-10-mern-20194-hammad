@@ -8,7 +8,7 @@ import {
   type TransferController,
 } from './controllers/transfer.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
-import { createRequireAuth } from './middlewares/auth';
+import { createAuthenticate, createRequireAuth, type Authenticate } from './middlewares/auth';
 import { Label } from './models/label.model';
 import { Note } from './models/note.model';
 import { User } from './models/user.model';
@@ -18,6 +18,7 @@ import { createUserRepository } from './repositories/user.repository';
 import { createAuthService } from './services/auth.service';
 import { createLabelService } from './services/label.service';
 import { createNoteService } from './services/note.service';
+import { noRealtime, type RealtimeService } from './services/realtime.service';
 import { createTransferService } from './services/transfer.service';
 import { createUserService } from './services/user.service';
 import type { AuthCookieConfig } from './utils/cookies';
@@ -28,6 +29,8 @@ import { createPasswordHasher } from './utils/password';
 /** Everything the routers need, wired together once, with the real models. */
 export interface Container {
   requireAuth: RequestHandler;
+  /** requireAuth's checks, for sockets. */
+  authenticate: Authenticate;
   authController: AuthController;
   noteController: NoteController;
   transferController: TransferController;
@@ -35,7 +38,7 @@ export interface Container {
   userController: UserController;
 }
 
-export function createContainer(): Container {
+export function createContainer(realtime: RealtimeService = noRealtime): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
   const cookie: AuthCookieConfig = {
@@ -55,22 +58,24 @@ export function createContainer(): Container {
 
   return {
     requireAuth: createRequireAuth({ tokens, users }),
+    authenticate: createAuthenticate({ tokens, users }),
     authController: createAuthController({ authService, cookie }),
     noteController: createNoteController({
       noteService: createNoteService({
         notes,
         labels,
         trashRetentionDays: env.TRASH_RETENTION_DAYS,
+        realtime,
       }),
     }),
     transferController: createTransferController({
-      transferService: createTransferService({ notes, labels }),
+      transferService: createTransferService({ notes, labels, realtime }),
     }),
     labelController: createLabelController({
-      labelService: createLabelService({ labels, notes }),
+      labelService: createLabelService({ labels, notes, realtime }),
     }),
     userController: createUserController({
-      userService: createUserService({ users, notes, labels, passwords, tokens }),
+      userService: createUserService({ users, notes, labels, passwords, tokens, realtime }),
       cookie,
     }),
   };
