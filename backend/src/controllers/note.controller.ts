@@ -1,7 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import type { NoteService } from '../services/note.service';
 import type { ApiSuccess } from '../types/api';
-import type { NoteView, Page } from '../types/note';
+import type { DueReminders, NoteView, Page } from '../types/note';
 import { asyncHandler } from '../utils/asyncHandler';
 import { currentUserId } from '../utils/currentUserId';
 import type { IdParams } from '../validators/common.schemas';
@@ -10,8 +10,10 @@ import type {
   ChecklistItemParams,
   ChecklistItemStateBody,
   CreateNoteBody,
+  DueRemindersQuery,
   ListNotesQuery,
   PinNoteBody,
+  ReminderBody,
   ReorderNotesBody,
   UpdateNoteBody,
 } from '../validators/note.schemas';
@@ -29,6 +31,9 @@ export interface NoteController {
   reorder: RequestHandler<object, unknown, ReorderNotesBody>;
   setLabels: RequestHandler<IdParams, unknown, SetNoteLabelsBody>;
   setChecklistItem: RequestHandler<ChecklistItemParams, unknown, ChecklistItemStateBody>;
+  setReminder: RequestHandler<IdParams, unknown, ReminderBody>;
+  clearReminder: RequestHandler<IdParams>;
+  dueReminders: RequestHandler;
   pin: RequestHandler<IdParams, unknown, PinNoteBody>;
   archive: RequestHandler<IdParams>;
   unarchive: RequestHandler<IdParams>;
@@ -115,6 +120,29 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
         res.json({ success: true, data: { note } });
       },
     ),
+
+    setReminder: asyncHandler<IdParams, unknown, ReminderBody>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.setReminder(owner, req.params.id, req.body.reminderAt);
+      req.log.info({ userId: owner, noteId: note.id, action: 'set_reminder' }, 'note.reminder_set');
+      res.json({ success: true, data: { note } });
+    }),
+
+    clearReminder: asyncHandler<IdParams>(async (req, res: NoteResponse) => {
+      const owner = currentUserId(req);
+      const note = await noteService.clearReminder(owner, req.params.id);
+      req.log.info(
+        { userId: owner, noteId: note.id, action: 'clear_reminder' },
+        'note.reminder_cleared',
+      );
+      res.json({ success: true, data: { note } });
+    }),
+
+    // Polled every minute by the app, so it isn't logged as an activity.
+    dueReminders: asyncHandler(async (req, res: Response<ApiSuccess<DueReminders>>) => {
+      const { since } = req.query as unknown as DueRemindersQuery;
+      res.json({ success: true, data: await noteService.dueReminders(currentUserId(req), since) });
+    }),
 
     pin: asyncHandler<IdParams, unknown, PinNoteBody>(async (req, res: NoteResponse) => {
       const owner = currentUserId(req);

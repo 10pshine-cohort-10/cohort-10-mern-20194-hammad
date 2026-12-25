@@ -311,6 +311,50 @@ describe('note repository', () => {
     });
   });
 
+  it('setReminderForUser() sets a time that is not sent yet, without counting as an edit', async () => {
+    const { model, repo } = setup();
+    model.findOneAndUpdate.returns(fakeQuery(buildLeanNote()));
+    const id = newId();
+    const reminderAt = new Date('2027-01-05T08:00:00Z');
+
+    await repo.setReminderForUser(id, userId, reminderAt);
+
+    expect(model.findOneAndUpdate).to.have.been.calledOnceWithExactly(
+      { _id: id, user: userId, trashedAt: null },
+      { $set: { reminderAt, reminderSentAt: null } },
+      { returnDocument: 'after', runValidators: true, timestamps: false },
+    );
+  });
+
+  it('findDueForUser() returns nothing for a bad user id without a query', async () => {
+    const { model, repo } = setup();
+    expect(await repo.findDueForUser('nope', new Date(), new Date())).to.deep.equal([]);
+    expect(model.find).not.to.have.been.called;
+  });
+
+  it('claimDueReminders() marks what it found as sent and returns only ids', async () => {
+    const { model, repo } = setup();
+    const lean = buildLeanNote();
+    model.find.returns(fakeQuery([lean]));
+    model.updateMany.returns(fakeQuery({ modifiedCount: 1 }));
+    const now = new Date();
+
+    expect(await repo.claimDueReminders(now)).to.deep.equal([
+      { noteId: lean._id.toString(), userId: lean.user.toString() },
+    ]);
+    expect(model.updateMany.firstCall.args.slice(1)).to.deep.equal([
+      { $set: { reminderSentAt: now } },
+      { timestamps: false },
+    ]);
+  });
+
+  it('claimDueReminders() writes nothing when nothing is due', async () => {
+    const { model, repo } = setup();
+    model.find.returns(fakeQuery([]));
+    expect(await repo.claimDueReminders(new Date())).to.deep.equal([]);
+    expect(model.updateMany).not.to.have.been.called;
+  });
+
   it('setChecklistItemForUser() ticks the matched item of a checklist outside the trash', async () => {
     const { model, repo } = setup();
     model.findOneAndUpdate.returns(fakeQuery(buildLeanNote()));

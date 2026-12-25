@@ -77,6 +77,20 @@ export const updateNoteBodySchema = z
     error: 'Send a title, content, colour, type or checklist to update',
   });
 
+/** An ISO date and time with a time zone ("2027-01-05T08:00:00+05:00"), as a Date. */
+const isoDateTimeSchema = z.iso
+  .datetime({
+    offset: true,
+    error: 'Give a date and time with a time zone, such as 2027-01-05T08:00:00Z',
+  })
+  .transform((value) => new Date(value));
+
+/** PUT /notes/:id/reminder. The service checks that the time is in the future. */
+export const reminderBodySchema = z.object({ reminderAt: isoDateTimeSchema });
+
+/** GET /notes/reminders/due?since=: the `checkedAt` of the last check; none the first time. */
+export const dueRemindersQuerySchema = z.object({ since: isoDateTimeSchema.optional() });
+
 /** /notes/:id/checklist/:itemId */
 export const checklistItemParamsSchema = idParamsSchema.extend({ itemId: objectIdSchema });
 
@@ -130,6 +144,8 @@ export type CreateNoteBody = z.infer<typeof createNoteBodySchema>;
 export type UpdateNoteBody = z.infer<typeof updateNoteBodySchema>;
 export type ReorderNotesBody = z.infer<typeof reorderNotesBodySchema>;
 export type PinNoteBody = z.infer<typeof pinNoteBodySchema>;
+export type ReminderBody = z.infer<typeof reminderBodySchema>;
+export type DueRemindersQuery = z.infer<typeof dueRemindersQuerySchema>;
 export type ChecklistItemParams = z.infer<typeof checklistItemParamsSchema>;
 export type ChecklistItemStateBody = z.infer<typeof checklistItemStateBodySchema>;
 export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;

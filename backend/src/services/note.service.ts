@@ -8,7 +8,7 @@ import type {
   NoteRepository,
   NoteStateData,
 } from '../repositories/note.repository';
-import type { ChecklistItemRecord, NoteRecord, NoteView, Page } from '../types/note';
+import type { ChecklistItemRecord, DueReminders, NoteRecord, NoteView, Page } from '../types/note';
 import { BadRequestError, ConflictError, NotFoundError } from '../utils/AppError';
 import {
   checklistToHtml,
@@ -38,6 +38,14 @@ export interface NoteService {
     itemId: string,
     isChecked: boolean,
   ): Promise<NoteRecord>;
+  /** Sets a reminder, which must be in the future. Not an edit. */
+  setReminder(userId: string, noteId: string, reminderAt: Date): Promise<NoteRecord>;
+  clearReminder(userId: string, noteId: string): Promise<NoteRecord>;
+  /**
+   * The user's reminders that fell due after `since` (at most a day back), oldest first.
+   * Without `since`, a first check: none, only the time to continue from.
+   */
+  dueReminders(userId: string, since?: Date): Promise<DueReminders>;
   /** Replaces a note's labels; every label must be the user's. */
   setLabels(userId: string, noteId: string, labelIds: string[]): Promise<NoteRecord>;
   /** Pinning an archived note also takes it out of the archive. */
@@ -90,6 +98,29 @@ function emptyNote(): BadRequestError {
     { field: 'title', location: 'body', message: 'Add a title or some content' },
   ]);
 }
+
+function reminderInPast(): BadRequestError {
+  return new BadRequestError('Choose a time in the future', 'REMINDER_IN_PAST', [
+    { field: 'reminderAt', location: 'body', message: 'Choose a time in the future' },
+  ]);
+}
+
+function reminderTooFar(): BadRequestError {
+  return new BadRequestError(
+    `Choose a time within ${MAX_REMINDER_YEARS} years`,
+    'REMINDER_TOO_FAR',
+    [
+      {
+        field: 'reminderAt',
+        location: 'body',
+        message: `Choose a time within ${MAX_REMINDER_YEARS} years`,
+      },
+    ],
+  );
+}
+
+/** How far ahead a reminder may be set. */
+export const MAX_REMINDER_YEARS = 10;
 
 function itemNotFound(): NotFoundError {
   return new NotFoundError('Checklist item not found', 'CHECKLIST_ITEM_NOT_FOUND');
@@ -257,6 +288,32 @@ export function createNoteService({
       if (!existing) throw noteNotFound();
       if (existing.trashedAt) throw noteInTrash();
       throw itemNotFound();
+    },
+
+    async setReminder(userId, noteId, reminderAt) {
+      const now = Date.now();
+      if (reminderAt.getTime() <= now) throw reminderInPast();
+      if (reminderAt.getTime() > now + MAX_REMINDER_YEARS * 365 * MS_PER_DAY) {
+        throw reminderTooFar();
+      }
+      const note = await notes.setReminderForUser(noteId, userId, reminderAt);
+      if (!note) throw await explainMiss(userId, noteId);
+      return note;
+    },
+
+    async clearReminder(userId, noteId) {
+      const note = await notes.setReminderForUser(noteId, userId, null);
+      if (!note) throw await explainMiss(userId, noteId);
+      return note;
+    },
+
+    async dueReminders(userId, since) {
+      const now = new Date();
+      if (!since) return { notes: [], checkedAt: now };
+      // A client that was away for longer only hears about the last day.
+      const earliest = new Date(now.getTime() - MS_PER_DAY);
+      const from = since < earliest ? earliest : since;
+      return { notes: await notes.findDueForUser(userId, from, now), checkedAt: now };
     },
 
     async setLabels(userId, noteId, labelIds) {

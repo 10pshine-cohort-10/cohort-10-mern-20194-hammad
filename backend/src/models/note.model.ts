@@ -117,8 +117,10 @@ const noteSchema = new Schema<INote, NoteModel>(
 noteSchema.index({ user: 1, isArchived: 1, trashedAt: 1, isPinned: -1, position: 1 });
 // The nightly trash purge, which looks across all users (step 15).
 noteSchema.index({ trashedAt: 1 });
-// Due reminders (step 20).
+// A user's reminders (step 20).
 noteSchema.index({ user: 1, reminderAt: 1 });
+// The reminders job, which looks across all users for due reminders not sent yet.
+noteSchema.index({ reminderSentAt: 1, reminderAt: 1 });
 // Notes with a label (step 18).
 noteSchema.index({ user: 1, labels: 1 });
 // Full-text search (step 14); a title match counts five times a body match.
