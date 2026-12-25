@@ -7,6 +7,10 @@ import sinonChai from 'sinon-chai';
 // dotenv never overrides variables that are already set.
 process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
+// Never send real emails, whatever backend/.env says.
+process.env.SMTP_HOST = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
 process.env.MONGODB_URI ??= 'mongodb://127.0.0.1:27017/inkwell-test';
 process.env.JWT_SECRET ??= 'test-only-jwt-secret-that-is-at-least-32-chars';
 

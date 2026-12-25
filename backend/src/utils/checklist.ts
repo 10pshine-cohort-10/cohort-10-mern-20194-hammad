@@ -1,3 +1,4 @@
+import { escapeHtml } from './escapeHtml';
 import { MAX_CHECKLIST_TEXT_LENGTH } from '../models/note.model';
 
 /** Most items one checklist note may hold. */
@@ -44,18 +45,6 @@ export function textToChecklist(text: string): ChecklistItemInput[] {
     .filter((line) => line !== '')
     .slice(0, MAX_CHECKLIST_ITEMS)
     .map((line) => ({ text: line.slice(0, MAX_CHECKLIST_TEXT_LENGTH), isChecked: false }));
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 }
 
 /** Turning a checklist into a text note: one paragraph per item, ticked or not. */

@@ -11,7 +11,7 @@ import { buildNoteRecord, buildUserRecord } from '../../helpers/factories';
 
 function fakeDeps(): {
   deps: SeedDeps;
-  users: Record<'findByEmail' | 'create' | 'setPasswordHash', sinon.SinonStub>;
+  users: Record<'findByEmail' | 'create' | 'setPasswordHash' | 'updateById', sinon.SinonStub>;
   notes: { deleteAllByUser: sinon.SinonStub };
   labels: { deleteAllByUser: sinon.SinonStub; create: sinon.SinonStub };
   noteService: { create: sinon.SinonStub };
@@ -20,6 +20,7 @@ function fakeDeps(): {
     findByEmail: sinon.stub(),
     create: sinon.stub(),
     setPasswordHash: sinon.stub().resolves(true),
+    updateById: sinon.stub(),
   };
   const notes = { deleteAllByUser: sinon.stub().resolves(0) };
   const labels = {
@@ -54,6 +55,7 @@ describe('seedDemoData', () => {
       passwordHash: 'demo-hash',
     });
     expect(users.setPasswordHash).to.not.have.been.called;
+    expect(users.updateById).to.have.been.calledOnceWithExactly(user.id, { isVerified: true });
     expect(notes.deleteAllByUser).to.have.been.calledOnceWithExactly(user.id);
     expect(noteService.create.callCount).to.equal(DEMO_NOTES.length);
     // The first demo note is created last, so it is the most recently updated.

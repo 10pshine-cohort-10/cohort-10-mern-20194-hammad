@@ -64,7 +64,7 @@ async function start(): Promise<void> {
 
   const io = createSocketServer(env.CLIENT_URL);
   const realtime = createRealtimeService(io);
-  const container = createContainer(realtime);
+  const container = createContainer({ realtime });
   authenticateSockets(io, { authenticate: container.authenticate, log: logger });
 
   const server = createServer(createApp(container));

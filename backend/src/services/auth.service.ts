@@ -4,6 +4,7 @@ import { UnauthorizedError } from '../utils/AppError';
 import type { TokenService } from '../utils/jwt';
 import type { PasswordHasher } from '../utils/password';
 import type { LoginBody, RegisterBody } from '../validators/auth.schemas';
+import type { EmailVerificationService } from './emailVerification.service';
 
 export interface AuthResult {
   user: PublicUser;
@@ -20,6 +21,7 @@ export interface AuthServiceDeps {
   users: UserRepository;
   passwords: PasswordHasher;
   tokens: TokenService;
+  verification: Pick<EmailVerificationService, 'sendFirst'>;
 }
 
 /** One message for unknown email and wrong password, so login can't reveal who has an account. */
@@ -30,7 +32,12 @@ export function accountGoneError(): UnauthorizedError {
   return new UnauthorizedError('Your account no longer exists', 'USER_NOT_FOUND');
 }
 
-export function createAuthService({ users, passwords, tokens }: AuthServiceDeps): AuthService {
+export function createAuthService({
+  users,
+  passwords,
+  tokens,
+  verification,
+}: AuthServiceDeps): AuthService {
   // Compared against when the email is unknown, so both failures take about as long.
   let dummyHash: Promise<string> | undefined;
   const getDummyHash = (): Promise<string> =>
@@ -41,6 +48,8 @@ export function createAuthService({ users, passwords, tokens }: AuthServiceDeps)
       if (await users.findByEmail(email)) throw emailTakenError();
       const passwordHash = await passwords.hash(password);
       const user = await users.create({ name, email, passwordHash });
+      // Not awaited: a slow mail server must not slow down signing up.
+      void verification.sendFirst(user);
       const token = tokens.sign({ sub: user.id, tv: user.tokenVersion });
       return { user: toPublicUser(user), token };
     },

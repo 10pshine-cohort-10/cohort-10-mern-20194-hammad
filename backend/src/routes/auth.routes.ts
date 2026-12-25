@@ -1,7 +1,11 @@
 import { Router, type RequestHandler } from 'express';
 import type { AuthController } from '../controllers/auth.controller';
 import { validate } from '../middlewares/validate';
-import { loginBodySchema, registerBodySchema } from '../validators/auth.schemas';
+import {
+  loginBodySchema,
+  registerBodySchema,
+  verifyEmailQuerySchema,
+} from '../validators/auth.schemas';
 
 export interface AuthRouterDeps {
   controller: AuthController;
@@ -15,6 +19,8 @@ export function createAuthRouter({ controller, requireAuth }: AuthRouterDeps): R
   router.post('/login', validate({ body: loginBodySchema }), controller.login);
   router.post('/logout', requireAuth, controller.logout);
   router.get('/me', requireAuth, controller.me);
+  router.get('/verify-email', validate({ query: verifyEmailQuerySchema }), controller.verifyEmail);
+  router.post('/resend-verification', requireAuth, controller.resendVerification);
 
   return router;
 }

@@ -1,7 +1,13 @@
-# Optional local MongoDB for development (an alternative to MongoDB Atlas).
+# Optional helpers for development.
+#
+# mongo: a local MongoDB (an alternative to MongoDB Atlas).
 # Start:  docker compose up -d mongo
 # Stop:   docker compose down          (data is kept in the mongo-data volume)
 # Then set MONGODB_URI=mongodb://localhost:27017/inkwell in backend/.env
+#
+# mailpit: catches the emails the app sends; nothing reaches a real inbox.
+# Start:  docker compose up -d mailpit      Read the emails: http://localhost:8025
+# Then set SMTP_HOST=localhost and SMTP_PORT=1025 in backend/.env
 services:
   mongo:
     image: mongo:7
@@ -17,6 +23,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: inkwell-mailpit
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1025:1025' # SMTP
+      - '127.0.0.1:8025:8025' # Web page
 
 volumes:
   mongo-data:

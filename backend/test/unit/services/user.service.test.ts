@@ -19,6 +19,7 @@ function setup(): {
   >;
   notes: { getStatsForUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
   labels: { countByUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
+  authTokens: { deleteAllByUser: sinon.SinonStub };
   passwords: { hash: sinon.SinonStub; compare: sinon.SinonStub };
   tokens: { sign: sinon.SinonStub };
 } {
@@ -35,13 +36,14 @@ function setup(): {
     countByUser: sinon.stub().resolves(0),
     deleteAllByUser: sinon.stub().resolves(2),
   };
+  const authTokens = { deleteAllByUser: sinon.stub().resolves(1) };
   const passwords = {
     hash: sinon.stub().resolves('new-hash'),
     compare: sinon.stub().resolves(true),
   };
   const tokens = { sign: sinon.stub().returns('new-jwt') };
-  const service = createUserService({ users, notes, labels, passwords, tokens });
-  return { service, users, notes, labels, passwords, tokens };
+  const service = createUserService({ users, notes, labels, authTokens, passwords, tokens });
+  return { service, users, notes, labels, authTokens, passwords, tokens };
 }
 
 describe('user service', () => {
@@ -113,8 +115,8 @@ describe('user service', () => {
     expect(notes.deleteAllByUser).to.not.have.been.called;
   });
 
-  it('deleteAccount deletes the notes and labels first, then the user', async () => {
-    const { service, users, notes, labels } = setup();
+  it('deleteAccount deletes the notes, labels and email tokens first, then the user', async () => {
+    const { service, users, notes, labels, authTokens } = setup();
 
     expect(await service.deleteAccount(user.id, { password: 'old-pass1' })).to.equal(5);
 
@@ -123,6 +125,8 @@ describe('user service', () => {
     expect(users.deleteById).to.have.been.calledOnceWithExactly(user.id);
     expect(notes.deleteAllByUser).to.have.been.calledBefore(users.deleteById);
     expect(labels.deleteAllByUser).to.have.been.calledBefore(users.deleteById);
+    expect(authTokens.deleteAllByUser).to.have.been.calledOnceWithExactly(user.id);
+    expect(authTokens.deleteAllByUser).to.have.been.calledBefore(users.deleteById);
   });
 
   it('keeps the account when deleting its notes fails', async () => {

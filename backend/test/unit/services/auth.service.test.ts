@@ -10,6 +10,7 @@ function setup(): {
   users: Record<keyof UserRepository, sinon.SinonStub>;
   passwords: { hash: sinon.SinonStub; compare: sinon.SinonStub };
   tokens: { sign: sinon.SinonStub; verify: sinon.SinonStub };
+  verification: { sendFirst: sinon.SinonStub };
 } {
   const users = {
     create: sinon.stub(),
@@ -28,14 +29,16 @@ function setup(): {
     compare: sinon.stub().resolves(false),
   };
   const tokens = { sign: sinon.stub().returns('signed-jwt'), verify: sinon.stub() };
-  const service = createAuthService({ users, passwords, tokens });
-  return { service, users, passwords, tokens };
+  // Never settles: signing up must not wait for the email.
+  const verification = { sendFirst: sinon.stub().returns(new Promise(() => undefined)) };
+  const service = createAuthService({ users, passwords, tokens, verification });
+  return { service, users, passwords, tokens, verification };
 }
 
 describe('auth service', () => {
   describe('register', () => {
-    it('hashes the password, creates the user and returns a token', async () => {
-      const { service, users, tokens } = setup();
+    it('hashes the password, creates the user, sends the email and returns a token', async () => {
+      const { service, users, tokens, verification } = setup();
       const input = buildRegisterInput();
       const record = buildUserRecord({ name: input.name, email: input.email, tokenVersion: 0 });
       users.create.resolves(record);
@@ -48,19 +51,21 @@ describe('auth service', () => {
         passwordHash: `hashed:${input.password}`,
       });
       expect(tokens.sign).to.have.been.calledOnceWithExactly({ sub: record.id, tv: 0 });
+      expect(verification.sendFirst).to.have.been.calledOnceWithExactly(record);
       expect(result.token).to.equal('signed-jwt');
       expect(result.user.id).to.equal(record.id);
       expect(result.user).to.not.have.property('tokenVersion');
     });
 
     it('throws 409 EMAIL_TAKEN when the email is registered, without creating', async () => {
-      const { service, users } = setup();
+      const { service, users, verification } = setup();
       users.findByEmail.resolves({ ...buildUserRecord(), passwordHash: 'h' });
 
       await expect(service.register(buildRegisterInput()))
         .to.be.rejectedWith(ConflictError)
         .and.eventually.have.property('code', 'EMAIL_TAKEN');
       expect(users.create).to.not.have.been.called;
+      expect(verification.sendFirst).to.not.have.been.called;
     });
   });
 

@@ -19,6 +19,8 @@ export interface RealtimeEvents {
   'notes:changed': Record<string, never>;
   'label:changed':
     { action: 'created' | 'renamed'; label: LabelRecord } | { action: 'deleted'; labelId: string };
+  /** The user confirmed their email address, probably in another tab. */
+  'user:verified': Record<string, never>;
   /** The client asks GET /notes/reminders/due for what to show. */
   'reminder:due': { noteId: string };
 }

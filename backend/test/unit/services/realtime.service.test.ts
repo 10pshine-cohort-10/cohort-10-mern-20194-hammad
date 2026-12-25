@@ -224,6 +224,7 @@ describe('services tell the other tabs', () => {
       },
       notes: { getStatsForUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(0) },
       labels: { countByUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(0) },
+      authTokens: { deleteAllByUser: sinon.stub().resolves(0) },
       passwords: { hash: sinon.stub().resolves('y'), compare },
       tokens: { sign: sinon.stub().returns('jwt') },
       realtime: { disconnectUser },
