@@ -1,0 +1,10 @@
+.popover {
+  position: fixed;
+  /* Above dialogs: the note editor opens these too. */
+  z-index: calc(var(--z-modal) + 50);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
