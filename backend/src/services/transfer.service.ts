@@ -20,6 +20,7 @@ import {
   textBody,
   type NoteBody,
 } from './note.service';
+import { noRealtime, type RealtimeEmitter } from './realtime.service';
 
 /** The most notes one import takes. */
 export const MAX_IMPORT_NOTES = 500;
@@ -35,6 +36,7 @@ export interface TransferService {
 export interface TransferServiceDeps {
   notes: Pick<NoteRepository, 'findByIdForUser' | 'findAllForExport' | 'importForUser'>;
   labels: Pick<LabelRepository, 'findAllByUser' | 'create'>;
+  realtime?: RealtimeEmitter;
 }
 
 function notAnExport(): BadRequestError {
@@ -78,7 +80,11 @@ function checkNote(value: unknown): Checked | string {
 /** Same name for the unique index: case doesn't matter, accents do. */
 const sameName = new Intl.Collator(LABEL_NAME_COLLATION.locale, { sensitivity: 'accent' });
 
-export function createTransferService({ notes, labels }: TransferServiceDeps): TransferService {
+export function createTransferService({
+  notes,
+  labels,
+  realtime = noRealtime,
+}: TransferServiceDeps): TransferService {
   /** Finds the user's labels by name, creating the missing ones while there is room. */
   async function resolveLabels(
     userId: string,
@@ -96,6 +102,7 @@ export function createTransferService({ notes, labels }: TransferServiceDeps): T
         try {
           label = await labels.create(userId, name);
           owned.push(label);
+          realtime.emitToUser(userId, 'label:changed', { action: 'created', label });
         } catch (err) {
           if (!(err instanceof ConflictError)) throw err;
           // Someone created it a moment ago.
@@ -184,6 +191,7 @@ export function createTransferService({ notes, labels }: TransferServiceDeps): T
         userId,
         accepted.map((checked) => toData(checked, idOf, now)),
       );
+      if (imported > 0) realtime.emitToUser(userId, 'notes:changed', {});
       return { imported, skipped: values.length - imported, errors };
     },
   };

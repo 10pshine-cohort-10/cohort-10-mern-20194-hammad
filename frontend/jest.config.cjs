@@ -24,6 +24,7 @@ module.exports = {
     '!src/main.tsx',
     '!src/**/*.d.ts',
     '!src/test-utils/**',
+    '!src/**/__mocks__/**',
   ],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov'],

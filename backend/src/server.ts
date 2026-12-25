@@ -1,16 +1,23 @@
-import type { Server } from 'node:http';
+import { createServer } from 'node:http';
 import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { createContainer } from './container';
 import { connect, disconnect } from './db/connect';
 import { startPurgeTrashJob } from './jobs/purgeTrash.job';
 import { startRemindersJob } from './jobs/reminders.job';
 import { Note } from './models/note.model';
 import { createNoteRepository } from './repositories/note.repository';
+import { createRealtimeService } from './services/realtime.service';
+import {
+  authenticateSockets,
+  createSocketServer,
+  type RealtimeServer,
+} from './sockets/socketServer';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-function registerShutdownHandlers(server: Server): void {
+function registerShutdownHandlers(io: RealtimeServer): void {
   let shuttingDown = false;
 
   const shutdown = (signal: NodeJS.Signals): void => {
@@ -24,7 +31,8 @@ function registerShutdownHandlers(server: Server): void {
       process.exit(1);
     }, SHUTDOWN_TIMEOUT_MS).unref();
 
-    server.close(() => {
+    // Disconnects every client, then closes the HTTP server.
+    void io.close(() => {
       disconnect()
         .then(() => {
           logger.info('server.stopped');
@@ -54,15 +62,22 @@ process.on('uncaughtException', (err: Error) => {
 async function start(): Promise<void> {
   await connect(env.MONGODB_URI);
 
-  const server = createApp().listen(env.PORT, () => {
+  const io = createSocketServer(env.CLIENT_URL);
+  const realtime = createRealtimeService(io);
+  const container = createContainer(realtime);
+  authenticateSockets(io, { authenticate: container.authenticate, log: logger });
+
+  const server = createServer(createApp(container));
+  io.attach(server);
+  server.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server.started');
   });
 
   const notes = createNoteRepository(Note);
   startPurgeTrashJob({ notes, retentionDays: env.TRASH_RETENTION_DAYS, log: logger });
-  startRemindersJob({ notes, log: logger });
+  startRemindersJob({ notes, realtime, log: logger });
 
-  registerShutdownHandlers(server);
+  registerShutdownHandlers(io);
 }
 
 start().catch((err: unknown) => {

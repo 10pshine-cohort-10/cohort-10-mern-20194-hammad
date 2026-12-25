@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { notesApi } from '../../api/notes.api';
 import { useAuth } from '../../hooks/useAuth';
+import { useRealtimeEvent } from '../../hooks/useRealtimeEvent';
 import { useToast } from '../../hooks/useToast';
 
-export const REMINDER_POLL_MS = 60_000;
 /** Long enough to be noticed by someone busy elsewhere on the screen. */
 export const REMINDER_TOAST_MS = 30_000;
 /** With more than this many due at once, one toast sums them up. */
@@ -13,9 +13,10 @@ const MAX_SEPARATE = 3;
 const EDITOR_OPEN = /\/notes\/[^/]+$/;
 
 /**
- * Asks the server every minute which reminders have fallen due, and shows a toast for each.
- * The time of the last check is kept for the browser tab, so a reload misses nothing. (Step 23
- * replaces the polling with Socket.IO.)
+ * Shows a toast for each reminder that falls due. The server announces them (reminder:due); this
+ * then asks which are due since the last check. It also asks on loading and on (re)connecting.
+ * The time of the last check is kept for the browser tab, so being offline or reloading misses
+ * nothing.
  */
 export function ReminderAlerts(): null {
   const { user } = useAuth();
@@ -28,11 +29,13 @@ export function ReminderAlerts(): null {
   });
 
   const userId = user?.id;
+  const checkNow = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!userId) return undefined;
     const key = `inkwell.reminders.${userId}`;
     let active = true;
     let checking = false;
+    let again = false;
 
     const go = (path: string): void => {
       // Leaving an open editor would lose its unsaved changes.
@@ -44,7 +47,11 @@ export function ReminderAlerts(): null {
     };
 
     const check = async (): Promise<void> => {
-      if (checking) return;
+      if (checking) {
+        // Announced after the server answered: ask once more.
+        again = true;
+        return;
+      }
       checking = true;
       try {
         const { notes, checkedAt } = await notesApi.dueReminders(
@@ -69,16 +76,24 @@ export function ReminderAlerts(): null {
         // Offline or a server error: the next check starts from the same time.
       } finally {
         checking = false;
+        if (again && active) {
+          again = false;
+          void check();
+        }
       }
     };
 
+    checkNow.current = () => void check();
     void check();
-    const timer = setInterval(() => void check(), REMINDER_POLL_MS);
     return () => {
       active = false;
-      clearInterval(timer);
+      checkNow.current = () => undefined;
     };
   }, [userId, toast]);
+
+  const onAnnounced = useCallback(() => checkNow.current(), []);
+  useRealtimeEvent('reminder:due', onAnnounced);
+  useRealtimeEvent('connected', onAnnounced);
 
   return null;
 }

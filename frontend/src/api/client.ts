@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosHeaders, type AxiosRequestConfig } from 'axios';
 import { API_URL } from '../config';
 import type { ApiError, ApiErrorBody, ApiSuccess } from '../types/models';
+import { CLIENT_ID } from '../utils/clientId';
 import { filenameFrom, type DownloadedFile } from '../utils/download';
 
 /** Thrown by every API helper: an Error that also carries the normalized ApiError fields. */
@@ -25,7 +26,8 @@ export const http = axios.create({
   // Send and receive the httpOnly auth cookie.
   withCredentials: true,
   timeout: 10_000,
-  headers: { 'Content-Type': 'application/json' },
+  // The id lets this tab ignore the realtime events that its own requests cause.
+  headers: { 'Content-Type': 'application/json', 'X-Client-Id': CLIENT_ID },
 });
 
 function isApiErrorBody(value: unknown): value is ApiErrorBody {
@@ -107,10 +109,29 @@ http.interceptors.response.use(undefined, (err: unknown) => {
   return Promise.reject(error);
 });
 
+let writesUnderWay = 0;
+let writesMade = 0;
+
+/** This tab's requests that change something: a list read while one is under way may be old. */
+export const writes = {
+  busy: (): boolean => writesUnderWay > 0,
+  /** Grows with every such request. */
+  count: (): number => writesMade,
+};
+
 /** Sends a request and returns the `data` of the { success, data } response. */
 async function request<T>(config: AxiosRequestConfig): Promise<T> {
-  const response = await http.request<ApiSuccess<T>>(config);
-  return response.data.data;
+  const changes = config.method !== 'GET';
+  if (changes) {
+    writesUnderWay++;
+    writesMade++;
+  }
+  try {
+    const response = await http.request<ApiSuccess<T>>(config);
+    return response.data.data;
+  } finally {
+    if (changes) writesUnderWay--;
+  }
 }
 
 /** Exports and imports carry many notes, so they may take longer than other requests. */

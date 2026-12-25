@@ -72,16 +72,20 @@ message, details }, requestId }`), field-level validation messages with zod, and
   HTML like any other note, and lists the notes it left out and why. Attached files are exported
   as links only and are not imported.
 
-Real-time sync comes in a later step of the roadmap.
+- **Live sync:** a change made in one tab or device shows in your others at once, without a
+  reload (Socket.IO, only ever to your own sessions). An open note follows changes made
+  elsewhere; if you have unsaved changes they are kept, and the editor says that saving replaces
+  the other version. After a lost connection the app catches up by itself. Changing your
+  password logs out your other devices immediately.
 
 ## Tech stack
 
-| Area     | Tools                                                                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown |
-| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, CSS Modules                      |
-| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library       |
-| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube   |
+| Area     | Tools                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown, Socket.IO |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules               |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                  |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube              |
 
 ## Prerequisites
 
@@ -298,8 +302,27 @@ unticked item, or each item becomes a paragraph. An item that isn't in the note 
 has passed answers 400 `REMINDER_IN_PAST`, one more than ten years ahead 400
 `REMINDER_TOO_FAR`. Setting or removing a reminder doesn't change `updatedAt`. `view=reminders`
 includes archived notes. A job runs every minute, marks due reminders as sent
-(`reminderSentAt`) and logs `reminder.due`. Clients poll `/api/notes/reminders/due`: the first
-call without `since`, later ones with the last `checkedAt`; it looks back at most a day.
+(`reminderSentAt`), logs `reminder.due` and tells the user's open tabs. Clients then ask
+`/api/notes/reminders/due` what to show: the first call without `since`, later ones with the
+last `checkedAt`; it looks back at most a day.
+
+### Realtime events
+
+Socket.IO runs on the same port as the API and accepts only connections from `CLIENT_URL` (or
+without an `Origin`) that carry a valid session cookie; sessions are checked again every five
+minutes. The server only sends, and only to the user's own sockets:
+
+| Event                                           | Payload                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `note:created`, `note:updated`, `note:restored` | `{ note }`                                                                      |
+| `note:deleted`                                  | `{ noteId, permanent }`; `permanent: false` means moved to the trash            |
+| `notes:reordered`                               | `{ items: [{ id, position }] }`                                                 |
+| `notes:changed`                                 | `{}` after an import or emptying the trash: load the list again                 |
+| `label:changed`                                 | `{ action: 'created' \| 'renamed', label }` or `{ action: 'deleted', labelId }` |
+| `reminder:due`                                  | `{ noteId }`                                                                    |
+
+After the payload comes `{ clientId }`: the `X-Client-Id` header of the request that caused the
+event, so a tab can ignore its own.
 
 ## Troubleshooting
 

@@ -1,16 +1,7 @@
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
-import type { NoteInput } from '../../api/notes.api';
 import { useNotes } from '../../hooks/useNotes';
 import { useToast } from '../../hooks/useToast';
-import type { Note, NoteType } from '../../types/models';
-import {
-  draftToHtml,
-  htmlToDraft,
-  sameChecklist,
-  toChecklistInput,
-  toDraft,
-  type DraftItem,
-} from '../../utils/checklist';
+import type { Note } from '../../types/models';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -21,6 +12,7 @@ import { ReminderChip } from '../notes/ReminderChip';
 import { ChecklistEditor } from './ChecklistEditor';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
+import { useNoteDraft } from './useNoteDraft';
 
 type Props = {
   /** The note to edit, or null to create one. */
@@ -43,45 +35,25 @@ const MAX_TITLE = 255;
 export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactElement {
   const { createNote, updateNote, setNoteLabels, setReminder } = useNotes();
   const toast = useToast();
-  const initialTitle = note?.title ?? '';
-  const initialContent = note?.content ?? '';
-  const initialType: NoteType = note?.type ?? 'text';
-  const [initialItems] = useState(() => toDraft(note?.checklist ?? []));
-  const [title, setTitle] = useState(initialTitle);
-  const [content, setContent] = useState(initialContent);
-  const [type, setType] = useState(initialType);
-  const [items, setItems] = useState<DraftItem[]>(initialItems);
-  // The text editor starts again from this HTML after the checkboxes are hidden.
-  const [textStart, setTextStart] = useState({ html: initialContent, version: 0 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const isChecklist = type === 'checklist';
-  const dirty =
-    title !== initialTitle ||
-    type !== initialType ||
-    (isChecklist ? !sameChecklist(items, initialItems) : content !== initialContent);
-  const isEmpty = !title.trim() && (isChecklist ? toChecklistInput(items).length === 0 : !content);
-
-  /** What to save. A text note sends its type only when it was a checklist before. */
-  const input = (): NoteInput =>
-    isChecklist
-      ? { title: title.trim(), type, checklist: toChecklistInput(items) }
-      : { title: title.trim(), content, ...(type !== initialType && { type }) };
-
-  const toggleType = (): void => {
-    setError(null);
-    if (isChecklist) {
-      const html = draftToHtml(items);
-      setContent(html);
-      setTextStart((start) => ({ html, version: start.version + 1 }));
-      setType('text');
-    } else {
-      setItems(htmlToDraft(content));
-      setType('checklist');
-    }
-  };
+  const {
+    title,
+    setTitle,
+    items,
+    setItems,
+    setContent,
+    textStart,
+    isChecklist,
+    dirty,
+    isEmpty,
+    changedElsewhere,
+    typeChanged,
+    input,
+    toggleType,
+  } = useNoteDraft(note, saving);
 
   const save = async (): Promise<void> => {
     if (saving) return;
@@ -165,6 +137,12 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
         noteColor={note?.color}
         footer={
           <div className={styles.footer}>
+            {changedElsewhere && (
+              <p className={styles.notice} role="status">
+                This note was changed in another tab or on another device. Saving replaces that
+                version.
+              </p>
+            )}
             {error && (
               <p className={styles.error} role="alert">
                 {error}
@@ -173,7 +151,10 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
             <button
               type="button"
               className={styles.typeToggle}
-              onClick={toggleType}
+              onClick={() => {
+                setError(null);
+                toggleType();
+              }}
               aria-label={isChecklist ? 'Hide checkboxes' : 'Show checkboxes'}
               title={isChecklist ? 'Hide checkboxes' : 'Show checkboxes'}
             >
@@ -218,7 +199,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
                 setItems(next);
                 setError(null);
               }}
-              autoFocus={note !== null || textStart.version > 0 || initialType !== type}
+              autoFocus={note !== null || textStart.version > 0 || typeChanged}
             />
           ) : (
             <RichTextEditor
@@ -232,7 +213,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
               placeholder="Take a note…"
               onReady={(editor) => {
                 // Editing, or after hiding the checkboxes: put the cursor at the end.
-                if (note || textStart.version > 0) editor.commands.focus('end');
+                if (textStart.focus) editor.commands.focus('end');
               }}
             />
           )}

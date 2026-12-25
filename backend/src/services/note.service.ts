@@ -21,6 +21,7 @@ import { MS_PER_DAY } from '../utils/duration';
 import { htmlToText } from '../utils/htmlToText';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import type { CreateNoteBody, ListNotesQuery, UpdateNoteBody } from '../validators/note.schemas';
+import { noRealtime, type RealtimeEmitter } from './realtime.service';
 
 export interface NoteService {
   list(userId: string, query: ListNotesQuery): Promise<Page<NoteView>>;
@@ -71,6 +72,8 @@ export interface NoteServiceDeps {
   notes: NoteRepository;
   labels: Pick<LabelRepository, 'countOwnedByUser'>;
   trashRetentionDays: number;
+  /** Tells the user's other tabs about every change. */
+  realtime?: RealtimeEmitter;
 }
 
 /** Same answer for "doesn't exist" and "belongs to someone else", so ids can't be probed. */
@@ -184,11 +187,21 @@ export function createNoteService({
   notes,
   labels,
   trashRetentionDays,
+  realtime = noRealtime,
 }: NoteServiceDeps): NoteService {
   function withPurgeCountdown(note: NoteRecord): NoteView {
     if (!note.trashedAt) return note;
     const msLeft = note.trashedAt.getTime() + trashRetentionDays * MS_PER_DAY - Date.now();
     return { ...note, daysUntilPurge: Math.max(0, Math.ceil(msLeft / MS_PER_DAY)) };
+  }
+
+  function announce(
+    userId: string,
+    event: 'note:created' | 'note:updated' | 'note:restored',
+    note: NoteRecord,
+  ): NoteRecord {
+    realtime.emitToUser(userId, event, { note });
+    return note;
   }
 
   /** Why a change found nothing: the note is missing, or it is (not) in the trash. */
@@ -212,7 +225,7 @@ export function createNoteService({
   ): Promise<NoteRecord> {
     const note = await notes.setStateForUser(noteId, userId, state);
     if (!note) throw await explainMiss(userId, noteId);
-    return note;
+    return announce(userId, 'note:updated', note);
   }
 
   return {
@@ -231,12 +244,13 @@ export function createNoteService({
       const body = type === 'checklist' ? checklistBody(checklist) : textBody(content);
       if (isEmpty(title, body.contentText)) throw emptyNote();
       await checkLabels(userId, labelIds);
-      return notes.create(userId, {
+      const note = await notes.create(userId, {
         title,
         type,
         ...body,
         ...(labelIds.length > 0 && { labels: labelIds }),
       });
+      return announce(userId, 'note:created', note);
     },
 
     async update(userId, noteId, { title, content, color, type, checklist }) {
@@ -262,14 +276,14 @@ export function createNoteService({
       // The note could be trashed or deleted between the read and the write.
       const updated = await notes.updateForUser(noteId, userId, update);
       if (!updated) throw await explainMiss(userId, noteId);
-      return updated;
+      return announce(userId, 'note:updated', updated);
     },
 
     async copy(userId, noteId) {
       const source = await notes.findByIdForUser(noteId, userId);
       if (!source) throw noteNotFound();
       if (source.trashedAt) throw noteInTrash();
-      return notes.create(userId, {
+      const copy = await notes.create(userId, {
         title: copyTitle(source.title),
         content: source.content,
         contentText: source.contentText,
@@ -279,11 +293,12 @@ export function createNoteService({
         checklist: normalizeChecklist(itemInputs(source.checklist)),
         labels: source.labels.map((label) => label.id),
       });
+      return announce(userId, 'note:created', copy);
     },
 
     async setChecklistItem(userId, noteId, itemId, isChecked) {
       const note = await notes.setChecklistItemForUser(noteId, userId, itemId, isChecked);
-      if (note) return note;
+      if (note) return announce(userId, 'note:updated', note);
       const existing = await notes.findByIdForUser(noteId, userId);
       if (!existing) throw noteNotFound();
       if (existing.trashedAt) throw noteInTrash();
@@ -298,13 +313,13 @@ export function createNoteService({
       }
       const note = await notes.setReminderForUser(noteId, userId, reminderAt);
       if (!note) throw await explainMiss(userId, noteId);
-      return note;
+      return announce(userId, 'note:updated', note);
     },
 
     async clearReminder(userId, noteId) {
       const note = await notes.setReminderForUser(noteId, userId, null);
       if (!note) throw await explainMiss(userId, noteId);
-      return note;
+      return announce(userId, 'note:updated', note);
     },
 
     async dueReminders(userId, since) {
@@ -320,7 +335,7 @@ export function createNoteService({
       await checkLabels(userId, labelIds);
       const note = await notes.setLabelsForUser(noteId, userId, labelIds);
       if (!note) throw await explainMiss(userId, noteId);
-      return note;
+      return announce(userId, 'note:updated', note);
     },
 
     async reorder(userId, items) {
@@ -328,6 +343,7 @@ export function createNoteService({
         // Same answer whether a note is missing or someone else's, so ids can't be probed.
         throw new NotFoundError('Some of these notes were not found', 'NOTE_NOT_FOUND');
       }
+      realtime.emitToUser(userId, 'notes:reordered', { items });
     },
 
     setPinned(userId, noteId, isPinned) {
@@ -344,7 +360,10 @@ export function createNoteService({
 
     async trash(userId, noteId) {
       const state = { trashedAt: new Date(), isPinned: false };
-      if (await notes.setStateForUser(noteId, userId, state)) return;
+      if (await notes.setStateForUser(noteId, userId, state)) {
+        realtime.emitToUser(userId, 'note:deleted', { noteId, permanent: false });
+        return;
+      }
       // Already in the trash is fine (a repeated request), and its countdown doesn't restart.
       if (!(await notes.findByIdForUser(noteId, userId))) throw noteNotFound();
     },
@@ -352,16 +371,20 @@ export function createNoteService({
     async restore(userId, noteId) {
       const note = await notes.restoreForUser(noteId, userId);
       if (!note) throw await explainMiss(userId, noteId);
-      return note;
+      return announce(userId, 'note:restored', note);
     },
 
     async deletePermanently(userId, noteId) {
-      if (await notes.deleteTrashedForUser(noteId, userId)) return;
-      throw await explainMiss(userId, noteId);
+      if (!(await notes.deleteTrashedForUser(noteId, userId))) {
+        throw await explainMiss(userId, noteId);
+      }
+      realtime.emitToUser(userId, 'note:deleted', { noteId, permanent: true });
     },
 
-    emptyTrash(userId) {
-      return notes.deleteAllTrashedByUser(userId);
+    async emptyTrash(userId) {
+      const deleted = await notes.deleteAllTrashedByUser(userId);
+      if (deleted > 0) realtime.emitToUser(userId, 'notes:changed', {});
+      return deleted;
     },
   };
 }

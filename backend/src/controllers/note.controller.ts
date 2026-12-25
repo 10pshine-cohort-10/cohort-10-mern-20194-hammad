@@ -138,7 +138,7 @@ export function createNoteController({ noteService }: NoteControllerDeps): NoteC
       res.json({ success: true, data: { note } });
     }),
 
-    // Polled every minute by the app, so it isn't logged as an activity.
+    // Asked by the app itself (on connecting and on reminder:due), so it isn't an activity.
     dueReminders: asyncHandler(async (req, res: Response<ApiSuccess<DueReminders>>) => {
       const { since } = req.query as unknown as DueRemindersQuery;
       res.json({ success: true, data: await noteService.dueReminders(currentUserId(req), since) });
