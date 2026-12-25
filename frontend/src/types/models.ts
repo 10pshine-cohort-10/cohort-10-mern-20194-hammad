@@ -33,12 +33,18 @@ export interface ApiError {
 export type Theme = 'light' | 'dark' | 'system';
 export type ViewMode = 'grid' | 'list';
 
+/** How the user likes the app to look. */
+export interface Preferences {
+  theme: Theme;
+  viewMode: ViewMode;
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   avatarUrl: string | null;
-  preferences: { theme: Theme; viewMode: ViewMode };
+  preferences: Preferences;
   isVerified: boolean;
   createdAt: string;
   updatedAt: string;

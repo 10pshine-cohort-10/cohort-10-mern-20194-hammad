@@ -1,4 +1,4 @@
-import type { NoteStats, User } from '../types/models';
+import type { NoteStats, Preferences, User } from '../types/models';
 import { api } from './client';
 
 export interface ChangePasswordInput {
@@ -14,6 +14,10 @@ interface UserPayload {
 export const usersApi = {
   updateName: async (name: string): Promise<User> =>
     (await api.patch<UserPayload>('/users/me', { name })).user,
+
+  /** Changes only the given preferences. */
+  updatePreferences: async (change: Partial<Preferences>): Promise<User> =>
+    (await api.patch<UserPayload>('/users/me/preferences', change)).user,
 
   stats: async (): Promise<NoteStats> =>
     (await api.get<{ stats: NoteStats }>('/users/me/stats')).stats,

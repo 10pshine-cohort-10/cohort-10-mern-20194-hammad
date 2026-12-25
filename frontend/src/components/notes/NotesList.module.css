@@ -2,6 +2,13 @@
   min-height: 12rem;
 }
 
+/* One column, as wide as the "Take a note" box above it. */
+.listView {
+  width: 100%;
+  max-width: 38rem;
+  margin: 0 auto;
+}
+
 .error {
   display: flex;
   flex-direction: column;

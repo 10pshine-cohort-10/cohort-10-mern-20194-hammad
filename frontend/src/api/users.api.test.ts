@@ -18,6 +18,12 @@ describe('usersApi', () => {
     expect(mockedApi.patch).toHaveBeenCalledWith('/users/me', { name: 'Ada' });
   });
 
+  it('updatePreferences patches only what changed', async () => {
+    mockedApi.patch.mockResolvedValue({ user: demoUser });
+    await expect(usersApi.updatePreferences({ theme: 'dark' })).resolves.toEqual(demoUser);
+    expect(mockedApi.patch).toHaveBeenCalledWith('/users/me/preferences', { theme: 'dark' });
+  });
+
   it('stats reads the counts', async () => {
     const stats = buildStats({ total: 2 });
     mockedApi.get.mockResolvedValue({ stats });

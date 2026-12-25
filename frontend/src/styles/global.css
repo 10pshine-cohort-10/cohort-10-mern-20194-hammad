@@ -141,6 +141,9 @@ a:hover {
 
 [data-note-color]:not([data-note-color='default']) {
   --color-text-muted: var(--note-text-muted);
+  --color-accent: var(--note-accent);
+  --color-accent-hover: var(--note-accent-hover);
+  --color-danger: var(--note-danger);
   border-color: transparent;
   background-color: var(--note-bg);
 }

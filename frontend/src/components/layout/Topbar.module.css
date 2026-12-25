@@ -29,6 +29,11 @@
   color: var(--color-text);
 }
 
+.toggles {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .home {
   flex-shrink: 0;
   color: var(--color-text);
@@ -43,6 +48,13 @@
 
   /* On small screens the logo mark alone. */
   .home :global(span span) {
+    display: none;
+  }
+}
+
+/* Too narrow for two columns of notes: the grid is a list already. */
+@media (max-width: 540px) {
+  .toggles .viewToggle {
     display: none;
   }
 }

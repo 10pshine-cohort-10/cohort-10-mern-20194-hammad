@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../common/Icon';
 import { Logo } from '../common/Logo';
+import { DisplayToggles } from './DisplayToggles';
 import { SearchBar } from './SearchBar';
 import { SIDEBAR_ID } from './Sidebar';
 import styles from './Topbar.module.css';
@@ -33,6 +34,7 @@ export function Topbar({ onToggleMenu, menuExpanded }: Props): ReactElement {
 
       <SearchBar />
 
+      <DisplayToggles />
       <UserMenu />
     </header>
   );

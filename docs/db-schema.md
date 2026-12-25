@@ -36,6 +36,8 @@ Indexes: `{ email: 1 }` unique.
   incrementing it (a password change does, in the same update as the new hash) logs the user out on every device
   without keeping a list of active sessions.
 - **Preferences are embedded.** They are a few small fields that are always read with the user.
+  `PATCH /api/users/me/preferences` sets each one separately, so changing the theme on one device
+  never undoes a view change made on another.
 
 ## notes
 
