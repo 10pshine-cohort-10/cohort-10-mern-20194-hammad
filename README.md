@@ -15,6 +15,9 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 
 - **Accounts:** sign up, log in, log out and stay logged in across reloads. The session is a
   JWT in an httpOnly cookie, and passwords are hashed with bcrypt.
+- **Email confirmation:** signing up sends a link that confirms your address (it works once, for
+  24 hours). Until then a banner offers to send it again, and the profile shows a badge. The app
+  works without confirming.
 - **Notes:** create, open, edit and delete your own notes. Every query is scoped to the
   logged-in user, so nobody can read or change someone else's notes.
 - **Rich-text editor (TipTap):** bold, italic, underline, strike, inline code, headings, bullet
@@ -80,12 +83,12 @@ message, details }, requestId }`), field-level validation messages with zod, and
 
 ## Tech stack
 
-| Area     | Tools                                                                                                            |
-| -------- | ---------------------------------------------------------------------------------------------------------------- |
-| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown, Socket.IO |
-| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules               |
-| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                  |
-| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube              |
+| Area     | Tools                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown, Socket.IO, Nodemailer |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules                           |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                              |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube                          |
 
 ## Prerequisites
 
@@ -238,6 +241,8 @@ repositories`. Every success response is `{ success: true, data }`.
 | POST   | `/api/auth/login`                  | No   | Log in and start a session                                              |
 | POST   | `/api/auth/logout`                 | Yes  | End the session                                                         |
 | GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                      |
+| GET    | `/api/auth/verify-email`           | No   | Confirm an email address with the `token` of an emailed link            |
+| POST   | `/api/auth/resend-verification`    | Yes  | Email a new link; at most one a minute (429 `EMAIL_SENT_RECENTLY`)      |
 | GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                    |
 | POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)  |
 | GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                       |
@@ -306,6 +311,18 @@ includes archived notes. A job runs every minute, marks due reminders as sent
 `/api/notes/reminders/due` what to show: the first call without `since`, later ones with the
 last `checkedAt`; it looks back at most a day.
 
+### Email
+
+A confirmation link answers 400 `TOKEN_INVALID`, `TOKEN_EXPIRED` or `TOKEN_USED` when it doesn't
+work. The database keeps only a sha256 hash of its token, and logs never contain links, tokens or
+recipients. Resending answers 409 `EMAIL_ALREADY_VERIFIED`, 503 `EMAIL_UNAVAILABLE` without SMTP
+settings, or 502 `EMAIL_NOT_SENT` if the mail server refuses.
+
+To see the emails in development, run `docker compose up -d mailpit`, set `SMTP_HOST=localhost`
+and `SMTP_PORT=1025` in `backend/.env`, restart the backend and open <http://localhost:8025>.
+Nothing reaches a real inbox. Without `SMTP_HOST` no email is sent (the log says
+`email.skipped`) and everything else works.
+
 ### Realtime events
 
 Socket.IO runs on the same port as the API and accepts only connections from `CLIENT_URL` (or
@@ -319,6 +336,7 @@ minutes. The server only sends, and only to the user's own sockets:
 | `notes:reordered`                               | `{ items: [{ id, position }] }`                                                 |
 | `notes:changed`                                 | `{}` after an import or emptying the trash: load the list again                 |
 | `label:changed`                                 | `{ action: 'created' \| 'renamed', label }` or `{ action: 'deleted', labelId }` |
+| `user:verified`                                 | `{}` when the user confirmed their email address                                |
 | `reminder:due`                                  | `{ noteId }`                                                                    |
 
 After the payload comes `{ clientId }`: the `X-Client-Id` header of the request that caused the

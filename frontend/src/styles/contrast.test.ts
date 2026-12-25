@@ -70,6 +70,8 @@ describe.each(themes)('%s theme contrast', (_name, tokens) => {
         ['color-accent', 'color-accent-soft'],
         ['color-danger', 'color-danger-soft'],
         ['color-text', 'color-warning-soft'],
+        ['color-warning', 'color-warning-soft'],
+        ['color-success', 'color-success-soft'],
       ]),
     ).toEqual([]);
   });

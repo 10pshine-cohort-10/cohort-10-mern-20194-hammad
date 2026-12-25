@@ -3,6 +3,7 @@ import type { User } from '../../types/models';
 import { formatLongDate } from '../../utils/formatDate';
 import { initials } from '../../utils/initials';
 import { Button } from '../common/Button';
+import { Icon } from '../common/Icon';
 import styles from './Profile.module.css';
 import { ProfileNameForm } from './ProfileNameForm';
 
@@ -36,7 +37,13 @@ export function ProfileHeader({ user }: Props): ReactElement {
             </Button>
           </div>
         )}
-        <p className={styles.email}>{user.email}</p>
+        <p className={styles.email}>
+          {user.email}{' '}
+          <span className={user.isVerified ? styles.verified : styles.unverified}>
+            {user.isVerified && <Icon name="check" size={12} />}
+            {user.isVerified ? 'Verified' : 'Not verified'}
+          </span>
+        </p>
         <p className={styles.muted}>
           Member since <time dateTime={user.createdAt}>{formatLongDate(user.createdAt)}</time>
         </p>

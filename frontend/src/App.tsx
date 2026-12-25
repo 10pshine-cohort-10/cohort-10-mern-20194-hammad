@@ -10,6 +10,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RemindersPage } from './pages/RemindersPage';
 import { TrashPage } from './pages/TrashPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 // The editor (TipTap) is the biggest part of the app; load it only when a note is opened.
 const NoteEditorRoute = lazy(() =>
@@ -49,6 +50,7 @@ export function App(): ReactElement {
       <Route element={<GuestRoute />}>
         <Route path="/auth" element={<AuthPage />} />
       </Route>
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

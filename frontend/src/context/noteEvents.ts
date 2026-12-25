@@ -9,7 +9,7 @@ export interface NoteList {
   total: number;
 }
 
-type NoteEventName = Exclude<keyof RealtimeEvents, 'label:changed' | 'reminder:due'>;
+type NoteEventName = Extract<keyof RealtimeEvents, `note:${string}` | `notes:${string}`>;
 export type NoteEvent = {
   [E in NoteEventName]: { type: E; payload: RealtimeEvents[E] };
 }[NoteEventName];

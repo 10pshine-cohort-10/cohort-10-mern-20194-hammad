@@ -18,7 +18,7 @@ Created in step 5 (`backend/src/models/user.model.ts`).
 | `avatarUrl`            | String  | Optional                                                 |
 | `preferences.theme`    | String  | `light` \| `dark` \| `system`, default `system`          |
 | `preferences.viewMode` | String  | `grid` \| `list`, default `grid`                         |
-| `isVerified`           | Boolean | Default `false` (email verification arrives in step 24)  |
+| `isVerified`           | Boolean | Default `false` until the emailed link is opened         |
 | `tokenVersion`         | Number  | Default `0`, never negative                              |
 
 Indexes: `{ email: 1 }` unique.
@@ -123,13 +123,33 @@ Indexes:
 - **A user can have at most 100 labels** (409 `LABEL_LIMIT_REACHED`). Deleting an account
   deletes its labels with its notes.
 
-## Collections still to come
+## authtokens
 
-These arrive with their features; the full plan is in [ROADMAP.md](ROADMAP.md#6-mongodb-data-model).
+Created in step 24 (`backend/src/models/authToken.model.ts`). The tokens in emailed links.
 
-| Collection   | Step | Purpose                                              |
-| ------------ | ---- | ---------------------------------------------------- |
-| `authtokens` | 24   | Hashed, expiring email-verification and reset tokens |
+| Field       | Type             | Rules                                                   |
+| ----------- | ---------------- | ------------------------------------------------------- |
+| `user`      | ObjectId → users | Required                                                |
+| `type`      | String           | `verify_email` \| `reset_password` (used from step 25)  |
+| `tokenHash` | String           | Required, **unique index**: sha256 of the token         |
+| `expiresAt` | Date             | Required; 24 hours after sending for `verify_email`     |
+| `usedAt`    | Date \| null     | When the link was used, default `null`                  |
+| `createdAt` | Date             | Set by Mongoose; also limits resending to once a minute |
+
+Indexes:
+
+- `{ tokenHash: 1 }` unique: finds the token of a link.
+- `{ expiresAt: 1 }` with `expireAfterSeconds: 0`: a **TTL index**; MongoDB deletes expired tokens.
+- `{ user: 1, type: 1, createdAt: -1 }`: a user's newest token of a type, and removing older ones.
+
+### Design notes
+
+- **Only the hash is stored**, so a leaked database contains no working links. The token has 32
+  random bytes, so unlike a password it needs no slow hash.
+- **A new link replaces the old ones** of its type, and a used one stays (until it expires) so the
+  app can say "already used". Marking it used is one conditional update, so two requests at once
+  can't both succeed.
+- Deleting an account deletes its tokens.
 
 ### Why embed some data and reference other data
 
