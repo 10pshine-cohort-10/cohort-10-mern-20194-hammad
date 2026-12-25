@@ -9,6 +9,7 @@ import type { PasswordHasher } from '../utils/password';
 import type {
   ChangePasswordBody,
   DeleteAccountBody,
+  UpdatePreferencesBody,
   UpdateProfileBody,
 } from '../validators/user.schemas';
 import { accountGoneError, type AuthResult } from './auth.service';
@@ -16,6 +17,7 @@ import { accountGoneError, type AuthResult } from './auth.service';
 export interface UserService {
   getProfile(userId: string): Promise<PublicUser>;
   updateProfile(userId: string, input: UpdateProfileBody): Promise<PublicUser>;
+  updatePreferences(userId: string, input: UpdatePreferencesBody): Promise<PublicUser>;
   getStats(userId: string): Promise<UserStats>;
   /** Ends every session of the user; the returned token starts a new one for this client. */
   changePassword(userId: string, input: ChangePasswordBody): Promise<AuthResult>;
@@ -26,7 +28,12 @@ export interface UserService {
 export interface UserServiceDeps {
   users: Pick<
     UserRepository,
-    'findById' | 'findByIdWithPassword' | 'updateById' | 'changePassword' | 'deleteById'
+    | 'findById'
+    | 'findByIdWithPassword'
+    | 'updateById'
+    | 'updatePreferences'
+    | 'changePassword'
+    | 'deleteById'
   >;
   notes: Pick<NoteRepository, 'getStatsForUser' | 'deleteAllByUser'>;
   labels: Pick<LabelRepository, 'countByUser' | 'deleteAllByUser'>;
@@ -70,6 +77,12 @@ export function createUserService({
 
     async updateProfile(userId, { name }) {
       const user = await users.updateById(userId, { name });
+      if (!user) throw accountGoneError();
+      return toPublicUser(user);
+    },
+
+    async updatePreferences(userId, { theme, viewMode }) {
+      const user = await users.updatePreferences(userId, { theme, viewMode });
       if (!user) throw accountGoneError();
       return toPublicUser(user);
     },

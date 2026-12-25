@@ -12,9 +12,11 @@ export interface CreateUserData {
 export type UpdateUserData = Partial<{
   name: string;
   avatarUrl: string;
-  preferences: IUserPreferences;
   isVerified: boolean;
 }>;
+
+/** The preferences to change; missing or undefined ones are kept. */
+export type PreferencesUpdate = { [K in keyof IUserPreferences]?: IUserPreferences[K] | undefined };
 
 export interface UserRepository {
   create(data: CreateUserData): Promise<UserRecord>;
@@ -24,6 +26,8 @@ export interface UserRepository {
   /** Returns the password hash: use it only to check a password. */
   findByIdWithPassword(id: string): Promise<UserWithPassword | null>;
   updateById(id: string, update: UpdateUserData): Promise<UserRecord | null>;
+  /** Changes only the given preferences, so two devices can't undo each other's changes. */
+  updatePreferences(id: string, update: PreferencesUpdate): Promise<UserRecord | null>;
   incrementTokenVersion(id: string): Promise<UserRecord | null>;
   /** Replaces the password hash. Returns false if there is no such user. */
   setPasswordHash(id: string, passwordHash: string): Promise<boolean>;
@@ -98,6 +102,23 @@ export function createUserRepository(UserModel: UserModel): UserRepository {
         returnDocument: 'after',
         runValidators: true,
       })
+        .lean<LeanUser>()
+        .exec();
+      return doc ? toUserRecord(doc) : null;
+    },
+
+    async updatePreferences(id, { theme, viewMode }) {
+      if (!isValidObjectId(id)) return null;
+      const doc = await UserModel.findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            ...(theme !== undefined && { 'preferences.theme': theme }),
+            ...(viewMode !== undefined && { 'preferences.viewMode': viewMode }),
+          },
+        },
+        { returnDocument: 'after', runValidators: true },
+      )
         .lean<LeanUser>()
         .exec();
       return doc ? toUserRecord(doc) : null;

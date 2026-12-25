@@ -4,6 +4,7 @@ import { validate } from '../middlewares/validate';
 import {
   changePasswordBodySchema,
   deleteAccountBodySchema,
+  updatePreferencesBodySchema,
   updateProfileBodySchema,
 } from '../validators/user.schemas';
 
@@ -21,6 +22,11 @@ export function createUserRouter({ controller, requireAuth }: UserRouterDeps): R
   router.patch('/me', validate({ body: updateProfileBodySchema }), controller.updateProfile);
   router.delete('/me', validate({ body: deleteAccountBodySchema }), controller.deleteAccount);
   router.get('/me/stats', controller.getStats);
+  router.patch(
+    '/me/preferences',
+    validate({ body: updatePreferencesBodySchema }),
+    controller.updatePreferences,
+  );
   router.patch(
     '/me/password',
     validate({ body: changePasswordBodySchema }),
