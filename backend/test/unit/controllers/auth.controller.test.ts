@@ -16,13 +16,16 @@ function setup(): {
     login: sinon.SinonStub;
     getCurrentUser: sinon.SinonStub;
   };
+  verification: { resend: sinon.SinonStub; verify: sinon.SinonStub };
 } {
   const authService = {
     register: sinon.stub(),
     login: sinon.stub(),
     getCurrentUser: sinon.stub(),
   };
-  return { controller: createAuthController({ authService, cookie }), authService };
+  const verification = { resend: sinon.stub().resolves(), verify: sinon.stub() };
+  const controller = createAuthController({ authService, verification, cookie });
+  return { controller, authService, verification };
 }
 
 /** Lets an asyncHandler-wrapped handler settle. */
@@ -136,6 +139,39 @@ describe('auth controller', () => {
 
     expect(authService.getCurrentUser).to.have.been.calledOnceWithExactly(user.id);
     expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: { user } });
+  });
+
+  it('verifyEmail: works without a session and logs only the user id', async () => {
+    const { controller, verification } = setup();
+    verification.verify.resolves('u1');
+    const req = mockRequest({ query: { token: 'secret-token' } });
+    const res = mockResponse();
+
+    controller.verifyEmail(req, res, mockNext());
+    await flush();
+
+    expect(verification.verify).to.have.been.calledOnceWithExactly('secret-token');
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: 'u1', action: 'verify_email' },
+      'user.email_verified',
+    );
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
+  });
+
+  it('resendVerification: for the logged-in user', async () => {
+    const { controller, verification } = setup();
+    const req = mockRequest({ user: { id: 'u1', name: 'Ada', email: 'a@b.co' } });
+    const res = mockResponse();
+
+    controller.resendVerification(req, res, mockNext());
+    await flush();
+
+    expect(verification.resend).to.have.been.calledOnceWithExactly('u1');
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: 'u1', action: 'resend_verification' },
+      'user.verification_resent',
+    );
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
   });
 
   it('me without requireAuth is a server-side wiring error (500), not a client error', async () => {

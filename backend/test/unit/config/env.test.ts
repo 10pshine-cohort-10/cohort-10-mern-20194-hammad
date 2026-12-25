@@ -32,6 +32,29 @@ describe('parseEnv', () => {
     expect(env.MONGODB_URI).to.match(/^mongodb\+srv:/);
   });
 
+  it('treats empty email settings as not set', () => {
+    for (const source of [valid, { ...valid, SMTP_HOST: '', SMTP_PORT: '', SMTP_SECURE: '' }]) {
+      const env = parseEnv(source);
+      expect(env.SMTP_HOST).to.equal(undefined);
+      expect(env).to.include({
+        SMTP_PORT: 587,
+        SMTP_SECURE: false,
+        MAIL_FROM: 'Inkwell <no-reply@inkwell.local>',
+      });
+    }
+  });
+
+  it('reads the email settings, and wants the user and password together', () => {
+    const smtp = { ...valid, SMTP_HOST: 'localhost', SMTP_PORT: '1025', SMTP_SECURE: 'true' };
+    expect(parseEnv(smtp)).to.include({
+      SMTP_HOST: 'localhost',
+      SMTP_PORT: 1025,
+      SMTP_SECURE: true,
+    });
+    expect(() => parseEnv({ ...smtp, SMTP_USER: 'me' })).to.throw(/SMTP_PASS: Set both/);
+    expect(() => parseEnv({ ...smtp, SMTP_SECURE: 'yes' })).to.throw(/SMTP_SECURE must be/);
+  });
+
   it('returns a frozen object', () => {
     expect(Object.isFrozen(parseEnv(valid))).to.equal(true);
   });

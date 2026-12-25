@@ -9,6 +9,7 @@ import styles from './AppLayout.module.css';
 import { ReminderAlerts } from './ReminderAlerts';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { VerifyEmailBanner } from './VerifyEmailBanner';
 
 /** Below this width the sidebar is a drawer over the page. Keep in step with the CSS. */
 export const MOBILE_QUERY = '(max-width: 767px)';
@@ -60,6 +61,7 @@ export function AppLayout(): ReactElement {
               onToggleMenu={toggleMenu}
               menuExpanded={isMobileWidth() ? drawerOpen : !collapsed}
             />
+            <VerifyEmailBanner />
             <div className={styles.body}>
               <Sidebar collapsed={collapsed} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
               <main id="main" className={styles.main} tabIndex={-1}>

@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 import { env } from './config/env';
+import { logger } from './config/logger';
+import { createMailer, type Mailer } from './config/mailer';
 import { createAuthController, type AuthController } from './controllers/auth.controller';
 import { createLabelController, type LabelController } from './controllers/label.controller';
 import { createNoteController, type NoteController } from './controllers/note.controller';
@@ -9,13 +11,16 @@ import {
 } from './controllers/transfer.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createAuthenticate, createRequireAuth, type Authenticate } from './middlewares/auth';
+import { AuthToken } from './models/authToken.model';
 import { Label } from './models/label.model';
 import { Note } from './models/note.model';
 import { User } from './models/user.model';
+import { createAuthTokenRepository } from './repositories/authToken.repository';
 import { createLabelRepository } from './repositories/label.repository';
 import { createNoteRepository } from './repositories/note.repository';
 import { createUserRepository } from './repositories/user.repository';
 import { createAuthService } from './services/auth.service';
+import { createEmailVerificationService } from './services/emailVerification.service';
 import { createLabelService } from './services/label.service';
 import { createNoteService } from './services/note.service';
 import { noRealtime, type RealtimeService } from './services/realtime.service';
@@ -38,7 +43,16 @@ export interface Container {
   userController: UserController;
 }
 
-export function createContainer(realtime: RealtimeService = noRealtime): Container {
+/** What the server or a test puts in place of the defaults. */
+export interface ContainerOptions {
+  realtime?: RealtimeService;
+  mailer?: Mailer;
+}
+
+export function createContainer({
+  realtime = noRealtime,
+  mailer = createMailer(env, logger),
+}: ContainerOptions = {}): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
   const cookie: AuthCookieConfig = {
@@ -49,17 +63,25 @@ export function createContainer(realtime: RealtimeService = noRealtime): Contain
   const users = createUserRepository(User);
   const notes = createNoteRepository(Note);
   const labels = createLabelRepository(Label);
+  const authTokens = createAuthTokenRepository(AuthToken);
   const passwords = createPasswordHasher();
   const tokens = createTokenService({
     secret: env.JWT_SECRET,
     expiresInSeconds: Math.floor(sessionMs / 1000),
   });
-  const authService = createAuthService({ users, passwords, tokens });
+  const verification = createEmailVerificationService({
+    users,
+    authTokens,
+    mailer,
+    clientUrl: env.CLIENT_URL,
+    realtime,
+  });
+  const authService = createAuthService({ users, passwords, tokens, verification });
 
   return {
     requireAuth: createRequireAuth({ tokens, users }),
     authenticate: createAuthenticate({ tokens, users }),
-    authController: createAuthController({ authService, cookie }),
+    authController: createAuthController({ authService, verification, cookie }),
     noteController: createNoteController({
       noteService: createNoteService({
         notes,
@@ -75,7 +97,15 @@ export function createContainer(realtime: RealtimeService = noRealtime): Contain
       labelService: createLabelService({ labels, notes, realtime }),
     }),
     userController: createUserController({
-      userService: createUserService({ users, notes, labels, passwords, tokens, realtime }),
+      userService: createUserService({
+        users,
+        notes,
+        labels,
+        authTokens,
+        passwords,
+        tokens,
+        realtime,
+      }),
       cookie,
     }),
   };

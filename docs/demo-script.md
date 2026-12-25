@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 23 of the [roadmap](ROADMAP.md)).
+to 24 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -29,6 +29,10 @@ to 23 of the [roadmap](ROADMAP.md)).
 3. In the terminal, point out the `user.registered` log line. It has the `userId` and a
    `reqId`, but no email or password: the app never logs passwords, tokens, cookies or note
    content.
+
+4. Point out the banner asking to confirm the email address. If Mailpit is running (see the README),
+   open <http://localhost:8025>, click the link in the email, and watch the banner disappear in the
+   first tab by itself.
 
 ## 2. Log out and log in (0:45 to 1:30)
 

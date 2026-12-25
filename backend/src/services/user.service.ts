@@ -1,3 +1,4 @@
+import type { AuthTokenRepository } from '../repositories/authToken.repository';
 import type { LabelRepository } from '../repositories/label.repository';
 import type { NoteRepository } from '../repositories/note.repository';
 import type { UserRepository } from '../repositories/user.repository';
@@ -38,6 +39,7 @@ export interface UserServiceDeps {
   >;
   notes: Pick<NoteRepository, 'getStatsForUser' | 'deleteAllByUser'>;
   labels: Pick<LabelRepository, 'countByUser' | 'deleteAllByUser'>;
+  authTokens: Pick<AuthTokenRepository, 'deleteAllByUser'>;
   passwords: PasswordHasher;
   tokens: Pick<TokenService, 'sign'>;
   realtime?: Pick<RealtimeService, 'disconnectUser'>;
@@ -57,6 +59,7 @@ export function createUserService({
   users,
   notes,
   labels,
+  authTokens,
   passwords,
   tokens,
   realtime = noRealtime,
@@ -112,9 +115,10 @@ export function createUserService({
     async deleteAccount(userId, { password }) {
       await checkPassword(userId, password, 'password');
       // Notes first: if this fails halfway the account still exists, so the user can retry.
-      // Steps that add collections owned by a user (email tokens) must delete them here.
+      // Steps that add collections owned by a user must delete them here.
       const deletedNotes = await notes.deleteAllByUser(userId);
       await labels.deleteAllByUser(userId);
+      await authTokens.deleteAllByUser(userId);
       await users.deleteById(userId);
       realtime.disconnectUser(userId);
       return deletedNotes;

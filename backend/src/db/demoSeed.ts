@@ -113,7 +113,7 @@ export const DEMO_NOTES: DemoNote[] = [
 ];
 
 export interface SeedDeps {
-  users: Pick<UserRepository, 'findByEmail' | 'create' | 'setPasswordHash'>;
+  users: Pick<UserRepository, 'findByEmail' | 'create' | 'setPasswordHash' | 'updateById'>;
   notes: Pick<NoteRepository, 'deleteAllByUser'>;
   labels: Pick<LabelRepository, 'deleteAllByUser' | 'create'>;
   noteService: Pick<NoteService, 'create'>;
@@ -154,6 +154,9 @@ export async function seedDemoData({
     });
     userId = created.id;
   }
+
+  // Nobody can open a link sent to the demo address.
+  await users.updateById(userId, { isVerified: true });
 
   const removedNotes = await notes.deleteAllByUser(userId);
   await labels.deleteAllByUser(userId);

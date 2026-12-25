@@ -40,7 +40,7 @@ describe('Realtime (integration)', () => {
   async function start(recheckMs = 60_000): Promise<void> {
     log = mockLogger();
     io = createSocketServer(CLIENT_URL);
-    const container = createContainer(createRealtimeService(io));
+    const container = createContainer({ realtime: createRealtimeService(io) });
     authenticateSockets(io, { authenticate: container.authenticate, log, recheckMs });
     server = createServer(createApp(container));
     io.attach(server);

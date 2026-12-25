@@ -27,4 +27,14 @@ export const authApi = {
 
   /** The logged-in user, from the session cookie. Rejects with a 401 for guests. */
   me: async (): Promise<User> => (await api.get<UserPayload>('/auth/me')).user,
+
+  /** Confirms the address with the token of an emailed link. Works without a session. */
+  verifyEmail: async (token: string): Promise<void> => {
+    await api.get<null>('/auth/verify-email', { params: { token } });
+  },
+
+  /** Emails the logged-in user a new link (at most one a minute). */
+  resendVerification: async (): Promise<void> => {
+    await api.post<null>('/auth/resend-verification');
+  },
 };
