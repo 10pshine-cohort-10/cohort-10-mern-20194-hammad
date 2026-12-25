@@ -13,13 +13,19 @@ const user = toPublicUser(buildUserRecord());
 function setup(): {
   controller: ReturnType<typeof createUserController>;
   userService: Record<
-    'getProfile' | 'updateProfile' | 'getStats' | 'changePassword' | 'deleteAccount',
+    | 'getProfile'
+    | 'updateProfile'
+    | 'updatePreferences'
+    | 'getStats'
+    | 'changePassword'
+    | 'deleteAccount',
     sinon.SinonStub
   >;
 } {
   const userService = {
     getProfile: sinon.stub().resolves(user),
     updateProfile: sinon.stub().resolves(user),
+    updatePreferences: sinon.stub().resolves(user),
     getStats: sinon.stub(),
     changePassword: sinon.stub(),
     deleteAccount: sinon.stub(),
@@ -63,6 +69,19 @@ describe('user controller', () => {
     expect(req.log.info).to.have.been.calledOnceWithExactly(
       { userId: user.id, action: 'update_profile' },
       'user.profile_updated',
+    );
+  });
+
+  it('updatePreferences responds with the updated user', async () => {
+    const { controller, userService } = setup();
+    const { req, res } = await call(controller.updatePreferences, { theme: 'dark' });
+    expect(userService.updatePreferences).to.have.been.calledOnceWithExactly(user.id, {
+      theme: 'dark',
+    });
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: { user } });
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: user.id, action: 'update_preferences' },
+      'user.preferences_updated',
     );
   });
 

@@ -59,6 +59,12 @@ message, details }, requestId }`), field-level validation messages with zod, and
   **Reminders** page lists upcoming reminders soonest first, then past ones. While the app is
   open, a message appears within about a minute of a reminder falling due.
 
+- **Dark mode and list view:** the buttons in the top bar step through the light, dark and system
+  themes, and switch the notes between a grid and a single-column list. Both are saved to your
+  account, so they follow you to other devices, and kept in the browser so pages open in the
+  right theme without a flash. Text meets the WCAG AA contrast ratio in both themes, on every
+  note colour.
+
 Real-time sync comes in a later step of the roadmap.
 
 ## Tech stack

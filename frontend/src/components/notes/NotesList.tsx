@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useNotes } from '../../hooks/useNotes';
+import { useTheme } from '../../hooks/useTheme';
 import { isNarrowed } from '../../utils/notesQuery';
 import { labelPath, VIEW_PATHS, type NoteView } from '../../utils/noteViews';
 import { Button } from '../common/Button';
@@ -35,6 +36,7 @@ export function NotesList({ view, label, empty }: Props): ReactElement {
     loadMore,
     reorderNotes,
   } = useNotes();
+  const { viewMode } = useTheme();
   const navigate = useNavigate();
   const { search } = useLocation();
   const basePath = label ? labelPath(label) : VIEW_PATHS[view];
@@ -44,7 +46,7 @@ export function NotesList({ view, label, empty }: Props): ReactElement {
   const narrowed = isNarrowed(query);
   const pinned = view === 'active' ? notes.filter((note) => note.isPinned) : [];
   const others = pinned.length > 0 ? notes.filter((note) => !note.isPinned) : notes;
-  const gridProps = { basePath, search, highlight: query.q };
+  const gridProps = { basePath, search, highlight: query.q, viewMode };
   // Drag-and-drop only where the notes are shown in their manual order, all of them.
   const canReorder =
     view !== 'trash' && view !== 'reminders' && !label && !narrowed && !query.sort && !query.order;
@@ -63,7 +65,10 @@ export function NotesList({ view, label, empty }: Props): ReactElement {
     );
 
   return (
-    <section className={styles.content} aria-busy={loading || refreshing}>
+    <section
+      className={`${styles.content} ${viewMode === 'list' ? styles.listView : ''}`}
+      aria-busy={loading || refreshing}
+    >
       <p className="visually-hidden" role="status">
         {loading && 'Loading notes'}
         {!loading &&
@@ -71,7 +76,7 @@ export function NotesList({ view, label, empty }: Props): ReactElement {
           `${total} ${total === 1 ? 'note' : 'notes'}${narrowed ? ' found' : ''}`}
       </p>
 
-      {loading && <NoteGridSkeleton />}
+      {loading && <NoteGridSkeleton viewMode={viewMode} />}
 
       {!loading && status === 'error' && (
         <div className={styles.error} role="alert">

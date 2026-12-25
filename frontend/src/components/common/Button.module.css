@@ -73,7 +73,7 @@
 
 .danger {
   background: var(--color-danger);
-  color: #ffffff;
+  color: var(--color-text-inverse);
 }
 
 .danger:hover:not(:disabled) {

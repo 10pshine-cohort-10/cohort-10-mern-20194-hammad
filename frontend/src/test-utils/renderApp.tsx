@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { App } from '../App';
 import { ApiRequestError } from '../api/client';
 import { AuthProvider } from '../context/AuthContext';
+import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import type { ApiErrorDetail, Note, NoteStats, Page, User } from '../types/models';
 
@@ -76,7 +77,9 @@ export function renderAt(path: string, ui: ReactElement = <App />): RenderResult
   return render(
     <MemoryRouter initialEntries={[path]}>
       <ToastProvider>
-        <AuthProvider>{ui}</AuthProvider>
+        <AuthProvider>
+          <ThemeProvider>{ui}</ThemeProvider>
+        </AuthProvider>
       </ToastProvider>
     </MemoryRouter>,
   );

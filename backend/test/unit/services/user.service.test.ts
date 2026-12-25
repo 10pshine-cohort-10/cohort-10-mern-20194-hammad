@@ -9,7 +9,12 @@ const user = buildUserRecord({ tokenVersion: 3 });
 function setup(): {
   service: ReturnType<typeof createUserService>;
   users: Record<
-    'findById' | 'findByIdWithPassword' | 'updateById' | 'changePassword' | 'deleteById',
+    | 'findById'
+    | 'findByIdWithPassword'
+    | 'updateById'
+    | 'updatePreferences'
+    | 'changePassword'
+    | 'deleteById',
     sinon.SinonStub
   >;
   notes: { getStatsForUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
@@ -21,6 +26,7 @@ function setup(): {
     findById: sinon.stub().resolves(user),
     findByIdWithPassword: sinon.stub().resolves({ ...user, passwordHash: 'old-hash' }),
     updateById: sinon.stub().resolves(user),
+    updatePreferences: sinon.stub().resolves(user),
     changePassword: sinon.stub().resolves({ ...user, tokenVersion: 4 }),
     deleteById: sinon.stub().resolves(true),
   };
@@ -51,6 +57,16 @@ describe('user service', () => {
     const input = { name: 'Grace', email: 'sneaky@example.test' };
     await service.updateProfile(user.id, input);
     expect(users.updateById).to.have.been.calledOnceWithExactly(user.id, { name: 'Grace' });
+  });
+
+  it('updatePreferences saves the preferences and returns the public user', async () => {
+    const { service, users } = setup();
+    const updated = await service.updatePreferences(user.id, { viewMode: 'list' });
+    expect(users.updatePreferences).to.have.been.calledOnceWithExactly(user.id, {
+      theme: undefined,
+      viewMode: 'list',
+    });
+    expect(updated).to.not.have.property('tokenVersion');
   });
 
   it('getStats combines that user’s note counts with how many labels they have', async () => {
@@ -120,8 +136,13 @@ describe('user service', () => {
     const { service, users } = setup();
     users.findById.resolves(null);
     users.updateById.resolves(null);
+    users.updatePreferences.resolves(null);
     await expect(service.getProfile(user.id)).to.be.rejectedWith(UnauthorizedError);
     await expect(service.updateProfile(user.id, { name: 'Al' })).to.be.rejectedWith(
+      UnauthorizedError,
+    );
+
+    await expect(service.updatePreferences(user.id, { theme: 'dark' })).to.be.rejectedWith(
       UnauthorizedError,
     );
 

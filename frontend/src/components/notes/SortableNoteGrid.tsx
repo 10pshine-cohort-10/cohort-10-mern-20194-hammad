@@ -15,6 +15,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
+  verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -25,10 +26,11 @@ import {
   type ReactElement,
   type TouchEventHandler,
 } from 'react';
-import type { Note } from '../../types/models';
+import type { Note, ViewMode } from '../../types/models';
 import { moveId } from '../../utils/reorder';
 import { Icon } from '../common/Icon';
 import { NoteCard } from './NoteCard';
+import { noteGridClass } from './NoteGrid';
 import styles from './NoteGrid.module.css';
 import sortableStyles from './SortableNoteGrid.module.css';
 
@@ -42,6 +44,7 @@ type CardProps = {
 type Props = CardProps & {
   notes: Note[];
   label: string;
+  viewMode?: ViewMode;
   /** The note ids in their new order, after a drop. */
   onReorder: (orderedIds: string[]) => void;
 };
@@ -103,7 +106,13 @@ function SortableNote({ note, ...cardProps }: CardProps & { note: Note }): React
  * A note grid whose cards can be dragged into a new order: with the mouse (move 8px to start),
  * a long press on touch screens, or the keyboard (the handle, then Space, arrows and Space).
  */
-export function SortableNoteGrid({ notes, label, onReorder, ...cardProps }: Props): ReactElement {
+export function SortableNoteGrid({
+  notes,
+  label,
+  viewMode = 'grid',
+  onReorder,
+  ...cardProps
+}: Props): ReactElement {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
@@ -162,8 +171,11 @@ export function SortableNoteGrid({ notes, label, onReorder, ...cardProps }: Prop
         },
       }}
     >
-      <SortableContext items={ids} strategy={rectSortingStrategy}>
-        <ul className={styles.grid} aria-label={label}>
+      <SortableContext
+        items={ids}
+        strategy={viewMode === 'list' ? verticalListSortingStrategy : rectSortingStrategy}
+      >
+        <ul className={noteGridClass(viewMode)} aria-label={label}>
           {notes.map((note) => (
             <SortableNote key={note.id} note={note} {...cardProps} />
           ))}

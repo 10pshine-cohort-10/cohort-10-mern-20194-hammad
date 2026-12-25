@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import {
   changePasswordBodySchema,
   deleteAccountBodySchema,
+  updatePreferencesBodySchema,
   updateProfileBodySchema,
 } from '../../../src/validators/user.schemas';
 
@@ -12,6 +13,18 @@ describe('user schemas', () => {
     ).to.deep.equal({ name: 'Grace' });
     expect(updateProfileBodySchema.safeParse({ name: ' A ' }).success).to.equal(false);
     expect(updateProfileBodySchema.safeParse({}).success).to.equal(false);
+  });
+
+  it('preferences: takes either one or both, only known values, and never neither', () => {
+    const ok = (body: unknown): boolean => updatePreferencesBodySchema.safeParse(body).success;
+    expect(updatePreferencesBodySchema.parse({ theme: 'dark', isVerified: true })).to.deep.equal({
+      theme: 'dark',
+    });
+    expect(ok({ viewMode: 'list' })).to.equal(true);
+    expect(ok({ theme: 'system', viewMode: 'grid' })).to.equal(true);
+    expect(ok({ theme: 'neon' })).to.equal(false);
+    expect(ok({ theme: 'dark', viewMode: { $ne: null } })).to.equal(false);
+    expect(ok({})).to.equal(false);
   });
 
   it('change password: applies the new-password rules only to the new one', () => {

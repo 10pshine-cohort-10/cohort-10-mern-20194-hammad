@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 20 of the [roadmap](ROADMAP.md)).
+to 21 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -71,9 +71,12 @@ to 20 of the [roadmap](ROADMAP.md)).
 10. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
     match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
     then open **Filter** and sort by title.
-11. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+11. In the top bar, press the **theme** button to step through dark, light and system, and the
+    **view** button to show the notes as a list. Refresh the page: both are remembered, with no
+    white flash. They are saved to the account, so another browser gets them after login.
+12. Optional: narrow the window to show the sidebar turning into a drawer and the grid
     reflowing.
-12. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+13. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
     the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

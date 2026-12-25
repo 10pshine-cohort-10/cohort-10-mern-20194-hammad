@@ -41,6 +41,7 @@ describe('Users API (integration)', () => {
       await request(app).patch('/api/users/me').send({ name: 'Al' }),
       await request(app).delete('/api/users/me').send({ password: 'x' }),
       await request(app).get('/api/users/me/stats'),
+      await request(app).patch('/api/users/me/preferences').send({ theme: 'dark' }),
       await request(app).patch('/api/users/me/password').send({}),
     ]) {
       expect(res.status).to.equal(401);
@@ -62,6 +63,36 @@ describe('Users API (integration)', () => {
 
     const bad = await agent.patch('/api/users/me').send({ name: 'A' }).expect(400);
     expect(errorOf(bad).details[0]?.field).to.equal('name');
+  });
+
+  it('saves each preference on its own, for this user only', async () => {
+    const { agent, email, password } = await signUp();
+    const other = await signUp();
+    const preferences = async (from: Agent): Promise<unknown> =>
+      ((await from.get('/api/auth/me').expect(200)).body as UserBody).data.user.preferences;
+    expect(await preferences(agent)).to.deep.equal({ theme: 'system', viewMode: 'grid' });
+
+    await agent.patch('/api/users/me/preferences').send({ theme: 'dark' }).expect(200);
+    const res = await agent
+      .patch('/api/users/me/preferences')
+      .send({ viewMode: 'list' })
+      .expect(200);
+    expect((res.body as UserBody).data.user.preferences).to.deep.equal({
+      theme: 'dark',
+      viewMode: 'list',
+    });
+
+    // Another device gets them at login; another user doesn't.
+    const login = await request(app).post('/api/auth/login').send({ email, password }).expect(200);
+    expect((login.body as UserBody).data.user.preferences).to.deep.equal({
+      theme: 'dark',
+      viewMode: 'list',
+    });
+    expect(await preferences(other.agent)).to.deep.equal({ theme: 'system', viewMode: 'grid' });
+
+    const bad = await agent.patch('/api/users/me/preferences').send({ theme: 'neon' }).expect(400);
+    expect(errorOf(bad).details[0]?.field).to.equal('theme');
+    await agent.patch('/api/users/me/preferences').send({}).expect(400);
   });
 
   it('counts only the user’s own notes and labels, keeping trashed notes apart', async () => {

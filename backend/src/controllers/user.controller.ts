@@ -10,6 +10,7 @@ import { currentUserId } from '../utils/currentUserId';
 import type {
   ChangePasswordBody,
   DeleteAccountBody,
+  UpdatePreferencesBody,
   UpdateProfileBody,
 } from '../validators/user.schemas';
 
@@ -21,6 +22,7 @@ export interface UserControllerDeps {
 export interface UserController {
   getProfile: RequestHandler;
   updateProfile: RequestHandler;
+  updatePreferences: RequestHandler;
   getStats: RequestHandler;
   changePassword: RequestHandler;
   deleteAccount: RequestHandler;
@@ -58,6 +60,15 @@ export function createUserController({ userService, cookie }: UserControllerDeps
         const userId = currentUserId(req);
         const user = await userService.updateProfile(userId, req.body);
         req.log.info({ userId, action: 'update_profile' }, 'user.profile_updated');
+        res.json({ success: true, data: { user } });
+      },
+    ),
+
+    updatePreferences: asyncHandler<object, unknown, UpdatePreferencesBody>(
+      async (req, res: UserResponse) => {
+        const userId = currentUserId(req);
+        const user = await userService.updatePreferences(userId, req.body);
+        req.log.info({ userId, action: 'update_preferences' }, 'user.preferences_updated');
         res.json({ success: true, data: { user } });
       },
     ),

@@ -6,6 +6,10 @@
   column-gap: var(--space-4);
 }
 
+.list {
+  columns: 1;
+}
+
 .item {
   break-inside: avoid;
 }

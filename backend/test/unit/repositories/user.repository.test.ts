@@ -131,6 +131,30 @@ describe('user repository', () => {
     expect(await repo.updateById('bad', { name: 'x' })).to.equal(null);
   });
 
+  it('updatePreferences() sets only the preferences it is given', async () => {
+    const lean = buildLeanUser({ preferences: { theme: 'dark', viewMode: 'grid' } });
+    const id = lean._id.toString();
+    model.findByIdAndUpdate.returns(fakeQuery(lean));
+
+    const updated = await repo.updatePreferences(id, { theme: 'dark', viewMode: undefined });
+
+    expect(model.findByIdAndUpdate).to.have.been.calledOnceWithExactly(
+      id,
+      { $set: { 'preferences.theme': 'dark' } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    expect(updated?.preferences).to.deep.equal({ theme: 'dark', viewMode: 'grid' });
+
+    await repo.updatePreferences(id, { viewMode: 'list' });
+    expect(model.findByIdAndUpdate.lastCall.args[1]).to.deep.equal({
+      $set: { 'preferences.viewMode': 'list' },
+    });
+
+    model.findByIdAndUpdate.returns(fakeQuery(null));
+    expect(await repo.updatePreferences(newId(), { theme: 'dark' })).to.equal(null);
+    expect(await repo.updatePreferences('bad', { theme: 'dark' })).to.equal(null);
+  });
+
   it('incrementTokenVersion() increments atomically', async () => {
     const lean = buildLeanUser({ tokenVersion: 1 });
     model.findByIdAndUpdate.returns(fakeQuery(lean));
