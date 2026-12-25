@@ -1,2 +1,335 @@
-# cohort-10-mern-20194-hammad
-Cohort 10 — MERN (NodeJS+ReactJS) assignment for Hammad Ajmal
+# Inkwell
+
+Inkwell is a full-stack notes app built for the 10Pearls Shine internship (Cohort 10, MERN).
+Users sign up, log in and keep their own rich-text notes. The backend is a layered Express +
+Mongoose REST API with Pino logging, global error handling and Mocha/Chai tests; the frontend is
+a React + Vite app tested with Jest. Both are written in TypeScript.
+
+**Database:** MongoDB (the project overview allows SQL or MongoDB).
+
+The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
+[docs/db-schema.md](docs/db-schema.md) and a 5-minute walkthrough in
+[docs/demo-script.md](docs/demo-script.md).
+
+## Features so far
+
+- **Accounts:** sign up, log in, log out and stay logged in across reloads. The session is a
+  JWT in an httpOnly cookie, and passwords are hashed with bcrypt.
+- **Notes:** create, open, edit and delete your own notes. Every query is scoped to the
+  logged-in user, so nobody can read or change someone else's notes.
+- **Rich-text editor (TipTap):** bold, italic, underline, strike, inline code, headings, bullet
+  and numbered lists, quotes, code blocks and links. `Ctrl+S` saves, `Ctrl+K` adds a link, and
+  closing with unsaved changes asks first.
+- **Safe HTML:** note HTML is sanitized on the server before it is saved (sanitize-html) and
+  again in the browser before it is shown (DOMPurify).
+- **Dashboard:** a responsive grid of note cards (pinned first, then in your own order, with new
+  notes at the top), a sidebar that becomes a drawer on small screens, loading skeletons and an empty state.
+- **Search, filter and sort:** search titles and text from the top bar (matches in titles are
+  highlighted), filter by type or colour, and sort by date or title. The search lives in the
+  URL, so a reload or a shared link keeps it.
+- **Profile:** your details and note counts, edit your name, change your password (this logs out
+  your other devices) and delete your account with all its notes.
+- **Errors and logs:** one response shape for every error (`{ success: false, error: { code,
+message, details }, requestId }`), field-level validation messages with zod, and structured
+  Pino logs with a request id on every line.
+
+- **Pin, archive and trash:** pinned notes get their own section at the top of the dashboard.
+  Archive notes you want out of the way, and delete notes to a trash you can restore from.
+  Archive and delete show an **Undo** button. The trash shows how many days each note has left;
+  a nightly job deletes notes that have been there for 30 days. You can also delete a note for
+  good or empty the trash.
+- **Colours, copies and your own order:** give a note one of 11 colours (each has a light and a
+  dark-theme shade) from its card or the editor, make a copy of a note from its **More actions**
+  menu, and drag cards to reorder them within Pinned and Others. Dragging works with the mouse, a
+  long press on touch screens, or the keyboard (the card's move handle, then `Space`, the arrow
+  keys and `Space`); the new order is saved when you drop.
+- **Labels:** group notes with your own labels. Tick or create labels from a note's **More
+  actions** menu (on its card or in the editor), see them as chips on the card, and open a
+  label from the sidebar to see its notes; a note created there gets the label. **Edit labels**
+  in the sidebar creates, renames and deletes them (deleting a label keeps the notes). Names are
+  unique per user whatever their case, up to 50 characters, up to 100 labels.
+- **Checklist notes:** **Show checkboxes** in the editor turns a note into a checklist (each line
+  becomes an item) and **Hide checkboxes** turns it back. `Enter` adds an item, `Backspace` in
+  an empty item deletes it, the arrow keys move between items, ticked items move to a
+  **Completed** group you can fold away, and items can be dragged (or moved with the keyboard)
+  into a new order. Cards show the first items with checkboxes you can tick right there. Up to
+  200 items of up to 500 characters; search finds the items' text.
+- **Reminders:** **Remind me** in a note's **More actions** menu offers later today, tomorrow,
+  next week or any date and time. The note shows the time (red once it has passed), and the
+  **Reminders** page lists upcoming reminders soonest first, then past ones. While the app is
+  open, a message appears within about a minute of a reminder falling due.
+
+- **Dark mode and list view:** the buttons in the top bar step through the light, dark and system
+  themes, and switch the notes between a grid and a single-column list. Both are saved to your
+  account, so they follow you to other devices, and kept in the browser so pages open in the
+  right theme without a flash. Text meets the WCAG AA contrast ratio in both themes, on every
+  note colour.
+
+- **Export and import:** **Download as…** in a note's **More actions** menu saves it as plain
+  text, Markdown or JSON. The profile page exports every note outside the trash to one JSON file
+  and imports such a file, here or in another account: up to 500 notes and 2 MB at a time. An
+  import keeps colours, labels (missing ones are created), pins, reminders and dates, cleans the
+  HTML like any other note, and lists the notes it left out and why. Attached files are exported
+  as links only and are not imported.
+
+- **Live sync:** a change made in one tab or device shows in your others at once, without a
+  reload (Socket.IO, only ever to your own sessions). An open note follows changes made
+  elsewhere; if you have unsaved changes they are kept, and the editor says that saving replaces
+  the other version. After a lost connection the app catches up by itself. Changing your
+  password logs out your other devices immediately.
+
+## Tech stack
+
+| Area     | Tools                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown, Socket.IO |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules               |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                  |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube              |
+
+## Prerequisites
+
+- **Node.js 24 or newer** (npm comes with it). Check with `node -v`.
+- **A MongoDB database**, one of:
+  - **MongoDB Atlas** (free tier): create a cluster and a database user, allow your IP under
+    _Network Access_, then copy the connection string from _Connect > Drivers_.
+  - **MongoDB in Docker:** `docker compose up -d mongo` starts MongoDB 7 on
+    `localhost:27017` (see [docker-compose.yml](docker-compose.yml)).
+  - **MongoDB installed locally** (Community Server) on `localhost:27017`.
+- Git.
+
+## Setup
+
+1. **Clone and install** (one install covers both workspaces):
+
+   ```bash
+   git clone https://github.com/10pshine-cohort-10/cohort-10-mern-20194-hammad.git inkwell
+   cd inkwell
+   npm install
+   ```
+
+2. **Create `backend/.env`** from the example and fill it in:
+
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+
+   - `MONGODB_URI`: your Atlas string (add `/inkwell` after the host) or
+     `mongodb://localhost:27017/inkwell` for Docker or a local install.
+   - `JWT_SECRET`: at least 32 random characters. Generate one with
+     `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+
+   The frontend needs no `.env` for local development: it calls `/api`, which the Vite dev
+   server proxies to the backend on port 5000. See `frontend/.env.example` to change that.
+
+3. **Load the demo data** (optional, safe to run again):
+
+   ```bash
+   npm run seed
+   ```
+
+   This creates the account **demo@inkwell.dev / Demo1234** with 10 sample notes. Running it
+   again resets that account's password and notes; other accounts are not touched. It refuses
+   to run when `NODE_ENV=production`.
+
+4. **Start both apps:**
+
+   ```bash
+   npm run dev
+   ```
+
+   - App: <http://localhost:5173>
+   - API: <http://localhost:5000/api> (health check: <http://localhost:5000/api/health>)
+
+   Log in with the demo account or sign up for a new one.
+
+## Scripts (from the repo root)
+
+| Command                                          | What it does                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `npm run dev`                                    | Runs backend (tsx watch) and frontend (Vite) together                             |
+| `npm run seed`                                   | Creates or resets the demo account and its notes                                  |
+| `npm run build`                                  | Builds the backend to `backend/dist` and the frontend to `frontend/dist`          |
+| `npm run typecheck`                              | Type-checks both workspaces                                                       |
+| `npm run lint`                                   | Lints both workspaces                                                             |
+| `npm run format`                                 | Formats the repo with Prettier (`format:check` only checks)                       |
+| `npm test`                                       | Runs backend then frontend tests                                                  |
+| `npm run test:coverage`                          | Tests with coverage (`backend/coverage/lcov.info`, `frontend/coverage/lcov.info`) |
+| `npm run sonar:up` / `sonar:scan` / `sonar:down` | SonarQube: start, scan, stop (see Code quality)                                   |
+
+To run one side only: `npm test -w backend` or `npm test -w frontend`. After a build,
+`npm start -w backend` serves the compiled API.
+
+## Testing
+
+- **Backend:** Mocha + Chai (with chai-as-promised and sinon-chai), Sinon and Supertest, running
+  TypeScript through `tsx`; coverage by c8. Unit tests cover controllers, services,
+  repositories, middlewares, validators and utilities with fakes; integration tests run the
+  real app against `mongodb-memory-server` (`useMemoryDb()` in
+  `backend/test/helpers/memoryDb.ts`). The first run downloads a `mongod` binary into
+  `node_modules/.cache/mongodb-memory-server`, which can take several minutes, and `mongod`
+  needs about 500 MB of free space on the drive that holds your temp folder.
+- **Frontend:** Jest + React Testing Library in jsdom, with Babel stripping the types. Every
+  component and page has a test.
+- **Coverage target:** 80% or more on both sides.
+- **CI:** `.github/workflows/ci.yml` runs typecheck, lint, format check, tests with coverage and
+  the build on every pull request and every push to `main`.
+
+## Code quality (SonarQube)
+
+[SonarQube Community Build](https://www.sonarsource.com/open-source-editions/sonarqube-community-edition/)
+runs locally in Docker and checks both workspaces for bugs, vulnerabilities, code smells,
+duplication and test coverage. It needs Docker Desktop with at least 4 GB of memory.
+
+1. **Start it:** `npm run sonar:up`, wait a minute or two, then open <http://localhost:9000>.
+2. **First time only:** log in with `admin` / `admin` and choose a new password.
+3. **First time only, create a token:** avatar > _My Account_ > _Security_ > _Generate Tokens_,
+   type _Global Analysis Token_. Save it as a user environment variable named `SONAR_TOKEN`.
+   Never commit it.
+4. **Scan:** `npm run sonar:scan` runs the tests with coverage, then the scanner, and fails if the
+   Quality Gate fails. On macOS or Linux run `bash scripts/sonar-scan.sh` instead.
+5. **Read the results:** <http://localhost:9000/dashboard?id=inkwell-notes>.
+6. **Stop it:** `npm run sonar:down`. The results are kept for next time.
+
+| Setting         | Value                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- |
+| Quality Profile | _Sonar way_ for TypeScript and JavaScript (cognitive complexity limit 15, rule S3776) |
+| Quality Gate    | _Sonar way_                                                                           |
+| Configuration   | `sonar-project.properties` and `docker-compose.sonar.yml`                             |
+
+## Project structure
+
+```text
+backend/
+  src/
+    config/        env (validated with zod) and the Pino logger
+    db/            MongoDB connection and the demo seed
+    models/        Mongoose schemas (User, Note)
+    repositories/  the only layer that touches Mongoose models
+    services/      business logic (no req/res)
+    controllers/   HTTP only: read the request, call a service, send the response
+    middlewares/   auth, validate, request logger, not-found, error handler
+    routes/        Express routers, mounted under /api
+    validators/    zod schemas for bodies, params and queries
+    utils/         AppError classes, asyncHandler, JWT, passwords, HTML sanitizing
+    container.ts   wires repositories, services and controllers together
+  test/            unit/ and integration/ tests, helpers and factories
+frontend/
+  src/
+    api/           axios client and API calls
+    context/       Auth, Notes and Toast providers
+    hooks/         useAuth, useNotes, form hooks
+    pages/         Auth, Dashboard, Archive, Trash, Profile, note editor route
+    components/    auth, common (Modal, Icon, dialogs), editor, layout, notes
+    utils/         DOMPurify sanitizing, links, dates
+    config.ts      the only file that reads import.meta.env
+docs/              roadmap, database schema, demo script, screenshots
+```
+
+Requests flow `routes -> middlewares (validate/auth) -> controllers -> services ->
+repositories`. Every success response is `{ success: true, data }`.
+
+## API (so far)
+
+| Method | Path                               | Auth | What it does                                                            |
+| ------ | ---------------------------------- | ---- | ----------------------------------------------------------------------- |
+| GET    | `/api/health`                      | No   | Server and database status                                              |
+| POST   | `/api/auth/register`               | No   | Create an account and start a session                                   |
+| POST   | `/api/auth/login`                  | No   | Log in and start a session                                              |
+| POST   | `/api/auth/logout`                 | Yes  | End the session                                                         |
+| GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                      |
+| GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                    |
+| POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)  |
+| GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                       |
+| PATCH  | `/api/notes/:id`                   | Yes  | Update a note's title, content, `color`, `type` or `checklist`          |
+| DELETE | `/api/notes/:id`                   | Yes  | Move a note to the trash                                                |
+| PATCH  | `/api/notes/:id/pin`               | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
+| PATCH  | `/api/notes/:id/archive`           | Yes  | Archive a note (this unpins it)                                         |
+| PATCH  | `/api/notes/:id/unarchive`         | Yes  | Take a note out of the archive                                          |
+| PATCH  | `/api/notes/:id/restore`           | Yes  | Take a note out of the trash, back where it was                         |
+| DELETE | `/api/notes/:id/permanent`         | Yes  | Delete a note in the trash for good                                     |
+| DELETE | `/api/notes/trash`                 | Yes  | Empty the trash; answers `deletedCount`                                 |
+| POST   | `/api/notes/:id/copy`              | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
+| PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
+| PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
+| PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                   |
+| PUT    | `/api/notes/:id/reminder`          | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)       |
+| DELETE | `/api/notes/:id/reminder`          | Yes  | Remove a note's reminder                                                |
+| GET    | `/api/notes/reminders/due`         | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`     |
+| GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                             |
+| POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
+| PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                 |
+| DELETE | `/api/labels/:id`                  | Yes  | Delete a label and take it off your notes; answers `notesUpdated`       |
+| GET    | `/api/users/me`                    | Yes  | Your profile                                                            |
+| PATCH  | `/api/users/me`                    | Yes  | Change your name                                                        |
+| DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                              |
+| GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
+| PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
+
+`GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
+
+| Parameter       | Values                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| `view`          | `active` (default), `archived`, `trash` or `reminders`                          |
+| `page`, `limit` | Page number and page size (default 1 and 20)                                    |
+| `q`             | Search text, up to 100 characters. Best matches come first unless `sort` is set |
+| `type`          | `text` or `checklist`                                                           |
+| `color`         | A palette key, such as `yellow`                                                 |
+| `label`         | A label id                                                                      |
+| `sort`          | `updated`, `created`, `title` or `manual`                                       |
+| `order`         | `asc` or `desc`                                                                 |
+
+Without `sort`, pinned notes come first, then the manual order, then the last edited. The trash
+lists the last deleted first, and each note in it has `daysUntilPurge`. A note in the trash
+can't be edited, pinned, archived or copied (409 `NOTE_IN_TRASH`) until it is restored.
+
+A note's `color` is one of `default`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
+`purple`, `pink`, `brown` and `gray`; changing only the colour doesn't count as an edit, so
+`updatedAt` stays. New notes and copies go to the top of the manual order. `PATCH
+/api/notes/reorder` changes nothing and answers 404 if any id isn't one of your notes.
+
+Notes list their `labels` as `{ id, name }`, sorted by name. A label id that isn't one of yours
+answers 404 `LABEL_NOT_FOUND`, and changing a note's labels doesn't change its `updatedAt`.
+
+A checklist note (`type: "checklist"`) sends its items as `checklist: [{ id?, text, isChecked }]`
+in order; an item without an `id` is new, blank items are dropped, and the server numbers the
+positions. Its `content` is empty and its `contentText` is the items' text, one per line, so
+search finds them. Changing `type` alone converts the note: each line of the text becomes an
+unticked item, or each item becomes a paragraph. An item that isn't in the note answers 404
+`CHECKLIST_ITEM_NOT_FOUND`.
+
+`reminderAt` needs a time zone (`2027-01-05T08:00:00+05:00`) and is stored in UTC. A time that
+has passed answers 400 `REMINDER_IN_PAST`, one more than ten years ahead 400
+`REMINDER_TOO_FAR`. Setting or removing a reminder doesn't change `updatedAt`. `view=reminders`
+includes archived notes. A job runs every minute, marks due reminders as sent
+(`reminderSentAt`), logs `reminder.due` and tells the user's open tabs. Clients then ask
+`/api/notes/reminders/due` what to show: the first call without `since`, later ones with the
+last `checkedAt`; it looks back at most a day.
+
+### Realtime events
+
+Socket.IO runs on the same port as the API and accepts only connections from `CLIENT_URL` (or
+without an `Origin`) that carry a valid session cookie; sessions are checked again every five
+minutes. The server only sends, and only to the user's own sockets:
+
+| Event                                           | Payload                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `note:created`, `note:updated`, `note:restored` | `{ note }`                                                                      |
+| `note:deleted`                                  | `{ noteId, permanent }`; `permanent: false` means moved to the trash            |
+| `notes:reordered`                               | `{ items: [{ id, position }] }`                                                 |
+| `notes:changed`                                 | `{}` after an import or emptying the trash: load the list again                 |
+| `label:changed`                                 | `{ action: 'created' \| 'renamed', label }` or `{ action: 'deleted', labelId }` |
+| `reminder:due`                                  | `{ noteId }`                                                                    |
+
+After the payload comes `{ clientId }`: the `X-Client-Id` header of the request that caused the
+event, so a tab can ignore its own.
+
+## Troubleshooting
+
+- **`npm run dev` exits with an env error:** `backend/.env` is missing, or `MONGODB_URI` or
+  `JWT_SECRET` is empty or too short. The message names the variable.
+- **`ECONNREFUSED 127.0.0.1:27017`:** MongoDB is not running. Start the Docker container or
+  the MongoDB service, or use an Atlas string.
+- **Atlas times out:** add your current IP under _Network Access_ in Atlas.
+- **Port 5000 or 5173 already in use:** stop the other process, or change `PORT` in
+  `backend/.env`.
