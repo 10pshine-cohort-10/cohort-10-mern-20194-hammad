@@ -32,3 +32,8 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
+
+.forgot {
+  align-self: flex-end;
+  font-size: var(--text-sm);
+}

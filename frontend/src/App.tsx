@@ -5,10 +5,12 @@ import { AppLayout } from './components/layout/AppLayout';
 import { AuthPage } from './pages/AuthPage';
 import { ArchivePage } from './pages/ArchivePage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LabelPage } from './pages/LabelPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RemindersPage } from './pages/RemindersPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { TrashPage } from './pages/TrashPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
@@ -50,6 +52,8 @@ export function App(): ReactElement {
       <Route element={<GuestRoute />}>
         <Route path="/auth" element={<AuthPage />} />
       </Route>
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
