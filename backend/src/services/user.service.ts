@@ -39,7 +39,7 @@ export interface UserServiceDeps {
   >;
   notes: Pick<NoteRepository, 'getStatsForUser' | 'deleteAllByUser'>;
   labels: Pick<LabelRepository, 'countByUser' | 'deleteAllByUser'>;
-  authTokens: Pick<AuthTokenRepository, 'deleteAllByUser'>;
+  authTokens: Pick<AuthTokenRepository, 'deleteAllByUser' | 'deleteUnused'>;
   passwords: PasswordHasher;
   tokens: Pick<TokenService, 'sign'>;
   realtime?: Pick<RealtimeService, 'disconnectUser'>;
@@ -105,6 +105,8 @@ export function createUserService({
       await checkPassword(userId, currentPassword, 'currentPassword');
       const user = await users.changePassword(userId, await passwords.hash(newPassword));
       if (!user) throw accountGoneError();
+      // A reset link that was emailed earlier must not undo this.
+      await authTokens.deleteUnused(userId, 'reset_password');
       realtime.disconnectUser(userId);
       return {
         user: toPublicUser(user),

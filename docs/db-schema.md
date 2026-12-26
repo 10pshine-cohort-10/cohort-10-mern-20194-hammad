@@ -127,14 +127,14 @@ Indexes:
 
 Created in step 24 (`backend/src/models/authToken.model.ts`). The tokens in emailed links.
 
-| Field       | Type             | Rules                                                   |
-| ----------- | ---------------- | ------------------------------------------------------- |
-| `user`      | ObjectId → users | Required                                                |
-| `type`      | String           | `verify_email` \| `reset_password` (used from step 25)  |
-| `tokenHash` | String           | Required, **unique index**: sha256 of the token         |
-| `expiresAt` | Date             | Required; 24 hours after sending for `verify_email`     |
-| `usedAt`    | Date \| null     | When the link was used, default `null`                  |
-| `createdAt` | Date             | Set by Mongoose; also limits resending to once a minute |
+| Field       | Type             | Rules                                                                              |
+| ----------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `user`      | ObjectId → users | Required                                                                           |
+| `type`      | String           | `verify_email` \| `reset_password`                                                 |
+| `tokenHash` | String           | Required, **unique index**: sha256 of the token                                    |
+| `expiresAt` | Date             | Required; 24 hours (`verify_email`) or 30 minutes (`reset_password`) after sending |
+| `usedAt`    | Date \| null     | When the link was used, default `null`                                             |
+| `createdAt` | Date             | Set by Mongoose; also limits resending to once a minute                            |
 
 Indexes:
 
@@ -149,6 +149,7 @@ Indexes:
 - **A new link replaces the old ones** of its type, and a used one stays (until it expires) so the
   app can say "already used". Marking it used is one conditional update, so two requests at once
   can't both succeed.
+- **A new password ends the open reset links**, whether it was set with a link or in the app.
 - Deleting an account deletes its tokens.
 
 ### Why embed some data and reference other data

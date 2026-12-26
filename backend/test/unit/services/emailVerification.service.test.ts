@@ -108,7 +108,12 @@ describe('email verification service', () => {
     service: ReturnType<typeof createEmailVerificationService>;
     users: { findById: sinon.SinonStub; updateById: sinon.SinonStub };
     authTokens: Record<
-      'replaceForUser' | 'findByHash' | 'findLatestForUser' | 'markUsed' | 'deleteById',
+      | 'replaceForUser'
+      | 'findByHash'
+      | 'findLatestForUser'
+      | 'markUsed'
+      | 'deleteById'
+      | 'deleteUnused',
       sinon.SinonStub
     >;
     send: sinon.SinonStub;
@@ -124,6 +129,7 @@ describe('email verification service', () => {
       findLatestForUser: sinon.stub().resolves(null),
       markUsed: sinon.stub().resolves(true),
       deleteById: sinon.stub().resolves(),
+      deleteUnused: sinon.stub().resolves(),
     };
     const send = sinon.stub().resolves();
     const emitToUser = sinon.stub();

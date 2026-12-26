@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { useAuthForm } from '../../hooks/useAuthForm';
 import { validateLogin, type LoginField } from '../../utils/validation';
@@ -42,6 +43,14 @@ export function LoginForm(): ReactElement {
         onChange={form.onChange}
         error={form.errors.password}
       />
+      <Link
+        to="/forgot-password"
+        // The next page starts with the address typed here.
+        state={{ email: form.values.email }}
+        className={styles.forgot}
+      >
+        Forgot password?
+      </Link>
       <Button type="submit" fullWidth size="lg" loading={form.submitting}>
         Log in
       </Button>

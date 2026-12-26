@@ -24,6 +24,8 @@ export interface AuthTokenRepository {
   /** Marks the token used. False if it already was, so only one request can use it. */
   markUsed(id: string, now: Date): Promise<boolean>;
   deleteById(id: string): Promise<void>;
+  /** The user's links of that type that still work stop working. Used ones stay, to say so. */
+  deleteUnused(userId: string, type: AuthTokenType): Promise<void>;
   deleteAllByUser(userId: string): Promise<number>;
 }
 
@@ -70,6 +72,11 @@ export function createAuthTokenRepository(TokenModel: AuthTokenModel): AuthToken
 
     async deleteById(id) {
       await TokenModel.deleteOne({ _id: id }).exec();
+    },
+
+    async deleteUnused(userId, type) {
+      if (!isValidObjectId(userId)) return;
+      await TokenModel.deleteMany({ user: userId, type, usedAt: null }).exec();
     },
 
     async deleteAllByUser(userId) {

@@ -18,6 +18,8 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 - **Email confirmation:** signing up sends a link that confirms your address (it works once, for
   24 hours). Until then a banner offers to send it again, and the profile shows a badge. The app
   works without confirming.
+- **Forgotten password:** the log in page can email a link to choose a new one (it works once, for
+  30 minutes). Using it logs you out on every device.
 - **Notes:** create, open, edit and delete your own notes. Every query is scoped to the
   logged-in user, so nobody can read or change someone else's notes.
 - **Rich-text editor (TipTap):** bold, italic, underline, strike, inline code, headings, bullet
@@ -234,42 +236,44 @@ repositories`. Every success response is `{ success: true, data }`.
 
 ## API (so far)
 
-| Method | Path                               | Auth | What it does                                                            |
-| ------ | ---------------------------------- | ---- | ----------------------------------------------------------------------- |
-| GET    | `/api/health`                      | No   | Server and database status                                              |
-| POST   | `/api/auth/register`               | No   | Create an account and start a session                                   |
-| POST   | `/api/auth/login`                  | No   | Log in and start a session                                              |
-| POST   | `/api/auth/logout`                 | Yes  | End the session                                                         |
-| GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                      |
-| GET    | `/api/auth/verify-email`           | No   | Confirm an email address with the `token` of an emailed link            |
-| POST   | `/api/auth/resend-verification`    | Yes  | Email a new link; at most one a minute (429 `EMAIL_SENT_RECENTLY`)      |
-| GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                    |
-| POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)  |
-| GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                       |
-| PATCH  | `/api/notes/:id`                   | Yes  | Update a note's title, content, `color`, `type` or `checklist`          |
-| DELETE | `/api/notes/:id`                   | Yes  | Move a note to the trash                                                |
-| PATCH  | `/api/notes/:id/pin`               | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive     |
-| PATCH  | `/api/notes/:id/archive`           | Yes  | Archive a note (this unpins it)                                         |
-| PATCH  | `/api/notes/:id/unarchive`         | Yes  | Take a note out of the archive                                          |
-| PATCH  | `/api/notes/:id/restore`           | Yes  | Take a note out of the trash, back where it was                         |
-| DELETE | `/api/notes/:id/permanent`         | Yes  | Delete a note in the trash for good                                     |
-| DELETE | `/api/notes/trash`                 | Yes  | Empty the trash; answers `deletedCount`                                 |
-| POST   | `/api/notes/:id/copy`              | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201       |
-| PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours         |
-| PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)      |
-| PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                   |
-| PUT    | `/api/notes/:id/reminder`          | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)       |
-| DELETE | `/api/notes/:id/reminder`          | Yes  | Remove a note's reminder                                                |
-| GET    | `/api/notes/reminders/due`         | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`     |
-| GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                             |
-| POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have         |
-| PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                 |
-| DELETE | `/api/labels/:id`                  | Yes  | Delete a label and take it off your notes; answers `notesUpdated`       |
-| GET    | `/api/users/me`                    | Yes  | Your profile                                                            |
-| PATCH  | `/api/users/me`                    | Yes  | Change your name                                                        |
-| DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                              |
-| GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists |
-| PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                 |
+| Method | Path                               | Auth | What it does                                                                |
+| ------ | ---------------------------------- | ---- | --------------------------------------------------------------------------- |
+| GET    | `/api/health`                      | No   | Server and database status                                                  |
+| POST   | `/api/auth/register`               | No   | Create an account and start a session                                       |
+| POST   | `/api/auth/login`                  | No   | Log in and start a session                                                  |
+| POST   | `/api/auth/logout`                 | Yes  | End the session                                                             |
+| GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                          |
+| GET    | `/api/auth/verify-email`           | No   | Confirm an email address with the `token` of an emailed link                |
+| POST   | `/api/auth/resend-verification`    | Yes  | Email a new link; at most one a minute (429 `EMAIL_SENT_RECENTLY`)          |
+| POST   | `/api/auth/forgot-password`        | No   | Email a reset link to `email`; the answer is the same without an account    |
+| POST   | `/api/auth/reset-password`         | No   | Set a new `password` with the `token` of an emailed link; ends all sessions |
+| GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                        |
+| POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)      |
+| GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                           |
+| PATCH  | `/api/notes/:id`                   | Yes  | Update a note's title, content, `color`, `type` or `checklist`              |
+| DELETE | `/api/notes/:id`                   | Yes  | Move a note to the trash                                                    |
+| PATCH  | `/api/notes/:id/pin`               | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive         |
+| PATCH  | `/api/notes/:id/archive`           | Yes  | Archive a note (this unpins it)                                             |
+| PATCH  | `/api/notes/:id/unarchive`         | Yes  | Take a note out of the archive                                              |
+| PATCH  | `/api/notes/:id/restore`           | Yes  | Take a note out of the trash, back where it was                             |
+| DELETE | `/api/notes/:id/permanent`         | Yes  | Delete a note in the trash for good                                         |
+| DELETE | `/api/notes/trash`                 | Yes  | Empty the trash; answers `deletedCount`                                     |
+| POST   | `/api/notes/:id/copy`              | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201           |
+| PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours             |
+| PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)          |
+| PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                       |
+| PUT    | `/api/notes/:id/reminder`          | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)           |
+| DELETE | `/api/notes/:id/reminder`          | Yes  | Remove a note's reminder                                                    |
+| GET    | `/api/notes/reminders/due`         | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`         |
+| GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                                 |
+| POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have             |
+| PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                     |
+| DELETE | `/api/labels/:id`                  | Yes  | Delete a label and take it off your notes; answers `notesUpdated`           |
+| GET    | `/api/users/me`                    | Yes  | Your profile                                                                |
+| PATCH  | `/api/users/me`                    | Yes  | Change your name                                                            |
+| DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                                  |
+| GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists     |
+| PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                     |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
@@ -313,10 +317,15 @@ last `checkedAt`; it looks back at most a day.
 
 ### Email
 
-A confirmation link answers 400 `TOKEN_INVALID`, `TOKEN_EXPIRED` or `TOKEN_USED` when it doesn't
+A confirmation or reset link answers 400 `TOKEN_INVALID`, `TOKEN_EXPIRED` or `TOKEN_USED` when it doesn't
 work. The database keeps only a sha256 hash of its token, and logs never contain links, tokens or
 recipients. Resending answers 409 `EMAIL_ALREADY_VERIFIED`, 503 `EMAIL_UNAVAILABLE` without SMTP
 settings, or 502 `EMAIL_NOT_SENT` if the mail server refuses.
+
+`POST /api/auth/forgot-password` answers 200 in the same way, and as fast, for unknown addresses,
+so it doesn't reveal who has an account. It sends one person at most one email a minute, also
+without saying so. Without SMTP settings it answers 503 `EMAIL_UNAVAILABLE` to everyone. A new
+reset link, a completed reset and changing the password in the app all stop earlier reset links.
 
 To see the emails in development, run `docker compose up -d mailpit`, set `SMTP_HOST=localhost`
 and `SMTP_PORT=1025` in `backend/.env`, restart the backend and open <http://localhost:8025>.

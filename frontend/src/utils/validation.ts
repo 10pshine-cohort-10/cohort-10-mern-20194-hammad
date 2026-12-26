@@ -8,6 +8,7 @@ export type FieldErrors<Field extends string> = Partial<Record<Field, string>>;
 export type LoginField = 'email' | 'password';
 export type SignupField = 'name' | 'email' | 'password';
 export type PasswordChangeField = 'currentPassword' | 'newPassword' | 'confirmPassword';
+export type PasswordResetField = 'password' | 'confirmPassword';
 export type DeleteAccountField = 'email' | 'password';
 
 /** The domain parts exclude dots, so there is only one way to match (no slow backtracking). */
@@ -76,6 +77,16 @@ export function validatePasswordChange(
         ? 'New password must be different from the current one'
         : undefined),
     confirmPassword: confirmPassword === newPassword ? undefined : 'The passwords do not match',
+  });
+}
+
+export function validatePasswordReset(
+  values: Record<PasswordResetField, string>,
+): FieldErrors<PasswordResetField> {
+  return compact({
+    password: validateNewPassword(values.password),
+    confirmPassword:
+      values.confirmPassword === values.password ? undefined : 'The passwords do not match',
   });
 }
 

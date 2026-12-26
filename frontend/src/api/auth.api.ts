@@ -10,6 +10,11 @@ export interface RegisterInput extends LoginInput {
   name: string;
 }
 
+export interface ResetPasswordInput {
+  token: string;
+  password: string;
+}
+
 interface UserPayload {
   user: User;
 }
@@ -36,5 +41,15 @@ export const authApi = {
   /** Emails the logged-in user a new link (at most one a minute). */
   resendVerification: async (): Promise<void> => {
     await api.post<null>('/auth/resend-verification');
+  },
+
+  /** Emails a reset link if the address has an account; the answer doesn't say whether it has. */
+  forgotPassword: async (email: string): Promise<void> => {
+    await api.post<null>('/auth/forgot-password', { email });
+  },
+
+  /** Sets a new password with the token of an emailed link, and ends every session. */
+  resetPassword: async (input: ResetPasswordInput): Promise<void> => {
+    await api.post<null>('/auth/reset-password', input);
   },
 };

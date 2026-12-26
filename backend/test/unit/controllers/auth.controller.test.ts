@@ -17,6 +17,7 @@ function setup(): {
     getCurrentUser: sinon.SinonStub;
   };
   verification: { resend: sinon.SinonStub; verify: sinon.SinonStub };
+  passwordReset: { requestReset: sinon.SinonStub; reset: sinon.SinonStub };
 } {
   const authService = {
     register: sinon.stub(),
@@ -24,8 +25,9 @@ function setup(): {
     getCurrentUser: sinon.stub(),
   };
   const verification = { resend: sinon.stub().resolves(), verify: sinon.stub() };
-  const controller = createAuthController({ authService, verification, cookie });
-  return { controller, authService, verification };
+  const passwordReset = { requestReset: sinon.stub().resolves(), reset: sinon.stub() };
+  const controller = createAuthController({ authService, verification, passwordReset, cookie });
+  return { controller, authService, verification, passwordReset };
 }
 
 /** Lets an asyncHandler-wrapped handler settle. */
@@ -171,6 +173,41 @@ describe('auth controller', () => {
       { userId: 'u1', action: 'resend_verification' },
       'user.verification_resent',
     );
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
+  });
+
+  it('forgotPassword: logs only the email domain', async () => {
+    const { controller, passwordReset } = setup();
+    const req = mockRequest({ method: 'POST', body: { email: 'ada@example.com' } });
+    const res = mockResponse();
+
+    controller.forgotPassword(req, res, mockNext());
+    await flush();
+
+    expect(passwordReset.requestReset).to.have.been.calledOnceWithExactly('ada@example.com');
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { emailDomain: 'example.com', action: 'forgot_password' },
+      'user.password_reset_requested',
+    );
+    expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
+  });
+
+  it('resetPassword: logs user.password_reset and starts no session', async () => {
+    const { controller, passwordReset } = setup();
+    passwordReset.reset.resolves('u1');
+    const body = { token: 'secret-token', password: 'notes4ever' };
+    const req = mockRequest({ method: 'POST', body });
+    const res = mockResponse();
+
+    controller.resetPassword(req, res, mockNext());
+    await flush();
+
+    expect(passwordReset.reset).to.have.been.calledOnceWithExactly(body);
+    expect(req.log.info).to.have.been.calledOnceWithExactly(
+      { userId: 'u1', action: 'reset_password' },
+      'user.password_reset',
+    );
+    expect(res.cookie).to.not.have.been.called;
     expect(res.json).to.have.been.calledOnceWithExactly({ success: true, data: null });
   });
 

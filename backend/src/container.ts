@@ -23,6 +23,7 @@ import { createAuthService } from './services/auth.service';
 import { createEmailVerificationService } from './services/emailVerification.service';
 import { createLabelService } from './services/label.service';
 import { createNoteService } from './services/note.service';
+import { createPasswordResetService } from './services/passwordReset.service';
 import { noRealtime, type RealtimeService } from './services/realtime.service';
 import { createTransferService } from './services/transfer.service';
 import { createUserService } from './services/user.service';
@@ -76,12 +77,21 @@ export function createContainer({
     clientUrl: env.CLIENT_URL,
     realtime,
   });
+  const passwordReset = createPasswordResetService({
+    users,
+    authTokens,
+    passwords,
+    mailer,
+    clientUrl: env.CLIENT_URL,
+    log: logger,
+    realtime,
+  });
   const authService = createAuthService({ users, passwords, tokens, verification });
 
   return {
     requireAuth: createRequireAuth({ tokens, users }),
     authenticate: createAuthenticate({ tokens, users }),
-    authController: createAuthController({ authService, verification, cookie }),
+    authController: createAuthController({ authService, verification, passwordReset, cookie }),
     noteController: createNoteController({
       noteService: createNoteService({
         notes,
