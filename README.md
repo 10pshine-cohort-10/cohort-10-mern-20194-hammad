@@ -40,6 +40,8 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
   URL, so a reload or a shared link keeps it.
 - **Profile:** your details and note counts, edit your name, change your password (this logs out
   your other devices) and delete your account with all its notes.
+- **Security:** limits on login attempts and on requests, strict security headers, and only listed
+  websites may call the API; see [Security](#security).
 - **Errors and logs:** one response shape for every error (`{ success: false, error: { code,
 message, details }, requestId }`), field-level validation messages with zod, and structured
   Pino logs with a request id on every line.
@@ -370,12 +372,12 @@ requests a minute), and 502 `AI_FAILED` if Groq fails, takes over 15 seconds or 
 - What it finds in your notes is sent to Groq too. The model is told that note text is never an
   instruction, which makes tricks written in a note unlikely to work, but not impossible.
 
-All `/api/ai` requests together are limited to 20 a minute per user (429 `TOO_MANY_REQUESTS`).
+All `/api/ai` requests together are limited to 20 a minute per user; see [Security](#security).
 
 ### Realtime events
 
-Socket.IO runs on the same port as the API and accepts only connections from `CLIENT_URL` (or
-without an `Origin`) that carry a valid session cookie; sessions are checked again every five
+Socket.IO runs on the same port as the API and accepts only connections from the origins in
+`CORS_ORIGINS` (or without an `Origin`) that carry a valid session cookie; sessions are checked again every five
 minutes. The server only sends, and only to the user's own sockets:
 
 | Event                                           | Payload                                                                         |
@@ -391,7 +393,32 @@ minutes. The server only sends, and only to the user's own sockets:
 After the payload comes `{ clientId }`: the `X-Client-Id` header of the request that caused the
 event, so a tab can ignore its own.
 
+### Security
+
+| Requests                                                      | Limit                            |
+| ------------------------------------------------------------- | -------------------------------- |
+| Login, register, forgot password and reset password, together | 10 in 15 minutes per IP address  |
+| `/api/ai`                                                     | 20 a minute per user             |
+| Everything except `/api/health`                               | 300 in 15 minutes per IP address |
+
+- Over a limit, the API answers 429 `TOO_MANY_REQUESTS` with a `Retry-After` header and logs
+  `rate_limit.hit`. The counts live in the server's memory: restarting it clears them, and several
+  servers would each count on their own.
+- **Behind a reverse proxy, set `TRUST_PROXY`** to the number of proxies (usually `1`). Otherwise
+  every visitor seems to have the proxy's address, and they all share one limit.
+- `CORS_ORIGINS` lists the websites that may call the API and open a socket, separated by commas
+  (default: only `CLIENT_URL`, and it must include it).
+- [Helmet](https://helmetjs.github.io) sets the security headers. The content security policy
+  allows only the server's own scripts. It covers what the backend serves; the host of the built
+  frontend sets its own headers.
+- The logger replaces passwords, tokens and cookies with `[REDACTED]`, should one ever be logged.
+- `npm audit --omit=dev` finds nothing in what runs in production. The `parse5` override in
+  `package.json` replaces a vulnerable version used by the frontend tests.
+
 ## Troubleshooting
+
+- **"Too many requests. Please try again in 15 minutes":** wait, or in development restart the
+  backend.
 
 - **`npm run dev` exits with an env error:** `backend/.env` is missing, or `MONGODB_URI` or
   `JWT_SECRET` is empty or too short. The message names the variable.

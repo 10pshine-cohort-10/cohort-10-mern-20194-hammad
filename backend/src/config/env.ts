@@ -12,6 +12,18 @@ function isOriginOnly(value: string): boolean {
   return url.pathname === '/' && url.search === '' && url.hash === '';
 }
 
+/**
+ * A bare http(s) origin: a trailing slash or path would never equal the browser's Origin
+ * header. "http://localhost:5173/" is normalized.
+ */
+const origin = (name: string) =>
+  z
+    .url({ protocol: /^https?$/, error: `${name} must be an http(s) URL` })
+    .refine(isOriginOnly, {
+      error: `${name} must be an origin only (no path, query or hash), e.g. http://localhost:5173`,
+    })
+    .transform((value) => new URL(value).origin);
+
 /** An optional setting: left empty in .env means not set. */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
@@ -23,16 +35,18 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(5000),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-    // Used as the CORS origin, so it must be a bare http(s) origin: a trailing slash or path
-    // would never equal the browser's Origin header. "http://localhost:5173/" is normalized.
-    CLIENT_URL: z
-      .url({ protocol: /^https?$/, error: 'CLIENT_URL must be an http(s) URL' })
-      .refine(isOriginOnly, {
-        error:
-          'CLIENT_URL must be an origin only (no path, query or hash), e.g. http://localhost:5173',
-      })
-      .transform((value) => new URL(value).origin)
-      .default('http://localhost:5173'),
+    // The public address of the frontend: links in emails start with it.
+    CLIENT_URL: origin('CLIENT_URL').default('http://localhost:5173'),
+    // The origins whose pages may use the API, separated by commas. Default: CLIENT_URL.
+    CORS_ORIGINS: optional(
+      z
+        .string()
+        .transform((value) => value.split(',').map((item) => item.trim()))
+        .pipe(z.array(origin('Each of CORS_ORIGINS'))),
+    ),
+    // How many reverse proxies stand in front of the server. Too low, and all users share the
+    // proxy's address in the rate limits; too high, and clients can make up their address.
+    TRUST_PROXY: optional(z.coerce.number().int().min(0).max(10)).transform((hops) => hops ?? 0),
     MONGODB_URI: z
       .string({ error: 'MONGODB_URI is required (see backend/.env.example)' })
       .regex(/^mongodb(\+srv)?:\/\//, 'MONGODB_URI must start with mongodb:// or mongodb+srv://'),
@@ -69,7 +83,12 @@ export const envSchema = z
   .refine((env) => Boolean(env.SMTP_USER) === Boolean(env.SMTP_PASS), {
     path: ['SMTP_PASS'],
     error: 'Set both SMTP_USER and SMTP_PASS, or neither',
-  });
+  })
+  .refine((env) => env.CORS_ORIGINS?.includes(env.CLIENT_URL) ?? true, {
+    path: ['CORS_ORIGINS'],
+    error: 'CORS_ORIGINS must include CLIENT_URL',
+  })
+  .transform((env) => ({ ...env, CORS_ORIGINS: env.CORS_ORIGINS ?? [env.CLIENT_URL] }));
 
 export type Env = z.infer<typeof envSchema>;
 

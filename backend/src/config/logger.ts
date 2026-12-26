@@ -1,19 +1,29 @@
 import pino, { type Logger, type LoggerOptions } from 'pino';
 import { env } from './env';
 
-/** Paths pino replaces with "[REDACTED]" so secrets never reach the logs. */
-export const REDACT_PATHS: string[] = [
-  'req.headers.authorization',
-  'req.headers.cookie',
-  'res.headers["set-cookie"]',
+const SECRET_KEYS = [
   'password',
+  'currentPassword',
+  'newPassword',
   'passwordHash',
   'token',
-  '*.password',
-  '*.passwordHash',
-  '*.currentPassword',
-  '*.newPassword',
-  '*.token',
+  'tokenHash',
+  'cookie',
+  'authorization',
+];
+
+/**
+ * Paths pino replaces with "[REDACTED]" so secrets never reach the logs: the keys above, in the
+ * logged object, in an object in it, and in a request or response. A safety net: code should not
+ * log them at all. Not "*.*.": pino would then walk through every request object it is given.
+ */
+export const REDACT_PATHS: string[] = [
+  ...['', '*.', 'req.headers.', 'req.body.', 'res.headers.'].flatMap((prefix) =>
+    SECRET_KEYS.map((key) => prefix + key),
+  ),
+  '["set-cookie"]',
+  '*["set-cookie"]',
+  'res.headers["set-cookie"]',
 ];
 
 export function buildLoggerOptions(

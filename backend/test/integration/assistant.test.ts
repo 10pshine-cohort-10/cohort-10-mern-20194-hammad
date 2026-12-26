@@ -39,7 +39,7 @@ describe('Assistant API (integration, with a scripted model)', () => {
       return Promise.resolve(answer);
     },
   };
-  const app = createApp(createContainer({ ai, aiRequestsPerMinute: 1000 }));
+  const app = createApp(createContainer({ ai }));
   useMemoryDb();
   // Searching needs the text index.
   before(() => Promise.all([Note.init(), Label.init()]));
@@ -226,7 +226,7 @@ describe('Assistant API (integration, with a scripted model)', () => {
   });
 
   it('limits the requests of each user', async () => {
-    const limited = createApp(createContainer({ ai, aiRequestsPerMinute: 1 }));
+    const limited = createApp(createContainer({ ai, rateLimits: { ai: 1 } }));
     const [ada, bob] = [await signUp(limited), await signUp(limited)];
     await ask(ada);
     const res = await ada
