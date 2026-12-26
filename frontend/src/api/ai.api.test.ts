@@ -1,7 +1,7 @@
 import { aiApi } from './ai.api';
 import { api } from './client';
 
-jest.mock('./client', () => ({ api: { ask: jest.fn() } }));
+jest.mock('./client', () => ({ api: { ask: jest.fn(), post: jest.fn() } }));
 const ask = jest.mocked(api).ask;
 const config = { timeout: 20_000 };
 
@@ -22,5 +22,18 @@ describe('aiApi', () => {
     ask.mockResolvedValueOnce({ labels: [{ id: null, name: 'Food' }] });
     await expect(aiApi.tags(input)).resolves.toEqual([{ id: null, name: 'Food' }]);
     expect(ask).toHaveBeenLastCalledWith('/ai/tags', input, config);
+  });
+
+  it('the assistant may change notes, so it is sent as a normal POST', async () => {
+    const post = jest.mocked(api).post;
+    const answer = { reply: 'Hi', actions: [] };
+    post.mockResolvedValue(answer);
+    const messages = [{ role: 'user' as const, content: 'Hello' }];
+    await expect(aiApi.assistant(messages, 'Asia/Karachi')).resolves.toEqual(answer);
+    expect(post).toHaveBeenCalledWith(
+      '/ai/assistant',
+      { messages, timeZone: 'Asia/Karachi' },
+      { timeout: 90_000 },
+    );
   });
 });

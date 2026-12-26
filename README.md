@@ -28,6 +28,9 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 - **AI writing help:** the **AI** button in the editor suggests a title, corrects spelling and
   grammar (with a preview to accept or discard), and suggests labels. Nothing changes until you
   accept it. It needs a Groq API key; see [AI](#ai).
+- **AI assistant:** a chat page that searches your notes and answers from them, creates notes and
+  checklists, sets reminders, adds labels, and archives or trashes notes. Each change is listed
+  with a link to the note.
 - **Safe HTML:** note HTML is sanitized on the server before it is saved (sanitize-html) and
   again in the browser before it is shown (DOMPurify).
 - **Dashboard:** a responsive grid of note cards (pinned first, then in your own order, with new
@@ -280,6 +283,7 @@ repositories`. Every success response is `{ success: true, data }`.
 | POST   | `/api/ai/title`                    | Yes  | Suggest a title for `content`                                               |
 | POST   | `/api/ai/grammar`                  | Yes  | Correct `content` (up to 8000 characters); answers `content`, `changed`     |
 | POST   | `/api/ai/tags`                     | Yes  | Suggest up to 3 `labels` from `title`, `content` and the note's `labelIds`  |
+| POST   | `/api/ai/assistant`                | Yes  | Answer the last of `messages`; `reply` and `actions`. See [AI](#ai)         |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
@@ -345,13 +349,28 @@ The AI features use [Groq](https://groq.com). Create a free key at
 `GROQ_MODEL` picks another model (default `openai/gpt-oss-120b`); it must support strict JSON
 schemas. Without a key everything else works, and these requests answer 503 `AI_UNAVAILABLE`.
 
-Using one of them sends that note's text to Groq; suggesting labels also sends the note's title and
+Using the writing help sends that note's text to Groq; suggesting labels also sends the note's title and
 your label names. Nothing is sent otherwise, and logs contain only who used what and how long it
 took. The answers are suggestions: these endpoints save nothing, and corrected HTML is sanitized
 like any other. A label in the answer without an `id` is new and isn't created until you add it.
 
 Errors: 400 `NOTE_EMPTY`, 429 `AI_BUSY` when Groq's limits are reached (the free plan allows few
 requests a minute), and 502 `AI_FAILED` if Groq fails, takes over 15 seconds or answers nonsense.
+
+**The assistant** takes `{ messages: [{ role, content }], timeZone }`: up to ten messages of up to
+2000 characters, the last one from the user, and an IANA time zone for "tomorrow at 8". It answers
+`{ reply, actions: [{ tool, noteId, summary }] }`. The server doesn't store the conversation.
+
+- The model can only use eight tools (search, stats, create, reminder, labels, archive, unarchive,
+  trash). They call the same services as the rest of the API, always for the logged-in user, and
+  their arguments are checked with zod. Nothing can be deleted for good.
+- If a title fits several notes, the tool refuses, and the assistant asks which one is meant.
+- It asks the model at most five times per message. If Groq fails after something was changed, the
+  answer still lists those changes.
+- What it finds in your notes is sent to Groq too. The model is told that note text is never an
+  instruction, which makes tricks written in a note unlikely to work, but not impossible.
+
+All `/api/ai` requests together are limited to 20 a minute per user (429 `TOO_MANY_REQUESTS`).
 
 ### Realtime events
 

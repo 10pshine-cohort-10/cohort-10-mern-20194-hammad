@@ -112,4 +112,57 @@ describe('groq client', () => {
     }
     expect(JSON.stringify(log.warn.args)).to.not.include('secret').and.not.include('key-123');
   });
+
+  describe('chat', () => {
+    const chatRequest = {
+      messages: [{ role: 'user' as const, content: 'secret text' }],
+      tools: [
+        { type: 'function' as const, function: { name: 't', description: 'd', parameters: {} } },
+      ],
+      toolChoice: 'auto' as const,
+      maxTokens: 50,
+    };
+    const toolCall = { id: 'c1', type: 'function', function: { name: 't', arguments: '{}' } };
+
+    it('returns the tools to run, or the words', async () => {
+      const { client, fetchFn } = setup();
+      fetchFn.resolves(
+        Response.json({
+          choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [toolCall] } }],
+        }),
+      );
+      expect(await client.chat(chatRequest)).to.deep.equal({ content: '', toolCalls: [toolCall] });
+      const body = JSON.parse((fetchFn.firstCall.args[1] as RequestInit).body as string) as object;
+      expect(body).to.deep.include({
+        messages: chatRequest.messages,
+        tools: chatRequest.tools,
+        tool_choice: 'auto',
+      });
+
+      fetchFn.resolves(answer('Hello'));
+      expect(await client.chat(chatRequest)).to.deep.equal({ content: 'Hello', toolCalls: [] });
+    });
+
+    it('asks once more after an invalid tool call', async () => {
+      const { client, fetchFn } = setup();
+      fetchFn.onFirstCall().resolves(new Response('{}', { status: 400 }));
+      fetchFn.onSecondCall().resolves(answer('Hello'));
+      expect((await client.chat(chatRequest)).content).to.equal('Hello');
+
+      fetchFn.reset();
+      fetchFn.callsFake(() => Promise.resolve(new Response('{}', { status: 400 })));
+      await expect(client.chat(chatRequest)).to.eventually.be.rejected.and.include({
+        code: 'AI_FAILED',
+      });
+      expect(fetchFn).to.have.been.calledTwice;
+    });
+
+    it('an empty answer is a failure', async () => {
+      const { client, fetchFn } = setup();
+      fetchFn.resolves(answer(''));
+      await expect(client.chat(chatRequest)).to.eventually.be.rejected.and.include({
+        code: 'AI_FAILED',
+      });
+    });
+  });
 });

@@ -22,7 +22,7 @@ export interface AiService {
 }
 
 export interface AiServiceDeps {
-  ai: AiClient;
+  ai: Pick<AiClient, 'askJson'>;
   labels: Pick<LabelRepository, 'findAllByUser'>;
 }
 
