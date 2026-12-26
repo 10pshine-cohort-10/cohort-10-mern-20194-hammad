@@ -61,6 +61,10 @@ export const envSchema = z
     SMTP_USER: optional(z.string()),
     SMTP_PASS: optional(z.string()),
     MAIL_FROM: optional(z.string()).transform((from) => from ?? 'Inkwell <no-reply@inkwell.local>'),
+    // Writing help. Without a key the app works, and the AI requests answer 503.
+    GROQ_API_KEY: optional(z.string()),
+    // Must support strict JSON schemas (console.groq.com/docs/structured-outputs).
+    GROQ_MODEL: optional(z.string()).transform((model) => model ?? 'openai/gpt-oss-120b'),
   })
   .refine((env) => Boolean(env.SMTP_USER) === Boolean(env.SMTP_PASS), {
     path: ['SMTP_PASS'],

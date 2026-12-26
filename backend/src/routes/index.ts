@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Container } from '../container';
+import { createAiRouter } from './ai.routes';
 import { createAuthRouter } from './auth.routes';
 import { createHealthRouter } from './health.routes';
 import { createLabelRouter } from './label.routes';
@@ -15,6 +16,7 @@ export function createApiRouter(container: Container): Router {
     transferController,
     labelController,
     userController,
+    aiController,
     requireAuth,
   } = container;
 
@@ -26,6 +28,7 @@ export function createApiRouter(container: Container): Router {
   );
   router.use('/labels', createLabelRouter({ controller: labelController, requireAuth }));
   router.use('/users', createUserRouter({ controller: userController, requireAuth }));
+  router.use('/ai', createAiRouter({ controller: aiController, requireAuth }));
 
   return router;
 }
