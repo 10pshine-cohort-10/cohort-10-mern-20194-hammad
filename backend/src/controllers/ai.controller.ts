@@ -1,19 +1,22 @@
 import type { Request, RequestHandler, Response } from 'express';
 import type { AiService } from '../services/ai.service';
-import type { GrammarResult, LabelSuggestion } from '../types/ai';
+import type { AssistantService } from '../services/assistant/assistant.service';
+import type { AssistantAnswer, GrammarResult, LabelSuggestion } from '../types/ai';
 import type { ApiSuccess } from '../types/api';
 import { asyncHandler } from '../utils/asyncHandler';
 import { currentUserId } from '../utils/currentUserId';
-import type { GrammarBody, TagsBody, TitleBody } from '../validators/ai.schemas';
+import type { AssistantBody, GrammarBody, TagsBody, TitleBody } from '../validators/ai.schemas';
 
 export interface AiControllerDeps {
   aiService: AiService;
+  assistant: AssistantService;
 }
 
 export interface AiController {
   title: RequestHandler;
   grammar: RequestHandler;
   tags: RequestHandler;
+  assistant: RequestHandler;
 }
 
 /** Runs one AI request and logs who asked for what and how long it took, never any text. */
@@ -29,7 +32,7 @@ async function timed<T>(
   return result;
 }
 
-export function createAiController({ aiService }: AiControllerDeps): AiController {
+export function createAiController({ aiService, assistant }: AiControllerDeps): AiController {
   return {
     title: asyncHandler<object, unknown, TitleBody>(
       async (req, res: Response<ApiSuccess<{ title: string }>>) => {
@@ -56,6 +59,18 @@ export function createAiController({ aiService }: AiControllerDeps): AiControlle
           aiService.suggestTags(userId, req.body),
         );
         res.json({ success: true, data: { labels } });
+      },
+    ),
+
+    assistant: asyncHandler<object, unknown, AssistantBody>(
+      async (req, res: Response<ApiSuccess<AssistantAnswer>>) => {
+        const userId = currentUserId(req);
+        const data = await timed(req, userId, 'assistant', () =>
+          assistant.answer(userId, req.body, ({ tool, noteId, ok }) =>
+            req.log.info({ userId, noteId, action: tool, ok }, 'assistant.tool'),
+          ),
+        );
+        res.json({ success: true, data });
       },
     ),
   };

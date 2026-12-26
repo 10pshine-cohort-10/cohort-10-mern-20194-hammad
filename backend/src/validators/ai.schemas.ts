@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isTimeZone } from '../utils/timeZone';
 import { labelIdsSchema } from './label.schemas';
 import { contentSchema, titleSchema } from './note.schemas';
 
@@ -19,6 +20,35 @@ export const tagsBodySchema = z.object({
   labelIds: labelIdsSchema.default([]),
 });
 
+export const MAX_ASSISTANT_MESSAGES = 10;
+export const MAX_ASSISTANT_MESSAGE_LENGTH = 2000;
+
+/** The last messages of the conversation, which only the client keeps; the newest is the user's. */
+export const assistantBodySchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z
+          .string({ error: 'Write a message' })
+          .trim()
+          .min(1, 'Write a message')
+          .max(
+            MAX_ASSISTANT_MESSAGE_LENGTH,
+            `A message can have at most ${MAX_ASSISTANT_MESSAGE_LENGTH} characters`,
+          ),
+      }),
+    )
+    .min(1, 'Write a message')
+    .max(MAX_ASSISTANT_MESSAGES, `Send at most ${MAX_ASSISTANT_MESSAGES} messages`)
+    .refine((messages) => messages.at(-1)?.role === 'user', {
+      error: 'The last message must be from the user',
+    }),
+  /** For "tomorrow at 8": an IANA name such as Asia/Karachi. */
+  timeZone: z.string().max(100).refine(isTimeZone, { error: 'Unknown time zone' }).default('UTC'),
+});
+
+export type AssistantBody = z.infer<typeof assistantBodySchema>;
 export type TitleBody = z.infer<typeof titleBodySchema>;
 export type GrammarBody = z.infer<typeof grammarBodySchema>;
 export type TagsBody = z.infer<typeof tagsBodySchema>;

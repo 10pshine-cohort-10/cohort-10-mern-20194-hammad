@@ -13,6 +13,7 @@ import {
 } from './controllers/transfer.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createAuthenticate, createRequireAuth, type Authenticate } from './middlewares/auth';
+import { createUserRateLimiter } from './middlewares/rateLimiter';
 import { AuthToken } from './models/authToken.model';
 import { Label } from './models/label.model';
 import { Note } from './models/note.model';
@@ -22,6 +23,8 @@ import { createLabelRepository } from './repositories/label.repository';
 import { createNoteRepository } from './repositories/note.repository';
 import { createUserRepository } from './repositories/user.repository';
 import { createAiService } from './services/ai.service';
+import { createAssistantService } from './services/assistant/assistant.service';
+import { createAssistantTools } from './services/assistant/tools';
 import { createAuthService } from './services/auth.service';
 import { createEmailVerificationService } from './services/emailVerification.service';
 import { createLabelService } from './services/label.service';
@@ -46,6 +49,7 @@ export interface Container {
   labelController: LabelController;
   userController: UserController;
   aiController: AiController;
+  aiRateLimiter: RequestHandler;
 }
 
 /** What the server or a test puts in place of the defaults. */
@@ -53,12 +57,15 @@ export interface ContainerOptions {
   realtime?: RealtimeService;
   mailer?: Mailer;
   ai?: AiClient;
+  /** For each user. */
+  aiRequestsPerMinute?: number;
 }
 
 export function createContainer({
   realtime = noRealtime,
   mailer = createMailer(env, logger),
   ai = createGroqClient(env, logger),
+  aiRequestsPerMinute = 20,
 }: ContainerOptions = {}): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
@@ -94,36 +101,45 @@ export function createContainer({
   });
   const authService = createAuthService({ users, passwords, tokens, verification });
 
+  const noteService = createNoteService({
+    notes,
+    labels,
+    trashRetentionDays: env.TRASH_RETENTION_DAYS,
+    realtime,
+  });
+  const labelService = createLabelService({ labels, notes, realtime });
+  const userService = createUserService({
+    users,
+    notes,
+    labels,
+    authTokens,
+    passwords,
+    tokens,
+    realtime,
+  });
+  const assistant = createAssistantService({
+    ai,
+    tools: createAssistantTools({ noteService, labelService, userService }),
+  });
+
   return {
     requireAuth: createRequireAuth({ tokens, users }),
     authenticate: createAuthenticate({ tokens, users }),
     authController: createAuthController({ authService, verification, passwordReset, cookie }),
     noteController: createNoteController({
-      noteService: createNoteService({
-        notes,
-        labels,
-        trashRetentionDays: env.TRASH_RETENTION_DAYS,
-        realtime,
-      }),
+      noteService,
     }),
     transferController: createTransferController({
       transferService: createTransferService({ notes, labels, realtime }),
     }),
     labelController: createLabelController({
-      labelService: createLabelService({ labels, notes, realtime }),
+      labelService,
     }),
     userController: createUserController({
-      userService: createUserService({
-        users,
-        notes,
-        labels,
-        authTokens,
-        passwords,
-        tokens,
-        realtime,
-      }),
+      userService,
       cookie,
     }),
-    aiController: createAiController({ aiService: createAiService({ ai, labels }) }),
+    aiController: createAiController({ aiService: createAiService({ ai, labels }), assistant }),
+    aiRateLimiter: createUserRateLimiter(aiRequestsPerMinute),
   };
 }
