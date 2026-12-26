@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json.schemastore.org/mocharc",
+  "extension": ["ts"],
+  "spec": ["test/**/*.test.ts"],
+  "require": ["tsx/cjs", "test/setup.ts"],
+  "recursive": true,
+  "timeout": 20000
+}
