@@ -1,0 +1,128 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  /* Keep each card whole inside its masonry column. */
+  break-inside: avoid;
+  transition:
+    box-shadow var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+
+.card:hover,
+.card:focus-within {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.open:hover {
+  color: inherit;
+}
+
+/* Formatted preview, cut off with a fade after a few lines. */
+.preview {
+  max-height: 11rem;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+
+.preview > * + * {
+  margin-top: 0.4em;
+}
+
+.preview h1,
+.preview h2,
+.preview h3 {
+  font-size: var(--text-md);
+}
+
+.preview ul,
+.preview ol {
+  padding-left: 1.25em;
+}
+
+.preview blockquote {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.preview pre,
+.preview code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+/* From edge to edge at the top of the card. */
+.banner {
+  width: calc(100% + 2 * var(--space-4));
+  max-width: none;
+  max-height: 14rem;
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-surface-2);
+  object-fit: cover;
+}
+
+.files {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  font-size: var(--text-xs);
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+}
+
+.date {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+}
