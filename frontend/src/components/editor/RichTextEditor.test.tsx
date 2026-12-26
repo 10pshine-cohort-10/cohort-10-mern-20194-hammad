@@ -165,6 +165,8 @@ describe('RichTextEditor (smoke test with the real TipTap)', () => {
     const address = await screen.findByRole('textbox', { name: 'Link address' });
     await user.type(address, 'mailto:ada@example.com{Enter}');
     expect(onChange.mock.lastCall?.[0]).toContain('>mailto:ada@example.com</a>');
+    // The editor takes the focus back in the next frame: not while the form is open again.
+    await waitFor(() => expect(box).toHaveFocus());
 
     await user.click(screen.getByRole('button', { name: 'Edit link' }));
     await user.keyboard('{Escape}');
