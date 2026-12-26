@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 25 and 27 to 29 of the [roadmap](ROADMAP.md)).
+to 25 and 27 to 30 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -104,6 +104,9 @@ Point out:
 - one entry in `details` per bad field (`name`, `email`, `password`), from the zod schemas;
 - the same `requestId` on the `warn` log line in the dev terminal, which ties a user's error
   report to the server logs.
+
+Or show it without the terminal: open <http://localhost:5000/api/docs>, the page that documents
+every request, choose **POST /auth/register**, **Try it out**, spoil the example and **Execute**.
 
 ## 5. Tests (3:45 to 4:30)
 

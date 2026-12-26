@@ -118,6 +118,12 @@ describe('parseEnv', () => {
     }
   });
 
+  it('leaves ENABLE_DOCS open unless it is set', () => {
+    expect(parseEnv({ ...valid, ENABLE_DOCS: '' }).ENABLE_DOCS).to.equal(undefined);
+    expect(parseEnv({ ...valid, ENABLE_DOCS: 'false' }).ENABLE_DOCS).to.equal(false);
+    expect(() => parseEnv({ ...valid, ENABLE_DOCS: 'yes' })).to.throw(/ENABLE_DOCS must be/);
+  });
+
   it('trusts no proxy by default, and wants a number of them', () => {
     expect(parseEnv({ ...valid, TRUST_PROXY: '' }).TRUST_PROXY).to.equal(0);
     expect(parseEnv({ ...valid, TRUST_PROXY: '1' }).TRUST_PROXY).to.equal(1);
