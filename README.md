@@ -7,11 +7,42 @@ a React + Vite app tested with Jest. Both are written in TypeScript.
 
 **Database:** MongoDB (the project overview allows SQL or MongoDB).
 
-The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
-[docs/db-schema.md](docs/db-schema.md) and a 5-minute walkthrough in
-[docs/demo-script.md](docs/demo-script.md).
+![The dashboard with note cards](docs/screenshots/app-dashboard.png)
 
-## Features so far
+**More documentation:** [architecture](docs/architecture.md) · [database schema](docs/db-schema.md) ·
+[5-minute demo script](docs/demo-script.md) · [build plan](docs/ROADMAP.md) · API at `/api/docs` when
+the app runs
+
+**On this page:** [Requirements](#requirements-coverage) · [Features](#features) ·
+[Screenshots](#screenshots) · [Architecture](#architecture) · [Setup](#setup) · [Testing](#testing) ·
+[Code quality](#code-quality-sonarqube) · [API](#api) · [Git workflow](#git-workflow) ·
+[Troubleshooting](#troubleshooting)
+
+## Requirements coverage
+
+| Requirement of the assignment                                                | Where to find it                                                                      |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Sign up, log in, log out                                                     | `auth.routes.ts`, `AuthPage.tsx`; [how it works](docs/architecture.md#authentication) |
+| Notes belong to their user                                                   | Every query in `note.repository.ts` includes the user's id                            |
+| Create, edit and delete notes                                                | `/api/notes`, `NoteEditorModal.tsx`, the trash                                        |
+| Rich text editing                                                            | `RichTextEditor.tsx` (TipTap)                                                         |
+| Pino logging of events, errors, HTTP requests and user activity              | `config/logger.ts`, `requestLogger.ts`; [Logging](docs/architecture.md#logging)       |
+| Global exception handling, logged with Pino                                  | `errorHandler.ts`; [Error handling](docs/architecture.md#error-handling)              |
+| Database schema                                                              | [docs/db-schema.md](docs/db-schema.md)                                                |
+| Backend tests of controllers, services and data access (Mocha, Chai)         | `backend/test`                                                                        |
+| Frontend tests (Jest)                                                        | `*.test.tsx` next to the components                                                   |
+| SonarQube with JavaScript and TypeScript rules                               | [Code quality](#code-quality-sonarqube)                                               |
+| React dashboard and user profile                                             | `DashboardPage.tsx`, `ProfilePage.tsx`                                                |
+| Branches, merges and pull requests                                           | [Git workflow](#git-workflow)                                                         |
+| Screens: sign up and log in, dashboard, editor with save and cancel, profile | [Screenshots](#screenshots)                                                           |
+| Optional: search and filter                                                  | Search bar and **Filter** on the dashboard                                            |
+| Optional: export and import                                                  | **Download as…** on a note, and the profile page                                      |
+| Optional: real-time updates (Socket.IO)                                      | [Real-time updates](docs/architecture.md#real-time-updates)                           |
+
+Beyond the assignment: labels, checklists, reminders, colours, drag-and-drop order, archive and trash,
+dark mode, attachments, email confirmation and password reset, AI writing help and an AI assistant.
+
+## Features
 
 - **Accounts:** sign up, log in, log out and stay logged in across reloads. The session is a
   JWT in an httpOnly cookie, and passwords are hashed with bcrypt.
@@ -96,6 +127,40 @@ message, details }, requestId }`), field-level validation messages with zod, and
   elsewhere; if you have unsaved changes they are kept, and the editor says that saving replaces
   the other version. After a lost connection the app catches up by itself. Changing your
   password logs out your other devices immediately.
+
+## Screenshots
+
+| Log in                                         | Editor                                               |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| ![Log in page](docs/screenshots/app-login.png) | ![Rich-text editor](docs/screenshots/app-editor.png) |
+
+| Profile                                           | Dark mode                                                |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| ![Profile page](docs/screenshots/app-profile.png) | ![Dashboard in dark mode](docs/screenshots/app-dark.png) |
+
+| API documentation                            | Phone                                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| ![Swagger UI](docs/screenshots/api-docs.png) | <img src="docs/screenshots/app-phone.png" alt="Dashboard on a phone" width="240"> |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  browser["React app"] -- "REST, session cookie" --> middlewares
+  subgraph api["Express API"]
+    middlewares["routes and<br/>middlewares"] --> controllers --> services --> repositories
+  end
+  repositories --> mongo[("MongoDB")]
+  services -- "Socket.IO events" --> browser
+  services --> outside["Cloudinary, Groq, SMTP<br/>(optional)"]
+```
+
+[docs/architecture.md](docs/architecture.md) explains the layers, a request from start to end, errors,
+logging, sessions, real-time updates and the AI assistant.
+
+**Data:** four collections. `users`; `notes`, each with its checklist items and attachments inside;
+`labels`, which notes refer to by id; and `authtokens`, the hashed tokens of emailed links. Details and
+indexes are in [docs/db-schema.md](docs/db-schema.md).
 
 ## Tech stack
 
@@ -190,7 +255,8 @@ To run one side only: `npm test -w backend` or `npm test -w frontend`. After a b
   needs about 500 MB of free space on the drive that holds your temp folder.
 - **Frontend:** Jest + React Testing Library in jsdom, with Babel stripping the types. Every
   component and page has a test.
-- **Coverage target:** 80% or more on both sides.
+- **Coverage:** `npm run test:coverage` fails below 85% on the backend and 80% on the frontend (lines,
+  statements, functions and branches).
 - **CI:** `.github/workflows/ci.yml` runs typecheck, lint, format check, tests with coverage and
   the build on every pull request and every push to `main`.
 
@@ -223,7 +289,7 @@ backend/
   src/
     config/        env (validated with zod) and the Pino logger
     db/            MongoDB connection and the demo seed
-    models/        Mongoose schemas (User, Note)
+    models/        Mongoose schemas (User, Note, Label, AuthToken)
     repositories/  the only layer that touches Mongoose models
     services/      business logic (no req/res)
     controllers/   HTTP only: read the request, call a service, send the response
@@ -242,13 +308,13 @@ frontend/
     components/    auth, common (Modal, Icon, dialogs), editor, layout, notes
     utils/         DOMPurify sanitizing, links, dates
     config.ts      the only file that reads import.meta.env
-docs/              roadmap, database schema, demo script, screenshots
+docs/              architecture, database schema, demo script, roadmap, screenshots
 ```
 
 Requests flow `routes -> middlewares (validate/auth) -> controllers -> services ->
 repositories`. Every success response is `{ success: true, data }`.
 
-## API (so far)
+## API
 
 **Try it in the browser:** start the app and open <http://localhost:5000/api/docs>. This page
 (Swagger UI) lists every request with its fields, answers and errors, and can send them: run
@@ -457,6 +523,15 @@ event, so a tab can ignore its own.
 - The logger replaces passwords, tokens and cookies with `[REDACTED]`, should one ever be logged.
 - `npm audit --omit=dev` finds nothing in what runs in production. The `parse5` override in
   `package.json` replaces a vulnerable version used by the frontend tests.
+
+## Git workflow
+
+- The [roadmap](docs/ROADMAP.md) splits the work into 31 steps. Each step is one branch
+  (`feat/...`, `fix/...`, `chore/...`, `docs/...`) and one pull request to the cohort repository.
+- A finished branch is merged into the fork's `main` with a merge commit (`--no-ff`), and the next
+  one starts from there.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org). Type check, lint and
+  tests must pass before a commit, and GitHub Actions runs them again on every pull request.
 
 ## Troubleshooting
 
