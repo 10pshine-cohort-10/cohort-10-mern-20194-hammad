@@ -55,6 +55,16 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...smtp, SMTP_SECURE: 'yes' })).to.throw(/SMTP_SECURE must be/);
   });
 
+  it('has a default AI model, and treats an empty key as not set', () => {
+    const env = parseEnv({ ...valid, GROQ_API_KEY: '', GROQ_MODEL: '' });
+    expect(env.GROQ_API_KEY).to.equal(undefined);
+    expect(env.GROQ_MODEL).to.equal('openai/gpt-oss-120b');
+    expect(parseEnv({ ...valid, GROQ_API_KEY: 'k', GROQ_MODEL: 'm' })).to.include({
+      GROQ_API_KEY: 'k',
+      GROQ_MODEL: 'm',
+    });
+  });
+
   it('returns a frozen object', () => {
     expect(Object.isFrozen(parseEnv(valid))).to.equal(true);
   });

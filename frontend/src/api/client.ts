@@ -120,8 +120,10 @@ export const writes = {
 };
 
 /** Sends a request and returns the `data` of the { success, data } response. */
-async function request<T>(config: AxiosRequestConfig): Promise<T> {
-  const changes = config.method !== 'GET';
+async function request<T>(
+  config: AxiosRequestConfig,
+  changes = config.method !== 'GET',
+): Promise<T> {
   if (changes) {
     writesUnderWay++;
     writesMade++;
@@ -170,6 +172,9 @@ function upload<T>(url: string, file: File, config?: AxiosRequestConfig): Promis
 }
 
 export const api = {
+  /** A POST that changes nothing, so lists can still be loaded while it is under way. */
+  ask: <T>(url: string, data: unknown, config?: AxiosRequestConfig): Promise<T> =>
+    request<T>({ ...config, method: 'POST', url, data }, false),
   download,
   upload,
   get: <T>(url: string, config?: AxiosRequestConfig): Promise<T> =>

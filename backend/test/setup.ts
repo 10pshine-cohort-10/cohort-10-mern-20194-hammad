@@ -11,6 +11,8 @@ process.env.LOG_LEVEL = 'silent';
 process.env.SMTP_HOST = '';
 process.env.SMTP_USER = '';
 process.env.SMTP_PASS = '';
+// Nor ask a real AI model.
+process.env.GROQ_API_KEY = '';
 process.env.MONGODB_URI ??= 'mongodb://127.0.0.1:27017/inkwell-test';
 process.env.JWT_SECRET ??= 'test-only-jwt-secret-that-is-at-least-32-chars';
 

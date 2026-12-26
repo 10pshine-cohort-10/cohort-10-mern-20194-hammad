@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent, type ReactElement } from 'react';
+import type { Editor } from '@tiptap/react';
+import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useNotes } from '../../hooks/useNotes';
 import { useToast } from '../../hooks/useToast';
 import type { Note } from '../../types/models';
@@ -9,6 +10,7 @@ import { Modal } from '../common/Modal';
 import { LabelChips } from '../notes/LabelChips';
 import { NoteActions } from '../notes/NoteActions';
 import { ReminderChip } from '../notes/ReminderChip';
+import { AiAssist } from './AiAssist';
 import { ChecklistEditor } from './ChecklistEditor';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
@@ -45,6 +47,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     items,
     setItems,
     setContent,
+    html,
     textStart,
     isChecklist,
     dirty,
@@ -54,6 +57,8 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     input,
     toggleType,
   } = useNoteDraft(note, saving);
+
+  const textEditor = useRef<Editor | null>(null);
 
   const save = async (): Promise<void> => {
     if (saving) return;
@@ -180,18 +185,33 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
       >
         {/* Ctrl+S from anywhere in the dialog, including the editor. */}
         <div className={styles.body} onKeyDown={onKeyDown}>
-          <input
-            className={styles.title}
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError(null);
-            }}
-            placeholder="Title"
-            aria-label="Title"
-            maxLength={MAX_TITLE}
-            data-autofocus={note ? undefined : true}
-          />
+          <div className={styles.titleRow}>
+            <input
+              className={styles.title}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setError(null);
+              }}
+              placeholder="Title"
+              aria-label="Title"
+              maxLength={MAX_TITLE}
+              data-autofocus={note ? undefined : true}
+            />
+            <AiAssist
+              note={note}
+              title={title}
+              html={html()}
+              isChecklist={isChecklist}
+              onTitle={(next) => {
+                setTitle(next);
+                setError(null);
+              }}
+              // As an edit in the editor, so Ctrl+Z brings the old text back.
+              onContent={(next) => textEditor.current?.commands.setContent(next)}
+              onNoteChange={onNoteChange}
+            />
+          </div>
           {isChecklist ? (
             <ChecklistEditor
               items={items}
@@ -212,6 +232,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
               label="Note"
               placeholder="Take a note…"
               onReady={(editor) => {
+                textEditor.current = editor;
                 // Editing, or after hiding the checkboxes: put the cursor at the end.
                 if (textStart.focus) editor.commands.focus('end');
               }}

@@ -1,7 +1,9 @@
 import type { RequestHandler } from 'express';
 import { env } from './config/env';
+import { createGroqClient, type AiClient } from './config/groq';
 import { logger } from './config/logger';
 import { createMailer, type Mailer } from './config/mailer';
+import { createAiController, type AiController } from './controllers/ai.controller';
 import { createAuthController, type AuthController } from './controllers/auth.controller';
 import { createLabelController, type LabelController } from './controllers/label.controller';
 import { createNoteController, type NoteController } from './controllers/note.controller';
@@ -19,6 +21,7 @@ import { createAuthTokenRepository } from './repositories/authToken.repository';
 import { createLabelRepository } from './repositories/label.repository';
 import { createNoteRepository } from './repositories/note.repository';
 import { createUserRepository } from './repositories/user.repository';
+import { createAiService } from './services/ai.service';
 import { createAuthService } from './services/auth.service';
 import { createEmailVerificationService } from './services/emailVerification.service';
 import { createLabelService } from './services/label.service';
@@ -42,17 +45,20 @@ export interface Container {
   transferController: TransferController;
   labelController: LabelController;
   userController: UserController;
+  aiController: AiController;
 }
 
 /** What the server or a test puts in place of the defaults. */
 export interface ContainerOptions {
   realtime?: RealtimeService;
   mailer?: Mailer;
+  ai?: AiClient;
 }
 
 export function createContainer({
   realtime = noRealtime,
   mailer = createMailer(env, logger),
+  ai = createGroqClient(env, logger),
 }: ContainerOptions = {}): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
@@ -118,5 +124,6 @@ export function createContainer({
       }),
       cookie,
     }),
+    aiController: createAiController({ aiService: createAiService({ ai, labels }) }),
   };
 }

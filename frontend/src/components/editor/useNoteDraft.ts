@@ -38,6 +38,8 @@ export interface NoteDraft {
   items: DraftItem[];
   setItems: (items: DraftItem[]) => void;
   setContent: (html: string) => void;
+  /** The text as HTML; a checklist's items as lines. */
+  html: () => string;
   /** The text editor starts again from this HTML when the version changes. */
   textStart: { html: string; version: number; focus: boolean };
   isChecklist: boolean;
@@ -89,6 +91,7 @@ export function useNoteDraft(note: Note | null, saving: boolean): NoteDraft {
     items,
     setItems: (next) => change({ items: next }),
     setContent: (html) => change({ content: html }),
+    html: () => (isChecklist ? draftToHtml(items) : content),
     textStart,
     isChecklist,
     dirty,
