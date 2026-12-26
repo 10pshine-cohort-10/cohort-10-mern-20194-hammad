@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { expect } from 'chai';
-import { levelForResponse, shouldSkipLogging } from '../../../src/middlewares/requestLogger';
+import { levelForResponse, isHealthCheck } from '../../../src/middlewares/requestLogger';
 import { stripQuery } from '../../../src/utils/url';
 
 const reqWithUrl = (url: string | undefined): IncomingMessage => ({ url }) as IncomingMessage;
@@ -21,17 +21,17 @@ describe('requestLogger helpers', () => {
     });
   });
 
-  describe('shouldSkipLogging', () => {
+  describe('isHealthCheck', () => {
     it('skips the health endpoint, with or without a trailing slash or query', () => {
-      expect(shouldSkipLogging(reqWithUrl('/api/health'))).to.equal(true);
-      expect(shouldSkipLogging(reqWithUrl('/api/health/'))).to.equal(true);
-      expect(shouldSkipLogging(reqWithUrl('/api/health?probe=1'))).to.equal(true);
+      expect(isHealthCheck(reqWithUrl('/api/health'))).to.equal(true);
+      expect(isHealthCheck(reqWithUrl('/api/health/'))).to.equal(true);
+      expect(isHealthCheck(reqWithUrl('/api/health?probe=1'))).to.equal(true);
     });
 
     it('logs paths that only start with the health path', () => {
-      expect(shouldSkipLogging(reqWithUrl('/api/healthcheck'))).to.equal(false);
-      expect(shouldSkipLogging(reqWithUrl('/api/health/extra'))).to.equal(false);
-      expect(shouldSkipLogging(reqWithUrl(undefined))).to.equal(false);
+      expect(isHealthCheck(reqWithUrl('/api/healthcheck'))).to.equal(false);
+      expect(isHealthCheck(reqWithUrl('/api/health/extra'))).to.equal(false);
+      expect(isHealthCheck(reqWithUrl(undefined))).to.equal(false);
     });
   });
 

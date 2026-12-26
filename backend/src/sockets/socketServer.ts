@@ -24,13 +24,13 @@ const RECHECK_MS = 5 * 60_000;
 const MAX_MESSAGE_BYTES = 10_000;
 
 /** The Socket.IO server, not attached to an HTTP server yet. */
-export function createSocketServer(clientUrl: string): RealtimeServer {
+export function createSocketServer(origins: string[]): RealtimeServer {
   return new Server({
-    cors: { origin: clientUrl, credentials: true },
+    cors: { origin: origins, credentials: true },
     // CORS doesn't cover WebSockets: without this, another site could open one with the user's
     // cookie. Browsers always send Origin with a WebSocket; other clients may leave it out.
     allowRequest: ({ headers }, callback) => {
-      callback(null, headers.origin === undefined || headers.origin === clientUrl);
+      callback(null, headers.origin === undefined || origins.includes(headers.origin));
     },
     serveClient: false,
     maxHttpBufferSize: MAX_MESSAGE_BYTES,

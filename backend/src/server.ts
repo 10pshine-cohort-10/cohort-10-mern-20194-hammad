@@ -62,7 +62,7 @@ process.on('uncaughtException', (err: Error) => {
 async function start(): Promise<void> {
   await connect(env.MONGODB_URI);
 
-  const io = createSocketServer(env.CLIENT_URL);
+  const io = createSocketServer(env.CORS_ORIGINS);
   const realtime = createRealtimeService(io);
   const container = createContainer({ realtime });
   authenticateSockets(io, { authenticate: container.authenticate, log: logger });

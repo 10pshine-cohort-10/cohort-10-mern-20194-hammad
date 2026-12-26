@@ -94,6 +94,36 @@ describe('parseEnv', () => {
     );
   });
 
+  it('allows only CLIENT_URL by default, or the listed origins', () => {
+    const url = { ...valid, CLIENT_URL: 'https://inkwell.example' };
+    for (const source of [url, { ...url, CORS_ORIGINS: '' }]) {
+      expect(parseEnv(source).CORS_ORIGINS).to.deep.equal(['https://inkwell.example']);
+    }
+    expect(
+      parseEnv({ ...url, CORS_ORIGINS: 'https://inkwell.example/, http://localhost:4173' })
+        .CORS_ORIGINS,
+    ).to.deep.equal(['https://inkwell.example', 'http://localhost:4173']);
+  });
+
+  it('rejects a bad origin in CORS_ORIGINS, a wildcard, or a list without CLIENT_URL', () => {
+    const own = 'http://localhost:5173';
+    for (const [list, message] of [
+      [`${own},https://a.example/app`, /Each of CORS_ORIGINS must be an origin only/],
+      [`${own},ftp://a.example`, /Each of CORS_ORIGINS must be an http\(s\) URL/],
+      ['*', /Each of CORS_ORIGINS must be an http\(s\) URL/],
+      [`${own},`, /Each of CORS_ORIGINS must be an http\(s\) URL/],
+      ['https://a.example', /CORS_ORIGINS must include CLIENT_URL/],
+    ] as const) {
+      expect(() => parseEnv({ ...valid, CORS_ORIGINS: list })).to.throw(message);
+    }
+  });
+
+  it('trusts no proxy by default, and wants a number of them', () => {
+    expect(parseEnv({ ...valid, TRUST_PROXY: '' }).TRUST_PROXY).to.equal(0);
+    expect(parseEnv({ ...valid, TRUST_PROXY: '1' }).TRUST_PROXY).to.equal(1);
+    expect(() => parseEnv({ ...valid, TRUST_PROXY: 'true' })).to.throw(/TRUST_PROXY/);
+  });
+
   it('requires a JWT_SECRET of at least 32 characters', () => {
     expect(() => parseEnv({ ...valid, JWT_SECRET: 'too-short' })).to.throw(
       /JWT_SECRET must be at least 32 characters/,

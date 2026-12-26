@@ -13,7 +13,13 @@ import {
 } from './controllers/transfer.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createAuthenticate, createRequireAuth, type Authenticate } from './middlewares/auth';
-import { createUserRateLimiter } from './middlewares/rateLimiter';
+import {
+  createRateLimiters,
+  DEFAULT_RATE_LIMITS,
+  NO_RATE_LIMITS,
+  type RateLimiters,
+  type RateLimits,
+} from './middlewares/rateLimiter';
 import { AuthToken } from './models/authToken.model';
 import { Label } from './models/label.model';
 import { Note } from './models/note.model';
@@ -49,7 +55,7 @@ export interface Container {
   labelController: LabelController;
   userController: UserController;
   aiController: AiController;
-  aiRateLimiter: RequestHandler;
+  rateLimiters: RateLimiters;
 }
 
 /** What the server or a test puts in place of the defaults. */
@@ -57,15 +63,15 @@ export interface ContainerOptions {
   realtime?: RealtimeService;
   mailer?: Mailer;
   ai?: AiClient;
-  /** For each user. */
-  aiRequestsPerMinute?: number;
+  /** Replaces some of the limits. In tests all are off unless set here. */
+  rateLimits?: Partial<RateLimits>;
 }
 
 export function createContainer({
   realtime = noRealtime,
   mailer = createMailer(env, logger),
   ai = createGroqClient(env, logger),
-  aiRequestsPerMinute = 20,
+  rateLimits,
 }: ContainerOptions = {}): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
@@ -140,6 +146,9 @@ export function createContainer({
       cookie,
     }),
     aiController: createAiController({ aiService: createAiService({ ai, labels }), assistant }),
-    aiRateLimiter: createUserRateLimiter(aiRequestsPerMinute),
+    rateLimiters: createRateLimiters({
+      ...(env.NODE_ENV === 'test' ? NO_RATE_LIMITS : DEFAULT_RATE_LIMITS),
+      ...rateLimits,
+    }),
   };
 }

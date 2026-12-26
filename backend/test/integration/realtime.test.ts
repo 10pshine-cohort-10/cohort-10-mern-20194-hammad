@@ -39,7 +39,7 @@ describe('Realtime (integration)', () => {
   /** The session checks only run in the tests that ask for them. */
   async function start(recheckMs = 60_000): Promise<void> {
     log = mockLogger();
-    io = createSocketServer(CLIENT_URL);
+    io = createSocketServer([CLIENT_URL]);
     const container = createContainer({ realtime: createRealtimeService(io) });
     authenticateSockets(io, { authenticate: container.authenticate, log, recheckMs });
     server = createServer(createApp(container));
@@ -109,7 +109,7 @@ describe('Realtime (integration)', () => {
   });
 
   it('refuses without details when the check itself fails', async () => {
-    const other = createSocketServer(CLIENT_URL);
+    const other = createSocketServer([CLIENT_URL]);
     const err = new Error('db down');
     authenticateSockets(other, { authenticate: sinon.stub().rejects(err), log });
     const httpServer = createServer();

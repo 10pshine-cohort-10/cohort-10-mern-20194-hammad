@@ -9,8 +9,8 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
 
 const HEALTH_PATH = '/api/health';
 
-/** Requests that are not logged (health checks would flood the logs). Exact path only. */
-export function shouldSkipLogging(req: IncomingMessage): boolean {
+/** Health checks are not logged (they would flood the logs) or limited. Exact path only. */
+export function isHealthCheck(req: IncomingMessage): boolean {
   const path = stripQuery(req.url);
   return path === HEALTH_PATH || path === `${HEALTH_PATH}/`;
 }
@@ -41,7 +41,7 @@ export const requestLogger = pinoHttp({
   logger,
   genReqId: generateRequestId,
   customLogLevel: levelForResponse,
-  autoLogging: { ignore: shouldSkipLogging },
+  autoLogging: { ignore: isHealthCheck },
   serializers: {
     req: (req: { id: string; method: string; url: string }) => ({
       id: req.id,
