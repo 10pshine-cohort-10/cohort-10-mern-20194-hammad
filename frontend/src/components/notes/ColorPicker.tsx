@@ -61,6 +61,7 @@ export function ColorPicker({ value, onChange, noteName, buttonClassName }: Prop
           role="radiogroup"
           aria-label="Note colour"
           className={styles.swatches}
+          tabIndex={-1}
           onKeyDown={onKeyDown}
         >
           {COLOR_CHOICES.map(({ color, name }) => (

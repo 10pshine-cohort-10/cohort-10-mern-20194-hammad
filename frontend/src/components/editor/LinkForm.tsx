@@ -1,5 +1,12 @@
 import type { Editor } from '@tiptap/react';
-import { useState, type FormEvent, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 import { Button } from '../common/Button';
 import { isAllowedLink, normalizeUrl } from '../../utils/links';
 import styles from './EditorToolbar.module.css';
@@ -14,6 +21,9 @@ export function LinkForm({ editor, onClose }: Props): ReactElement {
   const current = editor.getAttributes('link') as { href?: string };
   const [value, setValue] = useState(current.href ?? '');
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The row opens because the user asked for it, so moving focus here is expected.
+  useEffect(() => inputRef.current?.focus(), []);
 
   const close = (): void => {
     onClose();
@@ -55,6 +65,7 @@ export function LinkForm({ editor, onClose }: Props): ReactElement {
   return (
     <form className={styles.linkForm} onSubmit={onSubmit} onKeyDown={onKeyDown} aria-label="Link">
       <input
+        ref={inputRef}
         className={styles.linkInput}
         type="text"
         inputMode="url"
@@ -67,8 +78,6 @@ export function LinkForm({ editor, onClose }: Props): ReactElement {
         aria-label="Link address"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'link-error' : undefined}
-        // The row opens because the user asked for it, so moving focus here is expected.
-        autoFocus
       />
       <Button type="submit" size="sm">
         Apply

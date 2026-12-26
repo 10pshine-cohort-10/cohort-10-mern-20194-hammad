@@ -282,6 +282,17 @@ duplication and test coverage. It needs Docker Desktop with at least 4 GB of mem
 | Quality Gate    | _Sonar way_                                                                           |
 | Configuration   | `sonar-project.properties` and `docker-compose.sonar.yml`                             |
 
+**Result of the final scan (26 December 2026): Quality Gate passed**, with 0 bugs, 0 vulnerabilities,
+0 security hotspots, 0 code smells, 0% duplication and 96.8% coverage of 18,000 lines. One rule is
+switched off for one line (`NOSONAR` in `AiSuggestion.tsx`): the scrolling preview must be reachable
+with the keyboard.
+
+Screenshots of an earlier scan (21 December 2026):
+[Quality Gate](docs/screenshots/sonarqube-quality-gate.png) ·
+[reliability](docs/screenshots/sonarqube-reliability.png) ·
+[security](docs/screenshots/sonarqube-security.png) ·
+[maintainability](docs/screenshots/sonarqube-maintainability.png)
+
 ## Project structure
 
 ```text

@@ -84,4 +84,20 @@ describe('Modal', () => {
     await userEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('passes on the keys pressed in it, but not those in a dialog opened from it', async () => {
+    const onKeyDown = jest.fn();
+    render(
+      <Modal open onClose={jest.fn()} title="Outer" onKeyDown={onKeyDown}>
+        <input aria-label="outside" />
+        <Modal open onClose={jest.fn()} title="Inner">
+          <input aria-label="inside" />
+        </Modal>
+      </Modal>,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'inside' }), 'a');
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'outside' }), 'b');
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
 });

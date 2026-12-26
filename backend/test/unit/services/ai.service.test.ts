@@ -29,6 +29,8 @@ describe('ai service', () => {
   it('cleanTitle: one line, no quotes or full stop, at most 60 characters', () => {
     expect(cleanTitle(' "Trip to\n Hunza." ')).to.equal('Trip to Hunza');
     expect(cleanTitle('And then...')).to.equal('And then...');
+    expect(cleanTitle(`“'Ada's "list"'”`)).to.equal(`Ada's "list`);
+    expect(cleanTitle('"""')).to.equal('');
     expect(cleanTitle(`${'word '.repeat(12)}longer`)).to.equal('word '.repeat(12).trim());
     expect(cleanTitle('x'.repeat(80))).to.equal('x'.repeat(60));
   });

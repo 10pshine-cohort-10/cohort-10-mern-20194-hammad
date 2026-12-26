@@ -32,7 +32,9 @@ describe('note query', () => {
       expect(trash).to.not.have.property('isArchived');
       expect(trash['trashedAt']).to.deep.equal(trusted({ $ne: null }));
       expect(trash).to.have.property('$or');
-      expect(isTrashed()).to.not.equal(isTrashed());
+      // Mongoose may change a filter, so each caller gets its own.
+      const [first, second] = [isTrashed(), isTrashed()];
+      expect(first).to.not.equal(second);
     });
 
     it('adds each filter that is set', () => {

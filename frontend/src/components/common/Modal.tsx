@@ -23,6 +23,8 @@ type Props = {
   hideTitle?: boolean;
   /** A note colour for the dialog's background (see global.css). */
   noteColor?: string;
+  /** Shortcuts: gets the keys pressed in this dialog, but not in one opened from it. */
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
 
 const FOCUSABLE =
@@ -46,6 +48,7 @@ export function Modal({
   size = 'md',
   hideTitle = false,
   noteColor,
+  onKeyDown,
 }: Props): ReactElement | null {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -73,6 +76,7 @@ export function Modal({
   if (!open) return null;
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.currentTarget.contains(event.target as Node)) onKeyDown?.(event);
     if (event.key === 'Escape') {
       event.stopPropagation();
       onClose();
@@ -102,7 +106,7 @@ export function Modal({
   }
 
   return createPortal(
-    <div className={styles.backdrop} onMouseDown={handleBackdropMouseDown}>
+    <div className={styles.backdrop} role="presentation" onMouseDown={handleBackdropMouseDown}>
       <div
         ref={dialogRef}
         className={`${styles.dialog} ${styles[size]}`}

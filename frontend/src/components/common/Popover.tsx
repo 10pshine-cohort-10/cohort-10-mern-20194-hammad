@@ -60,8 +60,10 @@ export function Popover({
     setPosition({ top: Math.max(GAP, top), left });
   }, [open, anchorRef]);
 
+  // Until it has a position it is hidden, and browsers don't focus hidden elements.
+  const visible = open && position !== null;
   useEffect(() => {
-    if (!open) return undefined;
+    if (!visible) return;
     // A field marked data-autofocus, else the chosen option, else the first button.
     const panel = panelRef.current;
     (
@@ -69,6 +71,10 @@ export function Popover({
       panel?.querySelector<HTMLElement>('[aria-checked="true"]') ??
       panel?.querySelector<HTMLElement>('button')
     )?.focus();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     const onPointerDown = (event: MouseEvent): void => {
       const target = event.target as Node;
       if (!panelRef.current?.contains(target) && !anchorRef.current?.contains(target)) onClose();

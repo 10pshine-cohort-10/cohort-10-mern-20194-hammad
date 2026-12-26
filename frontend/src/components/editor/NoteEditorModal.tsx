@@ -135,6 +135,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     else onClose();
   };
 
+  /** Ctrl+S from anywhere in the dialog, including the text editor. */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
@@ -151,6 +152,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
         hideTitle
         size="lg"
         noteColor={note?.color}
+        onKeyDown={onKeyDown}
         footer={
           <div className={styles.footer}>
             {changedElsewhere && (
@@ -200,8 +202,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
           </div>
         }
       >
-        {/* Ctrl+S from anywhere in the dialog, including the editor. */}
-        <div className={styles.body} onKeyDown={onKeyDown}>
+        <div className={styles.body}>
           <div className={styles.titleRow}>
             <input
               className={styles.title}

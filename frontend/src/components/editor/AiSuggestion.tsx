@@ -50,8 +50,8 @@ export function AiSuggestion({
       {suggestion.kind === 'grammar' && (
         <div
           className={styles.preview}
-          // Longer texts scroll, also with the keyboard.
-          tabIndex={0}
+          // Longer texts scroll: without this, not with the keyboard in every browser.
+          tabIndex={0} // NOSONAR
           role="group"
           aria-label="Preview"
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(suggestion.content) }}

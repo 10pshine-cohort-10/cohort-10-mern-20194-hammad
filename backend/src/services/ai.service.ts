@@ -44,10 +44,18 @@ const tagsAnswer = z.object({ labels: z.array(z.string()) });
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+/** Without the quotation marks around it, however many. */
+function unquote(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && `"'“‘`.includes(text.charAt(start))) start += 1;
+  while (end > start && `"'”’`.includes(text.charAt(end - 1))) end -= 1;
+  return text.slice(start, end);
+}
+
 /** Models don't always count well or leave out the quotes. */
 export function cleanTitle(raw: string): string {
-  const title = oneLine(raw)
-    .replace(/^["'“‘]+|["'”’]+$/g, '')
+  const title = unquote(oneLine(raw))
     .replace(/(?<!\.)\.$/, '')
     .trim();
   if (title.length <= MAX_AI_TITLE_LENGTH) return title;
