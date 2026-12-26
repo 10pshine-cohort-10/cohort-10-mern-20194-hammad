@@ -1,17 +1,25 @@
 import type { RequestHandler, Response } from 'express';
 import type { AuthService } from '../services/auth.service';
 import type { EmailVerificationService } from '../services/emailVerification.service';
+import type { PasswordResetService } from '../services/passwordReset.service';
 import type { ApiSuccess } from '../types/api';
 import type { PublicUser } from '../types/user';
 import { UnauthorizedError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { clearAuthCookie, setAuthCookie, type AuthCookieConfig } from '../utils/cookies';
 import { currentUserId } from '../utils/currentUserId';
-import type { LoginBody, RegisterBody, VerifyEmailQuery } from '../validators/auth.schemas';
+import type {
+  ForgotPasswordBody,
+  LoginBody,
+  RegisterBody,
+  ResetPasswordBody,
+  VerifyEmailQuery,
+} from '../validators/auth.schemas';
 
 export interface AuthControllerDeps {
   authService: AuthService;
   verification: Pick<EmailVerificationService, 'resend' | 'verify'>;
+  passwordReset: PasswordResetService;
   cookie: AuthCookieConfig;
 }
 
@@ -22,6 +30,8 @@ export interface AuthController {
   me: RequestHandler;
   verifyEmail: RequestHandler;
   resendVerification: RequestHandler;
+  forgotPassword: RequestHandler;
+  resetPassword: RequestHandler;
 }
 
 type UserResponse = Response<ApiSuccess<{ user: PublicUser }>>;
@@ -35,6 +45,7 @@ export function emailDomain(email: string): string {
 export function createAuthController({
   authService,
   verification,
+  passwordReset,
   cookie,
 }: AuthControllerDeps): AuthController {
   return {
@@ -89,5 +100,27 @@ export function createAuthController({
       req.log.info({ userId, action: 'resend_verification' }, 'user.verification_resent');
       res.json({ success: true, data: null });
     }),
+
+    // The answer and the log are the same whether or not the address has an account.
+    forgotPassword: asyncHandler<object, unknown, ForgotPasswordBody>(
+      async (req, res: Response<ApiSuccess<null>>) => {
+        const { email } = req.body;
+        await passwordReset.requestReset(email);
+        req.log.info(
+          { emailDomain: emailDomain(email), action: 'forgot_password' },
+          'user.password_reset_requested',
+        );
+        res.json({ success: true, data: null });
+      },
+    ),
+
+    // Doesn't start a session: the user logs in with the new password.
+    resetPassword: asyncHandler<object, unknown, ResetPasswordBody>(
+      async (req, res: Response<ApiSuccess<null>>) => {
+        const userId = await passwordReset.reset(req.body);
+        req.log.info({ userId, action: 'reset_password' }, 'user.password_reset');
+        res.json({ success: true, data: null });
+      },
+    ),
   };
 }

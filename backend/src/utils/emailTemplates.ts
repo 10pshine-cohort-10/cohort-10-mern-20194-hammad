@@ -61,3 +61,21 @@ export function verifyEmailTemplate({ name, link }: { name: string; link: string
     note: 'The link works once, for 24 hours. If you didn’t create an Inkwell account, you can ignore this email.',
   });
 }
+
+export function resetPasswordTemplate({
+  name,
+  link,
+}: {
+  name: string;
+  link: string;
+}): EmailContent {
+  return linkEmail({
+    template: 'reset_password',
+    subject: 'Reset your Inkwell password',
+    name,
+    intro: 'Someone asked to reset the password of your Inkwell account. Choose a new one here:',
+    button: 'Choose a new password',
+    link,
+    note: 'The link works once, for 30 minutes. If it wasn’t you, you can ignore this email: your password stays the same.',
+  });
+}

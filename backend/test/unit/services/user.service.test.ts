@@ -19,7 +19,7 @@ function setup(): {
   >;
   notes: { getStatsForUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
   labels: { countByUser: sinon.SinonStub; deleteAllByUser: sinon.SinonStub };
-  authTokens: { deleteAllByUser: sinon.SinonStub };
+  authTokens: { deleteAllByUser: sinon.SinonStub; deleteUnused: sinon.SinonStub };
   passwords: { hash: sinon.SinonStub; compare: sinon.SinonStub };
   tokens: { sign: sinon.SinonStub };
 } {
@@ -36,7 +36,10 @@ function setup(): {
     countByUser: sinon.stub().resolves(0),
     deleteAllByUser: sinon.stub().resolves(2),
   };
-  const authTokens = { deleteAllByUser: sinon.stub().resolves(1) };
+  const authTokens = {
+    deleteAllByUser: sinon.stub().resolves(1),
+    deleteUnused: sinon.stub().resolves(),
+  };
   const passwords = {
     hash: sinon.stub().resolves('new-hash'),
     compare: sinon.stub().resolves(true),
@@ -81,7 +84,7 @@ describe('user service', () => {
   });
 
   it('changePassword stores the new hash and signs a token with the new version', async () => {
-    const { service, users, passwords, tokens } = setup();
+    const { service, users, authTokens, passwords, tokens } = setup();
 
     const result = await service.changePassword(user.id, {
       currentPassword: 'old-pass1',
@@ -91,6 +94,7 @@ describe('user service', () => {
     expect(passwords.compare).to.have.been.calledOnceWithExactly('old-pass1', 'old-hash');
     expect(passwords.hash).to.have.been.calledOnceWithExactly('new-pass1');
     expect(users.changePassword).to.have.been.calledOnceWithExactly(user.id, 'new-hash');
+    expect(authTokens.deleteUnused).to.have.been.calledOnceWithExactly(user.id, 'reset_password');
     expect(tokens.sign).to.have.been.calledOnceWithExactly({ sub: user.id, tv: 4 });
     expect(result.token).to.equal('new-jwt');
   });

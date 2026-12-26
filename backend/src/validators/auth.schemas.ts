@@ -43,10 +43,19 @@ export const loginBodySchema = z.object({
 });
 
 /** Only checked to be a sane string here: anything malformed answers like an unknown token. */
-export const verifyEmailQuerySchema = z.object({
-  token: z.string({ error: 'The link has no token' }).max(200, 'The token is too long'),
+const linkTokenSchema = z
+  .string({ error: 'The link has no token' })
+  .max(200, 'The token is too long');
+
+export const verifyEmailQuerySchema = z.object({ token: linkTokenSchema });
+export const forgotPasswordBodySchema = z.object({ email: emailSchema });
+export const resetPasswordBodySchema = z.object({
+  token: linkTokenSchema,
+  password: newPasswordSchema,
 });
 
 export type VerifyEmailQuery = z.infer<typeof verifyEmailQuerySchema>;
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>;
+export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;

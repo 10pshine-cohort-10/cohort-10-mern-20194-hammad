@@ -2,11 +2,11 @@ import type { Mailer } from '../config/mailer';
 import type { AuthTokenRepository } from '../repositories/authToken.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import type { UserRecord } from '../types/user';
-import { AppError, BadRequestError, ConflictError, TooManyRequestsError } from '../utils/AppError';
+import { AppError, ConflictError, TooManyRequestsError } from '../utils/AppError';
 import { MS_PER_DAY } from '../utils/duration';
 import { verifyEmailTemplate } from '../utils/emailTemplates';
-import { generateToken, hashToken, TOKEN_PATTERN, tokenMatches } from '../utils/tokens';
 import { accountGoneError } from './auth.service';
+import { createEmailedLinks, invalidLinkError } from './emailedLinks';
 import { noRealtime, type RealtimeEmitter } from './realtime.service';
 
 /** How long an emailed link works. */
@@ -32,8 +32,8 @@ export interface EmailVerificationDeps {
   realtime?: RealtimeEmitter;
 }
 
-function invalidLink(): BadRequestError {
-  return new BadRequestError('This link is not valid', 'TOKEN_INVALID');
+export function emailUnavailableError(): AppError {
+  return new AppError('This server is not set up to send email', 503, 'EMAIL_UNAVAILABLE');
 }
 
 export function createEmailVerificationService({
@@ -43,28 +43,21 @@ export function createEmailVerificationService({
   clientUrl,
   realtime = noRealtime,
 }: EmailVerificationDeps): EmailVerificationService {
-  async function send(user: UserRecord): Promise<void> {
-    const token = generateToken();
-    const saved = await authTokens.replaceForUser(user.id, {
+  const links = createEmailedLinks(
+    {
       type: 'verify_email',
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + VERIFY_TOKEN_TTL_MS),
-    });
-    const link = `${clientUrl}/verify-email?token=${token}`;
-    try {
-      await mailer.send(user.email, verifyEmailTemplate({ name: user.name, link }));
-    } catch (err) {
-      // Nobody has this link, and it shouldn't make the user wait before trying again.
-      await authTokens.deleteById(saved.id);
-      throw err;
-    }
-  }
+      path: '/verify-email',
+      ttlMs: VERIFY_TOKEN_TTL_MS,
+      template: verifyEmailTemplate,
+    },
+    { authTokens, mailer, clientUrl },
+  );
 
   return {
     async sendFirst(user) {
       try {
         // Without SMTP this only logs that the email was skipped.
-        await send(user);
+        await links.send(user);
       } catch {
         // The mailer has logged it. The app offers to send the email again.
       }
@@ -76,9 +69,7 @@ export function createEmailVerificationService({
       if (user.isVerified) {
         throw new ConflictError('Your email is already confirmed', 'EMAIL_ALREADY_VERIFIED');
       }
-      if (!mailer.enabled) {
-        throw new AppError('This server is not set up to send email', 503, 'EMAIL_UNAVAILABLE');
-      }
+      if (!mailer.enabled) throw emailUnavailableError();
       const last = await authTokens.findLatestForUser(userId, 'verify_email');
       const waitMs = last ? last.createdAt.getTime() + RESEND_INTERVAL_MS - Date.now() : 0;
       if (waitMs > 0) {
@@ -88,24 +79,13 @@ export function createEmailVerificationService({
           'EMAIL_SENT_RECENTLY',
         );
       }
-      await send(user);
+      await links.send(user);
     },
 
     async verify(token) {
-      if (!TOKEN_PATTERN.test(token)) throw invalidLink();
-      const found = await authTokens.findByHash('verify_email', hashToken(token));
-      if (!found || !tokenMatches(token, found.tokenHash)) throw invalidLink();
-
-      const now = new Date();
-      const used = (): BadRequestError =>
-        new BadRequestError('This link was already used', 'TOKEN_USED');
-      if (found.usedAt) throw used();
-      // MongoDB removes expired tokens, but not at once.
-      if (found.expiresAt <= now) {
-        throw new BadRequestError('This link has expired', 'TOKEN_EXPIRED');
-      }
-      if (!(await authTokens.markUsed(found.id, now))) throw used();
-      if (!(await users.updateById(found.userId, { isVerified: true }))) throw invalidLink();
+      const found = await links.check(token);
+      await links.claim(found);
+      if (!(await users.updateById(found.userId, { isVerified: true }))) throw invalidLinkError();
       realtime.emitToUser(found.userId, 'user:verified', {});
       return found.userId;
     },
