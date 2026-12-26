@@ -31,7 +31,10 @@ function setup(): {
     changePassword: sinon.stub().resolves({ ...user, tokenVersion: 4 }),
     deleteById: sinon.stub().resolves(true),
   };
-  const notes = { getStatsForUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(5) };
+  const notes = {
+    getStatsForUser: sinon.stub(),
+    deleteAllByUser: sinon.stub().resolves({ count: 5, files: [] }),
+  };
   const labels = {
     countByUser: sinon.stub().resolves(0),
     deleteAllByUser: sinon.stub().resolves(2),

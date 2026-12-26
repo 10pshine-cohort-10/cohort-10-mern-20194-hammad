@@ -1,9 +1,11 @@
 import { memo, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Note } from '../../types/models';
+import { sizedImage } from '../../utils/attachments';
 import { formatFullDate, formatNoteDate } from '../../utils/formatDate';
 import { sanitizePreviewHtml } from '../../utils/sanitizeHtml';
 import { HighlightText } from '../common/HighlightText';
+import { Icon } from '../common/Icon';
 import { ChecklistPreview } from './ChecklistPreview';
 import { LabelChips } from './LabelChips';
 import styles from './NoteCard.module.css';
@@ -33,7 +35,8 @@ function purgeText(days: number | undefined): string {
 /**
  * One note in the grid: title, a formatted preview (sanitized again with DOMPurify, links
  * flattened to text) or a checklist's first items, the date and the note's actions. The title
- * and preview open the editor; a checklist's boxes tick its items.
+ * and preview open the editor; a checklist's boxes tick its items. The first attached picture
+ * is the card's banner.
  */
 export const NoteCard = memo(function NoteCard({
   note,
@@ -52,8 +55,20 @@ export const NoteCard = memo(function NoteCard({
   const isChecklist = note.type === 'checklist';
   const to = { pathname: `${basePath.replace(/\/$/, '')}/notes/${note.id}`, search };
 
+  const banner = note.attachments.find((file) => file.kind === 'image');
+  const files = note.attachments.length;
+
   const body = (
     <>
+      {banner && (
+        <img
+          src={sizedImage(banner.url, 800)}
+          alt=""
+          className={styles.banner}
+          loading="lazy"
+          draggable={false}
+        />
+      )}
       <Heading id={titleId} className={title ? styles.title : 'visually-hidden'}>
         {title ? <HighlightText text={title} query={highlight} /> : label}
       </Heading>
@@ -84,9 +99,18 @@ export const NoteCard = memo(function NoteCard({
         // Outside the link: a checkbox can't sit inside one.
         <ChecklistPreview note={note} to={inTrash ? undefined : to} highlight={highlight} />
       )}
-      {(note.reminderAt ?? note.labels.length > 0) && (
+      {(note.reminderAt !== null || note.labels.length > 0 || files > 0) && (
         <div className={styles.labels}>
           {note.reminderAt && <ReminderChip reminderAt={note.reminderAt} />}
+          {files > 0 && (
+            <span className={styles.files}>
+              <Icon name="paperclip" size={12} />
+              {files}
+              <span className="visually-hidden">
+                {files === 1 ? ' attachment' : ' attachments'}
+              </span>
+            </span>
+          )}
           <LabelChips labels={note.labels} />
         </div>
       )}

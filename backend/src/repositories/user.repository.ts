@@ -11,7 +11,8 @@ export interface CreateUserData {
 
 export type UpdateUserData = Partial<{
   name: string;
-  avatarUrl: string;
+  /** Null removes it. */
+  avatarUrl: string | null;
   isVerified: boolean;
 }>;
 

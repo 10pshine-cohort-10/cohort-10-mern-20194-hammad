@@ -65,6 +65,15 @@ describe('parseEnv', () => {
     });
   });
 
+  it('wants all the Cloudinary settings, or none', () => {
+    const all = { CLOUDINARY_CLOUD_NAME: 'c', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's' };
+    expect(parseEnv({ ...valid, ...all })).to.include(all);
+    expect(parseEnv({ ...valid, CLOUDINARY_API_KEY: '' }).CLOUDINARY_API_KEY).to.equal(undefined);
+    expect(() => parseEnv({ ...valid, ...all, CLOUDINARY_API_SECRET: '' })).to.throw(
+      /Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and/,
+    );
+  });
+
   it('returns a frozen object', () => {
     expect(Object.isFrozen(parseEnv(valid))).to.equal(true);
   });

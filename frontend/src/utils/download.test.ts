@@ -1,4 +1,4 @@
-import { filenameFrom, saveFile } from './download';
+import { downloadFrom, filenameFrom, saveFile } from './download';
 
 describe('filenameFrom', () => {
   it('reads the name, preferring the encoded one', () => {
@@ -43,5 +43,32 @@ describe('saveFile', () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     jest.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:1');
+  });
+});
+
+describe('downloadFrom', () => {
+  const { fetch } = globalThis;
+  afterEach(() => {
+    globalThis.fetch = fetch;
+    jest.restoreAllMocks();
+  });
+
+  it('saves the file under its own name', async () => {
+    const blob = new Blob(['x']);
+    const createObjectURL = jest.fn().mockReturnValue('blob:2');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation();
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, blob: () => Promise.resolve(blob) });
+
+    await downloadFrom('https://cdn.test/1', 'plan.pdf');
+
+    expect(globalThis.fetch).toHaveBeenCalledWith('https://cdn.test/1');
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('plan.pdf');
+  });
+
+  it('fails when the file is not there', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: false, status: 401 });
+    await expect(downloadFrom('https://cdn.test/1', 'a')).rejects.toThrow('loaded (401)');
   });
 });

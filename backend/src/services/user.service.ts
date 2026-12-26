@@ -1,9 +1,10 @@
+import { noFiles, type FileRemover } from '../config/cloudinary';
 import type { AuthTokenRepository } from '../repositories/authToken.repository';
 import type { LabelRepository } from '../repositories/label.repository';
 import type { NoteRepository } from '../repositories/note.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import type { UserStats } from '../types/note';
-import { toPublicUser, type PublicUser } from '../types/user';
+import { toPublicUser, type PublicUser, type UserWithPassword } from '../types/user';
 import { BadRequestError } from '../utils/AppError';
 import type { TokenService } from '../utils/jwt';
 import type { PasswordHasher } from '../utils/password';
@@ -15,6 +16,7 @@ import type {
 } from '../validators/user.schemas';
 import { accountGoneError, type AuthResult } from './auth.service';
 import { noRealtime, type RealtimeService } from './realtime.service';
+import { avatarFile } from './upload.service';
 
 export interface UserService {
   getProfile(userId: string): Promise<PublicUser>;
@@ -43,6 +45,8 @@ export interface UserServiceDeps {
   passwords: PasswordHasher;
   tokens: Pick<TokenService, 'sign'>;
   realtime?: Pick<RealtimeService, 'disconnectUser'>;
+  /** Deletes the account's uploaded files. */
+  files?: FileRemover;
 }
 
 /**
@@ -63,15 +67,17 @@ export function createUserService({
   passwords,
   tokens,
   realtime = noRealtime,
+  files = noFiles,
 }: UserServiceDeps): UserService {
   async function checkPassword(
     userId: string,
     password: string,
     field: 'currentPassword' | 'password',
-  ): Promise<void> {
+  ): Promise<UserWithPassword> {
     const user = await users.findByIdWithPassword(userId);
     if (!user) throw accountGoneError();
     if (!(await passwords.compare(password, user.passwordHash))) throw wrongPasswordError(field);
+    return user;
   }
 
   return {
@@ -115,15 +121,17 @@ export function createUserService({
     },
 
     async deleteAccount(userId, { password }) {
-      await checkPassword(userId, password, 'password');
+      const { avatarUrl } = await checkPassword(userId, password, 'password');
       // Notes first: if this fails halfway the account still exists, so the user can retry.
       // Steps that add collections owned by a user must delete them here.
-      const deletedNotes = await notes.deleteAllByUser(userId);
+      const deleted = await notes.deleteAllByUser(userId);
+      void files.remove(deleted.files);
       await labels.deleteAllByUser(userId);
       await authTokens.deleteAllByUser(userId);
       await users.deleteById(userId);
+      if (avatarUrl) void files.remove([avatarFile(userId)]);
       realtime.disconnectUser(userId);
-      return deletedNotes;
+      return deleted.count;
     },
   };
 }

@@ -16,7 +16,7 @@ export interface IUser {
   email: string;
   /** bcrypt hash. Never selected unless asked for with select('+passwordHash'). */
   passwordHash: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   preferences: IUserPreferences;
   isVerified: boolean;
   /** Part of every JWT; bumping it invalidates all of the user's sessions. */

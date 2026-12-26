@@ -9,6 +9,8 @@
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
+  /* The picture fills the circle. */
+  padding: 0;
   border: 2px solid var(--color-surface);
   border-radius: var(--radius-full);
   background: var(--color-accent);

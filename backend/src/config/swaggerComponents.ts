@@ -16,6 +16,7 @@ import {
 } from '../validators/auth.schemas';
 import { labelBodySchema, setNoteLabelsBodySchema } from '../validators/label.schemas';
 import {
+  attachmentParamsSchema,
   checklistItemParamsSchema,
   checklistItemStateBodySchema,
   createNoteBodySchema,
@@ -303,6 +304,9 @@ const responses = {
     '`FILE_REQUIRED`, `INVALID_FILE_TYPE`, `INVALID_UPLOAD`, or `INVALID_IMPORT_FILE`: not an ' +
       'Inkwell export.',
   ),
+  InvalidFile: failure(
+    `${VALIDATION} \`FILE_REQUIRED\`, \`INVALID_FILE_TYPE\`, \`INVALID_FILE\`, \`INVALID_UPLOAD\`.`,
+  ),
   Unauthorized: failure(
     '`AUTH_REQUIRED`, `INVALID_TOKEN` (or expired), `SESSION_REVOKED`: log in first.',
   ),
@@ -310,14 +314,18 @@ const responses = {
   NoteNotFound: failure('`NOTE_NOT_FOUND`: also for a note of someone else.'),
   NoteOrLabelNotFound: failure('`NOTE_NOT_FOUND`, or `LABEL_NOT_FOUND`: a label is not yours.'),
   NoteOrItemNotFound: failure('`NOTE_NOT_FOUND` or `CHECKLIST_ITEM_NOT_FOUND`.'),
+  NoteOrAttachmentNotFound: failure('`NOTE_NOT_FOUND` or `ATTACHMENT_NOT_FOUND`.'),
   LabelNotFound: failure('`LABEL_NOT_FOUND`: also for a label of someone else.'),
   EmailTaken: failure('`EMAIL_TAKEN`: this email address has an account.'),
   EmailAlreadyVerified: failure('`EMAIL_ALREADY_VERIFIED`: there is nothing to confirm.'),
   NoteInTrash: failure('`NOTE_IN_TRASH`: restore the note first.'),
+  NoRoomForFile: failure(
+    '`ATTACHMENT_LIMIT_REACHED`: it has five attachments. Or `NOTE_IN_TRASH`.',
+  ),
   NoteNotInTrash: failure('`NOTE_NOT_IN_TRASH`: only for notes in the trash.'),
   LabelExists: failure('`LABEL_EXISTS`: you have a label with this name.'),
   LabelExistsOrLimit: failure('`LABEL_EXISTS`, or `LABEL_LIMIT_REACHED`: you have 100 labels.'),
-  FileTooLarge: failure('`FILE_TOO_LARGE`: the file is over 2 MB.'),
+  FileTooLarge: failure('`FILE_TOO_LARGE`: the file is over the limit.'),
   TooManyRequests: failure('`TOO_MANY_REQUESTS`: wait as long as `Retry-After` says (seconds).'),
   EmailSentRecently: failure(
     '`EMAIL_SENT_RECENTLY`: one email a minute. Or `TOO_MANY_REQUESTS`: see `Retry-After`.',
@@ -325,6 +333,8 @@ const responses = {
   AiBusy: failure('`AI_BUSY`: the AI service is at its limit. Or `TOO_MANY_REQUESTS`.'),
   EmailNotSent: failure('`EMAIL_NOT_SENT`: the mail server refused.'),
   AiFailed: failure('`AI_FAILED`: the AI service failed or took too long.'),
+  UploadFailed: failure('`UPLOAD_FAILED`: the file store failed or took too long.'),
+  UploadsUnavailable: failure('`UPLOADS_UNAVAILABLE`: this server has no file store.'),
   EmailUnavailable: failure('`EMAIL_UNAVAILABLE`: this server has no email settings.'),
   AiUnavailable: failure('`AI_UNAVAILABLE`: this server has no AI key.'),
 };
@@ -344,6 +354,10 @@ export const components = {
     ...parameters('path', checklistItemParamsSchema, {
       id: 'The id of the note or label',
       itemId: 'The id of the checklist item',
+    }),
+    ...parameters('path', attachmentParamsSchema, {
+      id: 'The id of the note or label',
+      attId: 'The id of the attachment',
     }),
     ...parameters('query', listNotesQuerySchema, {
       page: 'The page, from 1',

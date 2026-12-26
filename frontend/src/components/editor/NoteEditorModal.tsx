@@ -11,9 +11,12 @@ import { LabelChips } from '../notes/LabelChips';
 import { NoteActions } from '../notes/NoteActions';
 import { ReminderChip } from '../notes/ReminderChip';
 import { AiAssist } from './AiAssist';
+import { AttachButton } from './AttachButton';
+import { Attachments } from './Attachments';
 import { ChecklistEditor } from './ChecklistEditor';
 import styles from './NoteEditorModal.module.css';
 import { RichTextEditor } from './RichTextEditor';
+import { useAttachments } from './useAttachments';
 import { useNoteDraft } from './useNoteDraft';
 
 type Props = {
@@ -58,6 +61,10 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     toggleType,
   } = useNoteDraft(note, saving);
 
+  const files = useAttachments(note, onNoteChange);
+  // A new note's files wait until it is saved.
+  const unsaved = dirty || (!note && files.pending.length > 0);
+
   const textEditor = useRef<Editor | null>(null);
 
   const save = async (): Promise<void> => {
@@ -74,7 +81,11 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
     setError(null);
     try {
       if (note) await updateNote(note.id, input());
-      else await createNote(input());
+      else {
+        const created = await createNote(input());
+        // The note is saved now, even if a file fails (a message says so).
+        await files.uploadTo(created.id);
+      }
       toast.success('Note saved');
       onClose();
     } catch (err) {
@@ -120,7 +131,7 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
 
   const requestClose = (): void => {
     if (saving) return;
-    if (dirty) setConfirmDiscard(true);
+    if (unsaved) setConfirmDiscard(true);
     else onClose();
   };
 
@@ -165,6 +176,12 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
             >
               <Icon name="checklist" size={18} />
             </button>
+            <AttachButton
+              className={styles.typeToggle}
+              full={files.full}
+              disabled={saving}
+              onFiles={(chosen) => setError(files.add(chosen))}
+            />
             {note && (
               <NoteActions
                 note={note}
@@ -238,6 +255,13 @@ export function NoteEditorModal({ note, onClose, onNoteChange }: Props): ReactEl
               }}
             />
           )}
+          <Attachments
+            attachments={note?.attachments ?? []}
+            pending={files.pending}
+            disabled={saving}
+            onRemove={files.remove}
+            onTakeBack={files.takeBack}
+          />
           {note?.reminderAt && (
             <ReminderChip reminderAt={note.reminderAt} onRemove={() => void removeReminder()} />
           )}

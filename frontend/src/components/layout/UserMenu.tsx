@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
-import { initials } from '../../utils/initials';
+import { Avatar } from '../common/Avatar';
 import { Icon } from '../common/Icon';
 import styles from './UserMenu.module.css';
 
@@ -64,7 +64,7 @@ export function UserMenu(): ReactElement {
         aria-controls={open ? menuId : undefined}
         aria-label={`Account menu for ${user?.name ?? 'you'}`}
       >
-        {initials(user?.name ?? '')}
+        <Avatar user={user} />
       </button>
 
       {open && (

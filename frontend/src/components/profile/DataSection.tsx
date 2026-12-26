@@ -75,9 +75,9 @@ export function DataSection({ onImported }: Props): ReactElement {
         Export and import
       </h2>
       <p className={styles.muted}>
-        The export has every note outside the trash, with labels, colours and reminders. An import
-        adds the notes in such a file to yours: up to 500 notes and 2 MB at a time. Importing the
-        same file twice adds the notes twice.
+        The export has every note outside the trash, with labels, colours and reminders, but not
+        attached files. An import adds the notes in such a file to yours: up to 500 notes and 2 MB
+        at a time. Importing the same file twice adds the notes twice.
       </p>
       <div className={styles.actions}>
         <Button

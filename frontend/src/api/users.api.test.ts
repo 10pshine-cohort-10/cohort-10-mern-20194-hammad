@@ -4,7 +4,7 @@ import { usersApi } from './users.api';
 
 jest.mock('./client', () => ({
   ...jest.requireActual<typeof import('./client')>('./client'),
-  api: { get: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  api: { get: jest.fn(), patch: jest.fn(), delete: jest.fn(), upload: jest.fn() },
 }));
 
 const mockedApi = jest.mocked(api);
@@ -36,6 +36,16 @@ describe('usersApi', () => {
     const input = { currentPassword: 'old-pass1', newPassword: 'new-pass1' };
     await usersApi.changePassword(input);
     expect(mockedApi.patch).toHaveBeenCalledWith('/users/me/password', input);
+  });
+
+  it('the profile picture is uploaded and removed', async () => {
+    const file = new File(['x'], 'me.png');
+    mockedApi.upload.mockResolvedValue({ user: demoUser });
+    await expect(usersApi.setAvatar(file)).resolves.toEqual(demoUser);
+    expect(mockedApi.upload).toHaveBeenCalledWith('/users/me/avatar', file);
+    mockedApi.delete.mockResolvedValue({ user: demoUser });
+    await expect(usersApi.removeAvatar()).resolves.toEqual(demoUser);
+    expect(mockedApi.delete).toHaveBeenCalledWith('/users/me/avatar');
   });
 
   it('deleteAccount sends the password in the request body', async () => {

@@ -444,7 +444,8 @@ describe('Notes API (integration)', () => {
       await Note.updateOne({ _id: recent.id }, { trashedAt: new Date(now - 29 * 86_400_000) });
 
       const repo = createNoteRepository(Note);
-      expect(await repo.deleteTrashedBefore(new Date(now - 30 * 86_400_000))).to.equal(1);
+      const purged = await repo.deleteTrashedBefore(new Date(now - 30 * 86_400_000));
+      expect(purged).to.deep.equal({ count: 1, files: [] });
       expect(await view(agent, 'trash')).to.deep.equal(['recent']);
       expect(await view(agent, 'active')).to.deep.equal(['active']);
     });

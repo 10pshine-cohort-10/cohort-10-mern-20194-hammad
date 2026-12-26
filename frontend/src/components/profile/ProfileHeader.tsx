@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { User } from '../../types/models';
 import { formatLongDate } from '../../utils/formatDate';
-import { initials } from '../../utils/initials';
+import { Avatar } from '../common/Avatar';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
+import { AvatarButtons } from './AvatarButtons';
 import styles from './Profile.module.css';
 import { ProfileNameForm } from './ProfileNameForm';
 
 type Props = { user: User };
 
-/** Avatar, name (editable in place), email and when the account was created. */
+/** Picture or initials, name (editable in place), email and when the account was created. */
 export function ProfileHeader({ user }: Props): ReactElement {
   const [editing, setEditing] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -24,7 +25,7 @@ export function ProfileHeader({ user }: Props): ReactElement {
   return (
     <section className={`${styles.card} ${styles.header}`} aria-label="Your details">
       <div className={styles.avatar} aria-hidden="true">
-        {initials(user.name)}
+        <Avatar user={user} />
       </div>
       <div className={styles.details} ref={detailsRef}>
         {editing ? (
@@ -47,6 +48,7 @@ export function ProfileHeader({ user }: Props): ReactElement {
         <p className={styles.muted}>
           Member since <time dateTime={user.createdAt}>{formatLongDate(user.createdAt)}</time>
         </p>
+        <AvatarButtons hasPicture={user.avatarUrl !== null} />
       </div>
     </section>
   );

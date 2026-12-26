@@ -1,6 +1,7 @@
 import { isValidObjectId, trusted, Types } from 'mongoose';
+import type { StoredFile } from '../config/cloudinary';
 import type { LeanLabel } from '../models/label.model';
-import type { INote, LeanNote, NoteModel } from '../models/note.model';
+import type { IAttachment, INote, LeanNote, NoteModel } from '../models/note.model';
 import type { NoteRecord, NoteStats } from '../types/note';
 import type { ChecklistItemData } from '../utils/checklist';
 import {
@@ -66,6 +67,12 @@ export interface NotePosition {
 export interface DueReminder {
   noteId: string;
   userId: string;
+}
+
+/** Notes that were deleted for good, and the uploaded files they leave behind. */
+export interface DeletedNotes {
+  count: number;
+  files: StoredFile[];
 }
 
 /** The most reminders a request for due ones returns. */
@@ -137,19 +144,35 @@ export interface NoteRepository {
   removeLabelFromAll(userId: string, labelId: string): Promise<number>;
   /** Takes a note out of the trash. Null if it isn't there. */
   restoreForUser(id: string, userId: string): Promise<NoteRecord | null>;
-  /** Deletes a note for good, only from the trash. False if it isn't there. */
-  deleteTrashedForUser(id: string, userId: string): Promise<boolean>;
-  /** Empties the user's trash; returns how many notes were deleted. */
-  deleteAllTrashedByUser(userId: string): Promise<number>;
+  /** Adds a file to a note. Null if the note doesn't exist, is in the trash or has `max` files. */
+  addAttachmentForUser(
+    id: string,
+    userId: string,
+    file: Omit<IAttachment, '_id'>,
+    max: number,
+  ): Promise<NoteRecord | null>;
+  /** Null if the note doesn't exist, is in the trash or has no such file. */
+  removeAttachmentForUser(
+    id: string,
+    userId: string,
+    attachmentId: string,
+  ): Promise<{ note: NoteRecord; file: StoredFile } | null>;
+  /*
+   * These delete notes for good. The caller deletes the files they leave behind.
+   */
+  /** Deletes one note, only from the trash. Null if it isn't there. */
+  deleteTrashedForUser(id: string, userId: string): Promise<DeletedNotes | null>;
+  /** Empties the user's trash. */
+  deleteAllTrashedByUser(userId: string): Promise<DeletedNotes>;
   /**
    * Sets the positions in one batch, only if every note is the user's; false (and nothing
    * changed) otherwise. Doesn't change updatedAt.
    */
   reorderForUser(userId: string, items: NotePosition[]): Promise<boolean>;
   /** Deletes every user's notes trashed before the date. For the purge job only. */
-  deleteTrashedBefore(cutoff: Date): Promise<number>;
-  /** Deletes every note of the user; returns how many. */
-  deleteAllByUser(userId: string): Promise<number>;
+  deleteTrashedBefore(cutoff: Date): Promise<DeletedNotes>;
+  /** Deletes every note of the user. */
+  deleteAllByUser(userId: string): Promise<DeletedNotes>;
   getStatsForUser(userId: string): Promise<NoteStats>;
 }
 
@@ -227,6 +250,10 @@ const NO_STATS: NoteStats = {
   checklists: 0,
 };
 
+const NONE_DELETED: DeletedNotes = { count: 0, files: [] };
+
+const toStoredFile = ({ publicId, kind }: IAttachment): StoredFile => ({ publicId, kind });
+
 const NOT_TRASHED = { $eq: ['$trashedAt', null] };
 
 /** A $sum of the notes for which every condition holds. */
@@ -240,23 +267,55 @@ function countWhere(...conditions: (object | string)[]): { $sum: object } {
  */
 export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
   /** Atomic: the filter decides in the same step whether the note may change. */
-  async function updateOne(
+  async function changeOne(
     id: string,
     userId: string,
     where: Record<string, unknown>,
-    update: Record<string, unknown>,
+    change: Record<string, unknown>,
     options: { timestamps?: false } = {},
   ): Promise<NoteRecord | null> {
     if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
-    const doc = await NoteModel.findOneAndUpdate(
-      { _id: id, user: userId, ...where },
-      { $set: update },
-      { returnDocument: 'after', runValidators: true, ...options },
-    )
+    const doc = await NoteModel.findOneAndUpdate({ _id: id, user: userId, ...where }, change, {
+      returnDocument: 'after',
+      runValidators: true,
+      ...options,
+    })
       .populate(WITH_LABELS)
       .lean<PopulatedLeanNote>()
       .exec();
     return doc ? toNoteRecord(doc) : null;
+  }
+
+  const updateOne = (
+    id: string,
+    userId: string,
+    where: Record<string, unknown>,
+    update: Record<string, unknown>,
+    options?: { timestamps?: false },
+  ): Promise<NoteRecord | null> => changeOne(id, userId, where, { $set: update }, options);
+
+  /** Takes the filter as a function: Mongoose may change the object it gets. */
+  async function deleteNotes(filter: () => Record<string, unknown>): Promise<DeletedNotes> {
+    const withFiles = await NoteModel.find({
+      ...filter(),
+      'attachments.0': trusted({ $exists: true }),
+    })
+      .select('attachments')
+      .lean<Pick<LeanNote, '_id' | 'attachments'>[]>()
+      .exec();
+    const { deletedCount: count } = await NoteModel.deleteMany(filter()).exec();
+    if (withFiles.length === 0) return { count, files: [] };
+
+    // A note that was restored in between is still there and needs its files.
+    const kept = await NoteModel.find({
+      _id: trusted({ $in: withFiles.map((note) => note._id) }),
+    })
+      .select('_id')
+      .lean<Pick<LeanNote, '_id'>[]>()
+      .exec();
+    const keptIds = new Set(kept.map((note) => note._id.toString()));
+    const deleted = withFiles.filter((note) => !keptIds.has(note._id.toString()));
+    return { count, files: deleted.flatMap((note) => note.attachments.map(toStoredFile)) };
   }
 
   async function findOwned(id: string, userId: string): Promise<NoteRecord | null> {
@@ -484,16 +543,44 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       return updateOne(id, userId, isTrashed(), { trashedAt: null }, { timestamps: false });
     },
 
+    addAttachmentForUser(id, userId, file, max) {
+      // No file at the last allowed place: there is room for one more.
+      const hasRoom = { [`attachments.${max - 1}`]: trusted({ $exists: false }) };
+      return changeOne(
+        id,
+        userId,
+        { trashedAt: null, ...hasRoom },
+        { $push: { attachments: file } },
+      );
+    },
+
+    async removeAttachmentForUser(id, userId, attachmentId) {
+      if (![id, userId, attachmentId].every((value) => isValidObjectId(value))) return null;
+      const where = { trashedAt: null, 'attachments._id': attachmentId };
+      const before = await NoteModel.findOne({ _id: id, user: userId, ...where })
+        .select('attachments')
+        .lean<Pick<LeanNote, 'attachments'>>()
+        .exec();
+      const file = before?.attachments.find((item) => item._id.toString() === attachmentId);
+      if (!file) return null;
+      const note = await changeOne(id, userId, where, {
+        $pull: { attachments: { _id: attachmentId } },
+      });
+      return note && { note, file: toStoredFile(file) };
+    },
+
     async deleteTrashedForUser(id, userId) {
-      if (!isValidObjectId(id) || !isValidObjectId(userId)) return false;
-      const result = await NoteModel.deleteOne({ _id: id, user: userId, ...isTrashed() }).exec();
-      return result.deletedCount === 1;
+      if (!isValidObjectId(id) || !isValidObjectId(userId)) return null;
+      const note = await NoteModel.findOneAndDelete({ _id: id, user: userId, ...isTrashed() })
+        .select('attachments')
+        .lean<Pick<LeanNote, 'attachments'>>()
+        .exec();
+      return note && { count: 1, files: note.attachments.map(toStoredFile) };
     },
 
     async deleteAllTrashedByUser(userId) {
-      if (!isValidObjectId(userId)) return 0;
-      const result = await NoteModel.deleteMany({ user: userId, ...isTrashed() }).exec();
-      return result.deletedCount;
+      if (!isValidObjectId(userId)) return NONE_DELETED;
+      return deleteNotes(() => ({ user: userId, ...isTrashed() }));
     },
 
     async reorderForUser(userId, items) {
@@ -519,16 +606,14 @@ export function createNoteRepository(NoteModel: NoteModel): NoteRepository {
       return true;
     },
 
-    async deleteTrashedBefore(cutoff) {
+    deleteTrashedBefore(cutoff) {
       // $lt only compares dates with dates, so notes outside the trash (null) never match.
-      const result = await NoteModel.deleteMany({ trashedAt: trusted({ $lt: cutoff }) }).exec();
-      return result.deletedCount;
+      return deleteNotes(() => ({ trashedAt: trusted({ $lt: cutoff }) }));
     },
 
     async deleteAllByUser(userId) {
-      if (!isValidObjectId(userId)) return 0;
-      const result = await NoteModel.deleteMany({ user: userId }).exec();
-      return result.deletedCount;
+      if (!isValidObjectId(userId)) return NONE_DELETED;
+      return deleteNotes(() => ({ user: userId }));
     },
 
     async getStatsForUser(userId) {

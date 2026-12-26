@@ -22,7 +22,7 @@ function fakeDeps(): {
     setPasswordHash: sinon.stub().resolves(true),
     updateById: sinon.stub(),
   };
-  const notes = { deleteAllByUser: sinon.stub().resolves(0) };
+  const notes = { deleteAllByUser: sinon.stub().resolves({ count: 0, files: [] }) };
   const labels = {
     deleteAllByUser: sinon.stub().resolves(0),
     create: sinon
@@ -91,7 +91,7 @@ describe('seedDemoData', () => {
     const { deps, users, notes } = fakeDeps();
     const user = buildUserRecord({ email: DEMO_USER.email });
     users.findByEmail.resolves({ ...user, passwordHash: 'old-hash' });
-    notes.deleteAllByUser.resolves(DEMO_NOTES.length);
+    notes.deleteAllByUser.resolves({ count: DEMO_NOTES.length, files: [] });
 
     const result = await seedDemoData(deps);
 

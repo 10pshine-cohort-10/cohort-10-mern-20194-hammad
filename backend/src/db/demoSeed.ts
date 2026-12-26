@@ -1,3 +1,4 @@
+import { noFiles, type FileRemover } from '../config/cloudinary';
 import type { LabelRepository } from '../repositories/label.repository';
 import type { NoteRepository } from '../repositories/note.repository';
 import type { UserRepository } from '../repositories/user.repository';
@@ -118,6 +119,8 @@ export interface SeedDeps {
   labels: Pick<LabelRepository, 'deleteAllByUser' | 'create'>;
   noteService: Pick<NoteService, 'create'>;
   passwords: Pick<PasswordHasher, 'hash'>;
+  /** Deletes the files that were attached to the old notes. */
+  files?: FileRemover;
 }
 
 export interface SeedResult {
@@ -138,6 +141,7 @@ export async function seedDemoData({
   labels,
   noteService,
   passwords,
+  files = noFiles,
 }: SeedDeps): Promise<SeedResult> {
   const passwordHash = await passwords.hash(DEMO_USER.password);
   const existing = await users.findByEmail(DEMO_USER.email);
@@ -158,7 +162,8 @@ export async function seedDemoData({
   // Nobody can open a link sent to the demo address.
   await users.updateById(userId, { isVerified: true });
 
-  const removedNotes = await notes.deleteAllByUser(userId);
+  const removed = await notes.deleteAllByUser(userId);
+  await files.remove(removed.files);
   await labels.deleteAllByUser(userId);
   const labelIds = new Map<string, string>();
   for (const name of DEMO_LABELS) {
@@ -177,7 +182,7 @@ export async function seedDemoData({
   return {
     userId,
     createdUser: !existing,
-    removedNotes,
+    removedNotes: removed.count,
     createdNotes: DEMO_NOTES.length,
     createdLabels: DEMO_LABELS.length,
   };
