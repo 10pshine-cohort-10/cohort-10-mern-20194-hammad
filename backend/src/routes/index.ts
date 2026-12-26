@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Container } from '../container';
 import { createAiRouter } from './ai.routes';
 import { createAuthRouter } from './auth.routes';
+import { createDocsRouter } from './docs.routes';
 import { createHealthRouter } from './health.routes';
 import { createLabelRouter } from './label.routes';
 import { createNoteRouter } from './note.routes';
@@ -21,6 +22,7 @@ export function createApiRouter(container: Container): Router {
     requireAuth,
   } = container;
 
+  if (container.docs) router.use(createDocsRouter());
   router.use('/health', createHealthRouter());
   router.use(
     '/auth',

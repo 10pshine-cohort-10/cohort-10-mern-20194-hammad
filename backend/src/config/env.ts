@@ -63,6 +63,10 @@ export const envSchema = z
       .enum(['true', 'false'], { error: 'COOKIE_SECURE must be true or false' })
       .optional()
       .transform((value) => (value === undefined ? undefined : value === 'true')),
+    // The API documentation at /api/docs. Unset: off in production, on otherwise.
+    ENABLE_DOCS: optional(
+      z.enum(['true', 'false'], { error: 'ENABLE_DOCS must be true or false' }),
+    ).transform((value) => (value === undefined ? undefined : value === 'true')),
     // How long a note stays in the trash before the nightly job deletes it for good.
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
     // Outgoing email. Without SMTP_HOST no email is sent; the app works without it.

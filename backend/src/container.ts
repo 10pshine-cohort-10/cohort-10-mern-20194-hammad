@@ -56,6 +56,8 @@ export interface Container {
   userController: UserController;
   aiController: AiController;
   rateLimiters: RateLimiters;
+  /** Whether to serve the API documentation. */
+  docs: boolean;
 }
 
 /** What the server or a test puts in place of the defaults. */
@@ -65,6 +67,7 @@ export interface ContainerOptions {
   ai?: AiClient;
   /** Replaces some of the limits. In tests all are off unless set here. */
   rateLimits?: Partial<RateLimits>;
+  docs?: boolean;
 }
 
 export function createContainer({
@@ -72,6 +75,7 @@ export function createContainer({
   mailer = createMailer(env, logger),
   ai = createGroqClient(env, logger),
   rateLimits,
+  docs = env.ENABLE_DOCS ?? env.NODE_ENV !== 'production',
 }: ContainerOptions = {}): Container {
   const sessionMs = durationToMs(env.JWT_EXPIRES_IN);
 
@@ -150,5 +154,6 @@ export function createContainer({
       ...(env.NODE_ENV === 'test' ? NO_RATE_LIMITS : DEFAULT_RATE_LIMITS),
       ...rateLimits,
     }),
+    docs,
   };
 }

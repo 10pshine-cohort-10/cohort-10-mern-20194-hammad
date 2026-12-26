@@ -10,6 +10,7 @@ process.env.LOG_LEVEL = 'silent';
 // The defaults, whatever backend/.env says.
 process.env.CORS_ORIGINS = '';
 process.env.TRUST_PROXY = '';
+process.env.ENABLE_DOCS = '';
 // Never send real emails, whatever backend/.env says.
 process.env.SMTP_HOST = '';
 process.env.SMTP_USER = '';
