@@ -105,6 +105,18 @@
   font-size: var(--text-sm);
 }
 
+.photoButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  /* Line the text of the first button up with the lines above. */
+  margin: var(--space-1) 0 0 calc(-1 * var(--space-3));
+}
+
+.photoButtons:focus {
+  outline: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

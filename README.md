@@ -73,6 +73,11 @@ message, details }, requestId }`), field-level validation messages with zod, and
   **Reminders** page lists upcoming reminders soonest first, then past ones. While the app is
   open, a message appears within about a minute of a reminder falling due.
 
+- **Attachments:** the paperclip in the editor adds up to five files to a note: pictures (JPG, PNG,
+  WebP, GIF, up to 5 MB) and PDF, TXT or DOCX files (up to 10 MB). The first picture is the card's
+  banner. Files of a new note are uploaded when you save it. Copies of a note don't include its
+  files. The profile page takes a profile picture.
+
 - **Dark mode and list view:** the buttons in the top bar step through the light, dark and system
   themes, and switch the notes between a grid and a single-column list. Both are saved to your
   account, so they follow you to other devices, and kept in the browser so pages open in the
@@ -94,12 +99,12 @@ message, details }, requestId }`), field-level validation messages with zod, and
 
 ## Tech stack
 
-| Area     | Tools                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, turndown, Socket.IO, Nodemailer |
-| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules                           |
-| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                              |
-| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube                          |
+| Area     | Tools                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | Node.js 24, Express 4, Mongoose 9, zod, Pino, bcryptjs, jsonwebtoken, sanitize-html, multer, Cloudinary, turndown, Socket.IO, Nodemailer |
+| Frontend | React 19, Vite, React Router, Context API, axios, TipTap, DOMPurify, Socket.IO client, CSS Modules                                       |
+| Tests    | Mocha, Chai, Sinon, Supertest, mongodb-memory-server, c8 (backend); Jest, React Testing Library                                          |
+| Quality  | TypeScript (strict), ESLint (typescript-eslint), Prettier, GitHub Actions CI, CodeRabbit, SonarQube                                      |
 
 ## Prerequisites
 
@@ -253,52 +258,56 @@ at `/api/docs.json`. In production both are off unless `ENABLE_DOCS=true`.
 The page is built from the `@openapi` comments in `backend/src/routes` and from the zod schemas.
 Tests fail when a route isn't described or a real answer doesn't have the described shape.
 
-| Method | Path                               | Auth | What it does                                                                          |
-| ------ | ---------------------------------- | ---- | ------------------------------------------------------------------------------------- |
-| GET    | `/api/health`                      | No   | Server and database status                                                            |
-| POST   | `/api/auth/register`               | No   | Create an account and start a session                                                 |
-| POST   | `/api/auth/login`                  | No   | Log in and start a session                                                            |
-| POST   | `/api/auth/logout`                 | Yes  | End the session                                                                       |
-| GET    | `/api/auth/me`                     | Yes  | The logged-in user                                                                    |
-| GET    | `/api/auth/verify-email`           | No   | Confirm an email address with the `token` of an emailed link                          |
-| POST   | `/api/auth/resend-verification`    | Yes  | Email a new link; at most one a minute (429 `EMAIL_SENT_RECENTLY`)                    |
-| POST   | `/api/auth/forgot-password`        | No   | Email a reset link to `email`; the answer is the same without an account              |
-| POST   | `/api/auth/reset-password`         | No   | Set a new `password` with the `token` of an emailed link; ends all sessions           |
-| GET    | `/api/notes`                       | Yes  | Your notes, paged; search, filters and sorting below                                  |
-| POST   | `/api/notes`                       | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)                |
-| GET    | `/api/notes/:id`                   | Yes  | One of your notes                                                                     |
-| PATCH  | `/api/notes/:id`                   | Yes  | Update a note's title, content, `color`, `type` or `checklist`                        |
-| DELETE | `/api/notes/:id`                   | Yes  | Move a note to the trash                                                              |
-| PATCH  | `/api/notes/:id/pin`               | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive                   |
-| PATCH  | `/api/notes/:id/archive`           | Yes  | Archive a note (this unpins it)                                                       |
-| PATCH  | `/api/notes/:id/unarchive`         | Yes  | Take a note out of the archive                                                        |
-| PATCH  | `/api/notes/:id/restore`           | Yes  | Take a note out of the trash, back where it was                                       |
-| DELETE | `/api/notes/:id/permanent`         | Yes  | Delete a note in the trash for good                                                   |
-| DELETE | `/api/notes/trash`                 | Yes  | Empty the trash; answers `deletedCount`                                               |
-| POST   | `/api/notes/:id/copy`              | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201                     |
-| PATCH  | `/api/notes/reorder`               | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours                       |
-| PUT    | `/api/notes/:id/labels`            | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)                    |
-| PATCH  | `/api/notes/:id/checklist/:itemId` | Yes  | Tick or untick one item (`isChecked`)                                                 |
-| PUT    | `/api/notes/:id/reminder`          | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)                     |
-| DELETE | `/api/notes/:id/reminder`          | Yes  | Remove a note's reminder                                                              |
-| GET    | `/api/notes/reminders/due`         | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`                   |
-| GET    | `/api/notes/:id/export`            | Yes  | Download a note; `format` is `txt`, `md` or `json`                                    |
-| GET    | `/api/notes/export`                | Yes  | Download all your notes as JSON                                                       |
-| POST   | `/api/notes/import`                | Yes  | Import an exported .json `file` (up to 2 MB); answers `imported`, `skipped`, `errors` |
-| GET    | `/api/labels`                      | Yes  | Your labels, sorted by name                                                           |
-| POST   | `/api/labels`                      | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have                       |
-| PATCH  | `/api/labels/:id`                  | Yes  | Rename a label (`name`)                                                               |
-| DELETE | `/api/labels/:id`                  | Yes  | Delete a label and take it off your notes; answers `notesUpdated`                     |
-| GET    | `/api/users/me`                    | Yes  | Your profile                                                                          |
-| PATCH  | `/api/users/me`                    | Yes  | Change your name                                                                      |
-| DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                                            |
-| GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists               |
-| PATCH  | `/api/users/me/preferences`        | Yes  | Change `theme` or `viewMode`                                                          |
-| PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                               |
-| POST   | `/api/ai/title`                    | Yes  | Suggest a title for `content`                                                         |
-| POST   | `/api/ai/grammar`                  | Yes  | Correct `content` (up to 8000 characters); answers `content`, `changed`               |
-| POST   | `/api/ai/tags`                     | Yes  | Suggest up to 3 `labels` from `title`, `content` and the note's `labelIds`            |
-| POST   | `/api/ai/assistant`                | Yes  | Answer the last of `messages`; `reply` and `actions`. See [AI](#ai)                   |
+| Method | Path                                | Auth | What it does                                                                          |
+| ------ | ----------------------------------- | ---- | ------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                       | No   | Server and database status                                                            |
+| POST   | `/api/auth/register`                | No   | Create an account and start a session                                                 |
+| POST   | `/api/auth/login`                   | No   | Log in and start a session                                                            |
+| POST   | `/api/auth/logout`                  | Yes  | End the session                                                                       |
+| GET    | `/api/auth/me`                      | Yes  | The logged-in user                                                                    |
+| GET    | `/api/auth/verify-email`            | No   | Confirm an email address with the `token` of an emailed link                          |
+| POST   | `/api/auth/resend-verification`     | Yes  | Email a new link; at most one a minute (429 `EMAIL_SENT_RECENTLY`)                    |
+| POST   | `/api/auth/forgot-password`         | No   | Email a reset link to `email`; the answer is the same without an account              |
+| POST   | `/api/auth/reset-password`          | No   | Set a new `password` with the `token` of an emailed link; ends all sessions           |
+| GET    | `/api/notes`                        | Yes  | Your notes, paged; search, filters and sorting below                                  |
+| POST   | `/api/notes`                        | Yes  | Create a note (`title`, `content` or `type` + `checklist`, `labelIds`)                |
+| GET    | `/api/notes/:id`                    | Yes  | One of your notes                                                                     |
+| PATCH  | `/api/notes/:id`                    | Yes  | Update a note's title, content, `color`, `type` or `checklist`                        |
+| DELETE | `/api/notes/:id`                    | Yes  | Move a note to the trash                                                              |
+| PATCH  | `/api/notes/:id/pin`                | Yes  | Pin or unpin (`isPinned`); pinning also takes it out of the archive                   |
+| PATCH  | `/api/notes/:id/archive`            | Yes  | Archive a note (this unpins it)                                                       |
+| PATCH  | `/api/notes/:id/unarchive`          | Yes  | Take a note out of the archive                                                        |
+| PATCH  | `/api/notes/:id/restore`            | Yes  | Take a note out of the trash, back where it was                                       |
+| DELETE | `/api/notes/:id/permanent`          | Yes  | Delete a note in the trash for good                                                   |
+| DELETE | `/api/notes/trash`                  | Yes  | Empty the trash; answers `deletedCount`                                               |
+| POST   | `/api/notes/:id/copy`               | Yes  | Copy a note (title gets " (copy)"); answers the new note with 201                     |
+| PATCH  | `/api/notes/reorder`                | Yes  | Save a manual order: `[{ id, position }]`, up to 500, all yours                       |
+| PUT    | `/api/notes/:id/labels`             | Yes  | Replace a note's labels (`labelIds`, all yours; `[]` removes them)                    |
+| PATCH  | `/api/notes/:id/checklist/:itemId`  | Yes  | Tick or untick one item (`isChecked`)                                                 |
+| PUT    | `/api/notes/:id/reminder`           | Yes  | Set a reminder (`reminderAt`, a future ISO time with a time zone)                     |
+| DELETE | `/api/notes/:id/reminder`           | Yes  | Remove a note's reminder                                                              |
+| POST   | `/api/notes/:id/attachments`        | Yes  | Attach a `file` (multipart); answers the note with 201. See [Files](#files)           |
+| DELETE | `/api/notes/:id/attachments/:attId` | Yes  | Delete an attachment and its file for good                                            |
+| GET    | `/api/notes/reminders/due`          | Yes  | Reminders that fell due after `since`; answers `notes`, `checkedAt`                   |
+| GET    | `/api/notes/:id/export`             | Yes  | Download a note; `format` is `txt`, `md` or `json`                                    |
+| GET    | `/api/notes/export`                 | Yes  | Download all your notes as JSON                                                       |
+| POST   | `/api/notes/import`                 | Yes  | Import an exported .json `file` (up to 2 MB); answers `imported`, `skipped`, `errors` |
+| GET    | `/api/labels`                       | Yes  | Your labels, sorted by name                                                           |
+| POST   | `/api/labels`                       | Yes  | Create a label (`name`); 409 `LABEL_EXISTS` for a name you have                       |
+| PATCH  | `/api/labels/:id`                   | Yes  | Rename a label (`name`)                                                               |
+| DELETE | `/api/labels/:id`                   | Yes  | Delete a label and take it off your notes; answers `notesUpdated`                     |
+| GET    | `/api/users/me`                     | Yes  | Your profile                                                                          |
+| PATCH  | `/api/users/me`                     | Yes  | Change your name                                                                      |
+| DELETE | `/api/users/me`                     | Yes  | Delete your account and notes (`password`)                                            |
+| GET    | `/api/users/me/stats`               | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists               |
+| POST   | `/api/users/me/avatar`              | Yes  | Set the profile picture (`file`, multipart, up to 5 MB)                               |
+| DELETE | `/api/users/me/avatar`              | Yes  | Remove the profile picture                                                            |
+| PATCH  | `/api/users/me/preferences`         | Yes  | Change `theme` or `viewMode`                                                          |
+| PATCH  | `/api/users/me/password`            | Yes  | Change your password (`currentPassword`, `newPassword`)                               |
+| POST   | `/api/ai/title`                     | Yes  | Suggest a title for `content`                                                         |
+| POST   | `/api/ai/grammar`                   | Yes  | Correct `content` (up to 8000 characters); answers `content`, `changed`               |
+| POST   | `/api/ai/tags`                      | Yes  | Suggest up to 3 `labels` from `title`, `content` and the note's `labelIds`            |
+| POST   | `/api/ai/assistant`                 | Yes  | Answer the last of `messages`; `reply` and `actions`. See [AI](#ai)                   |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
@@ -356,6 +365,27 @@ To see the emails in development, run `docker compose up -d mailpit`, set `SMTP_
 and `SMTP_PORT=1025` in `backend/.env`, restart the backend and open <http://localhost:8025>.
 Nothing reaches a real inbox. Without `SMTP_HOST` no email is sent (the log says
 `email.skipped`) and everything else works.
+
+### Files
+
+Attachments and profile pictures are stored on [Cloudinary](https://cloudinary.com). Create a free
+account, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` in
+`backend/.env` (all three) and restart the backend. Without them everything else works, and uploads
+answer 503 `UPLOADS_UNAVAILABLE`. **For PDFs**, also turn on _Allow delivery of PDF and ZIP files_
+in Cloudinary under _Settings > Security_; new free accounts may block opening them.
+
+- The server checks a file's extension, declared type and first bytes, so a renamed program is
+  refused (400 `INVALID_FILE_TYPE`). Too large answers 413 `FILE_TOO_LARGE`, a sixth attachment 409
+  `ATTACHMENT_LIMIT_REACHED`, and 502 `UPLOAD_FAILED` means that Cloudinary refused or failed.
+- **Anyone who has a file's link can open it**, without logging in. The links have long random names
+  and only the note's owner gets them, but don't attach secrets.
+- Removing an attachment, deleting a note for good (also by the nightly job) and deleting the
+  account delete the files on Cloudinary too. If that fails, the request still succeeds and the log
+  has `file.remove_failed` with the file's `publicId`, to delete it by hand.
+- **Every upload fails with 502?** The log's `file.upload_failed` says why. A `403` means that the API
+  key has no permission to create files: give it a role that can create and delete assets under
+  _Settings > API Keys_, or use a key that can.
+- Tests never contact Cloudinary.
 
 ### AI
 

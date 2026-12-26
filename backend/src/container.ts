@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { createFileStorage, type FileStorage } from './config/cloudinary';
 import { env } from './config/env';
 import { createGroqClient, type AiClient } from './config/groq';
 import { logger } from './config/logger';
@@ -11,6 +12,7 @@ import {
   createTransferController,
   type TransferController,
 } from './controllers/transfer.controller';
+import { createUploadController, type UploadController } from './controllers/upload.controller';
 import { createUserController, type UserController } from './controllers/user.controller';
 import { createAuthenticate, createRequireAuth, type Authenticate } from './middlewares/auth';
 import {
@@ -38,6 +40,7 @@ import { createNoteService } from './services/note.service';
 import { createPasswordResetService } from './services/passwordReset.service';
 import { noRealtime, type RealtimeService } from './services/realtime.service';
 import { createTransferService } from './services/transfer.service';
+import { createUploadService } from './services/upload.service';
 import { createUserService } from './services/user.service';
 import type { AuthCookieConfig } from './utils/cookies';
 import { durationToMs } from './utils/duration';
@@ -52,6 +55,7 @@ export interface Container {
   authController: AuthController;
   noteController: NoteController;
   transferController: TransferController;
+  uploadController: UploadController;
   labelController: LabelController;
   userController: UserController;
   aiController: AiController;
@@ -65,6 +69,7 @@ export interface ContainerOptions {
   realtime?: RealtimeService;
   mailer?: Mailer;
   ai?: AiClient;
+  files?: FileStorage;
   /** Replaces some of the limits. In tests all are off unless set here. */
   rateLimits?: Partial<RateLimits>;
   docs?: boolean;
@@ -74,6 +79,7 @@ export function createContainer({
   realtime = noRealtime,
   mailer = createMailer(env, logger),
   ai = createGroqClient(env, logger),
+  files = createFileStorage(env, logger),
   rateLimits,
   docs = env.ENABLE_DOCS ?? env.NODE_ENV !== 'production',
 }: ContainerOptions = {}): Container {
@@ -116,6 +122,7 @@ export function createContainer({
     labels,
     trashRetentionDays: env.TRASH_RETENTION_DAYS,
     realtime,
+    files,
   });
   const labelService = createLabelService({ labels, notes, realtime });
   const userService = createUserService({
@@ -126,6 +133,7 @@ export function createContainer({
     passwords,
     tokens,
     realtime,
+    files,
   });
   const assistant = createAssistantService({
     ai,
@@ -141,6 +149,9 @@ export function createContainer({
     }),
     transferController: createTransferController({
       transferService: createTransferService({ notes, labels, realtime }),
+    }),
+    uploadController: createUploadController({
+      uploadService: createUploadService({ notes, users, files, realtime }),
     }),
     labelController: createLabelController({
       labelService,

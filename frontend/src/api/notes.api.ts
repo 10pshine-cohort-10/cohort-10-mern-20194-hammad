@@ -39,6 +39,9 @@ interface NotePayload {
 /** The most notes the API returns per page. */
 export const NOTES_PAGE_LIMIT = 100;
 
+/** 10 MB takes a while on a slow connection. */
+const ATTACHMENT_TIMEOUT_MS = 180_000;
+
 const noteUrl = (id: string): string => `/notes/${encodeURIComponent(id)}`;
 
 export const notesApi = {
@@ -95,6 +98,27 @@ export const notesApi = {
   /** Adds the notes of a JSON export to the user's own. */
   importNotes: (file: File): Promise<ImportResult> =>
     api.upload<ImportResult>('/notes/import', file),
+
+  /** Attaches a picture or document. `onProgress` gets the part sent, 0 to 1. */
+  addAttachment: async (
+    id: string,
+    file: File,
+    onProgress?: (sent: number) => void,
+  ): Promise<Note> =>
+    (
+      await api.upload<NotePayload>(`${noteUrl(id)}/attachments`, file, {
+        timeout: ATTACHMENT_TIMEOUT_MS,
+        onUploadProgress: ({ progress }) => onProgress?.(progress ?? 0),
+      })
+    ).note,
+
+  /** Deletes the attachment and its file for good. */
+  removeAttachment: async (id: string, attachmentId: string): Promise<Note> =>
+    (
+      await api.delete<NotePayload>(
+        `${noteUrl(id)}/attachments/${encodeURIComponent(attachmentId)}`,
+      )
+    ).note,
 
   /** Moves the note to the trash. */
   remove: async (id: string): Promise<void> => {

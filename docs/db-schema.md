@@ -10,16 +10,16 @@ hash except to the login check.
 
 Created in step 5 (`backend/src/models/user.model.ts`).
 
-| Field                  | Type    | Rules                                                    |
-| ---------------------- | ------- | -------------------------------------------------------- |
-| `name`                 | String  | Required, trimmed, 2-50 characters                       |
-| `email`                | String  | Required, **unique index**, stored lowercase and trimmed |
-| `passwordHash`         | String  | Required, bcrypt (12 rounds), `select: false`            |
-| `avatarUrl`            | String  | Optional                                                 |
-| `preferences.theme`    | String  | `light` \| `dark` \| `system`, default `system`          |
-| `preferences.viewMode` | String  | `grid` \| `list`, default `grid`                         |
-| `isVerified`           | Boolean | Default `false` until the emailed link is opened         |
-| `tokenVersion`         | Number  | Default `0`, never negative                              |
+| Field                  | Type           | Rules                                                                    |
+| ---------------------- | -------------- | ------------------------------------------------------------------------ |
+| `name`                 | String         | Required, trimmed, 2-50 characters                                       |
+| `email`                | String         | Required, **unique index**, stored lowercase and trimmed                 |
+| `passwordHash`         | String         | Required, bcrypt (12 rounds), `select: false`                            |
+| `avatarUrl`            | String \| null | Address of the profile picture on Cloudinary (`inkwell/<userId>/avatar`) |
+| `preferences.theme`    | String         | `light` \| `dark` \| `system`, default `system`                          |
+| `preferences.viewMode` | String         | `grid` \| `list`, default `grid`                                         |
+| `isVerified`           | Boolean        | Default `false` until the emailed link is opened                         |
+| `tokenVersion`         | Number         | Default `0`, never negative                                              |
 
 Indexes: `{ email: 1 }` unique.
 
@@ -60,7 +60,7 @@ from the start with a default, so no data migration is needed when those feature
 | `position`       | Number           | Manual order, lowest first; a new note or copy gets the user's lowest − 1                                             |
 | `reminderAt`     | Date \| null     | When to remind the user (UTC), default `null`                                                                         |
 | `reminderSentAt` | Date \| null     | When the reminders job sent it; `null` again when the reminder changes                                                |
-| `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }` (step 26)                                           |
+| `attachments`    | Embedded array   | `{ _id, url, publicId, kind, originalName, mimeType, sizeBytes }`, at most 5; `kind` is `image` or `file`             |
 
 Indexes:
 
@@ -153,6 +153,10 @@ Indexes:
 - Deleting an account deletes its tokens.
 
 ### Why embed some data and reference other data
+
+The files themselves are on Cloudinary: `publicId` is what deletes them there, and the API never
+sends it. An attachment is added with one conditional update, so uploads at the same time can't pass
+the limit of five.
 
 Checklist items and attachments are always read together with their note and never shared
 between notes, so they are **embedded** in the note document: one read loads everything.

@@ -46,6 +46,8 @@ function setup(): {
     getStatsForUser: sinon.stub(),
     findAllForExport: sinon.stub(),
     importForUser: sinon.stub(),
+    addAttachmentForUser: sinon.stub(),
+    removeAttachmentForUser: sinon.stub(),
   };
   const labels = { countOwnedByUser: sinon.stub() };
   return { notes, labels, service: createNoteService({ notes, labels, trashRetentionDays: 30 }) };
@@ -366,11 +368,11 @@ describe('note service', () => {
 
   it('deletePermanently() only deletes from the trash', async () => {
     const { notes, service } = setup();
-    notes.deleteTrashedForUser.resolves(true);
+    notes.deleteTrashedForUser.resolves({ count: 1, files: [] });
     await service.deletePermanently(userId, noteId);
     expect(notes.deleteTrashedForUser).to.have.been.calledOnceWithExactly(noteId, userId);
 
-    notes.deleteTrashedForUser.resolves(false);
+    notes.deleteTrashedForUser.resolves(null);
     notes.findByIdForUser.resolves(buildNoteRecord());
     expect(await failure(service.deletePermanently(userId, noteId))).to.include({
       code: 'NOTE_NOT_IN_TRASH',
@@ -383,7 +385,7 @@ describe('note service', () => {
 
   it('emptyTrash() returns how many notes were deleted', async () => {
     const { notes, service } = setup();
-    notes.deleteAllTrashedByUser.resolves(3);
+    notes.deleteAllTrashedByUser.resolves({ count: 3, files: [] });
     expect(await service.emptyTrash(userId)).to.equal(3);
     expect(notes.deleteAllTrashedByUser).to.have.been.calledOnceWithExactly(userId);
   });

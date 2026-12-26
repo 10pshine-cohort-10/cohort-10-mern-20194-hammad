@@ -65,7 +65,11 @@
   color: var(--color-text-muted);
 }
 
-.typeToggle:hover {
+.typeToggle:disabled {
+  opacity: 0.4;
+}
+
+.typeToggle:hover:not(:disabled) {
   background: var(--color-surface-2);
   color: var(--color-text);
 }

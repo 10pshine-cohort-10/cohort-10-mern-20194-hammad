@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp } from './app';
+import { createFileStorage } from './config/cloudinary';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { createContainer } from './container';
@@ -64,7 +65,8 @@ async function start(): Promise<void> {
 
   const io = createSocketServer(env.CORS_ORIGINS);
   const realtime = createRealtimeService(io);
-  const container = createContainer({ realtime });
+  const files = createFileStorage(env, logger);
+  const container = createContainer({ realtime, files });
   authenticateSockets(io, { authenticate: container.authenticate, log: logger });
 
   const server = createServer(createApp(container));
@@ -74,7 +76,7 @@ async function start(): Promise<void> {
   });
 
   const notes = createNoteRepository(Note);
-  startPurgeTrashJob({ notes, retentionDays: env.TRASH_RETENTION_DAYS, log: logger });
+  startPurgeTrashJob({ notes, files, retentionDays: env.TRASH_RETENTION_DAYS, log: logger });
   startRemindersJob({ notes, realtime, log: logger });
 
   registerShutdownHandlers(io);

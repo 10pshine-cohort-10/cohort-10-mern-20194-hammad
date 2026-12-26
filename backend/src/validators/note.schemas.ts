@@ -94,6 +94,9 @@ export const dueRemindersQuerySchema = z.object({ since: isoDateTimeSchema.optio
 /** /notes/:id/checklist/:itemId */
 export const checklistItemParamsSchema = idParamsSchema.extend({ itemId: objectIdSchema });
 
+/** /notes/:id/attachments/:attId */
+export const attachmentParamsSchema = idParamsSchema.extend({ attId: objectIdSchema });
+
 /** The wanted state rather than a toggle, so a repeated request does no harm. */
 export const checklistItemStateBodySchema = z.object({
   isChecked: z.boolean({ error: 'isChecked must be true or false' }),
@@ -146,6 +149,7 @@ export type ReorderNotesBody = z.infer<typeof reorderNotesBodySchema>;
 export type PinNoteBody = z.infer<typeof pinNoteBodySchema>;
 export type ReminderBody = z.infer<typeof reminderBodySchema>;
 export type DueRemindersQuery = z.infer<typeof dueRemindersQuerySchema>;
+export type AttachmentParams = z.infer<typeof attachmentParamsSchema>;
 export type ChecklistItemParams = z.infer<typeof checklistItemParamsSchema>;
 export type ChecklistItemStateBody = z.infer<typeof checklistItemStateBodySchema>;
 export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;

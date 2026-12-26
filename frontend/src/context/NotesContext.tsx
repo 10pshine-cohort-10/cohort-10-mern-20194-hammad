@@ -3,6 +3,7 @@ import { notesApi, type NoteInput } from '../api/notes.api';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
 import type { NotesQuery } from '../utils/notesQuery';
+import { useAttachmentActions, type AttachmentActionsApi } from './useAttachmentActions';
 import { useChecklistActions, type ChecklistActionsApi } from './useChecklistActions';
 import { useNoteActions, type NoteActionsApi } from './useNoteActions';
 import { useNoteLabelActions, type NoteLabelActionsApi } from './useNoteLabelActions';
@@ -11,7 +12,12 @@ import { useNoteSync } from './useNoteSync';
 import { useReminderActions, type ReminderActionsApi } from './useReminderActions';
 
 export interface NotesContextValue
-  extends NoteActionsApi, NoteLabelActionsApi, ChecklistActionsApi, ReminderActionsApi {
+  extends
+    NoteActionsApi,
+    NoteLabelActionsApi,
+    ChecklistActionsApi,
+    ReminderActionsApi,
+    AttachmentActionsApi {
   notes: Note[];
   /** How many notes the server has in total (may be more than are loaded). */
   total: number;
@@ -91,6 +97,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
   const labelActions = useNoteLabelActions({ notes, query, setNotes, setTotal, toast });
   const checklistActions = useChecklistActions({ setNotes, toast });
   const reminderActions = useReminderActions({ notes, query, setNotes, setTotal, toast });
+  const attachmentActions = useAttachmentActions({ setNotes, toast });
 
   const value = useMemo<NotesContextValue>(
     () => ({
@@ -109,6 +116,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       ...labelActions,
       ...checklistActions,
       ...reminderActions,
+      ...attachmentActions,
     }),
     [
       notes,
@@ -126,6 +134,7 @@ export function NotesProvider({ children, query = NO_QUERY }: Props): ReactEleme
       labelActions,
       checklistActions,
       reminderActions,
+      attachmentActions,
     ],
   );
 

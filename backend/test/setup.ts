@@ -15,6 +15,10 @@ process.env.ENABLE_DOCS = '';
 process.env.SMTP_HOST = '';
 process.env.SMTP_USER = '';
 process.env.SMTP_PASS = '';
+// Nor upload or delete real files.
+process.env.CLOUDINARY_CLOUD_NAME = '';
+process.env.CLOUDINARY_API_KEY = '';
+process.env.CLOUDINARY_API_SECRET = '';
 // Nor ask a real AI model.
 process.env.GROQ_API_KEY = '';
 process.env.MONGODB_URI ??= 'mongodb://127.0.0.1:27017/inkwell-test';

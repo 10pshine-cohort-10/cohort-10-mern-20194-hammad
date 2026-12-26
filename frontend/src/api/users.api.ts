@@ -26,6 +26,12 @@ export const usersApi = {
   changePassword: async (input: ChangePasswordInput): Promise<User> =>
     (await api.patch<UserPayload>('/users/me/password', input)).user,
 
+  /** Replaces the profile picture; the server crops it to a square. */
+  setAvatar: async (file: File): Promise<User> =>
+    (await api.upload<UserPayload>('/users/me/avatar', file)).user,
+
+  removeAvatar: async (): Promise<User> => (await api.delete<UserPayload>('/users/me/avatar')).user,
+
   deleteAccount: async (password: string): Promise<void> => {
     await api.delete<null>('/users/me', { data: { password } });
   },

@@ -79,6 +79,10 @@ export const envSchema = z
     SMTP_USER: optional(z.string()),
     SMTP_PASS: optional(z.string()),
     MAIL_FROM: optional(z.string()).transform((from) => from ?? 'Inkwell <no-reply@inkwell.local>'),
+    // Where attachments and profile pictures are kept. Without it, uploads answer 503.
+    CLOUDINARY_CLOUD_NAME: optional(z.string()),
+    CLOUDINARY_API_KEY: optional(z.string()),
+    CLOUDINARY_API_SECRET: optional(z.string()),
     // Writing help. Without a key the app works, and the AI requests answer 503.
     GROQ_API_KEY: optional(z.string()),
     // Must support strict JSON schemas (console.groq.com/docs/structured-outputs).
@@ -88,6 +92,20 @@ export const envSchema = z
     path: ['SMTP_PASS'],
     error: 'Set both SMTP_USER and SMTP_PASS, or neither',
   })
+  .refine(
+    (env) => {
+      const cloudinary = [
+        env.CLOUDINARY_CLOUD_NAME,
+        env.CLOUDINARY_API_KEY,
+        env.CLOUDINARY_API_SECRET,
+      ];
+      return cloudinary.every(Boolean) || !cloudinary.some(Boolean);
+    },
+    {
+      path: ['CLOUDINARY_API_SECRET'],
+      error: 'Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET, or none',
+    },
+  )
   .refine((env) => env.CORS_ORIGINS?.includes(env.CLIENT_URL) ?? true, {
     path: ['CORS_ORIGINS'],
     error: 'CORS_ORIGINS must include CLIENT_URL',

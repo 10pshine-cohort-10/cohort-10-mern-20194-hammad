@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 25 and 27 to 30 of the [roadmap](ROADMAP.md)).
+to 30 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 
@@ -72,20 +72,24 @@ to 25 and 27 to 30 of the [roadmap](ROADMAP.md)).
 9. On a card, open **More actions → Remind me** and pick a time two minutes ahead. Open
    **Reminders** in the sidebar and carry on: when it falls due, a message appears within about a
    minute, the time turns red, and the terminal shows `reminder.due`.
-10. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
+10. Open a note, press the **paperclip** and choose a picture and a PDF: both show their progress,
+    then the picture becomes the card's banner. Download the PDF, then remove it. Show
+    `note.attachment_added` in the terminal (kind and size, never the file name). Needs the
+    Cloudinary keys in `backend/.env`.
+11. Type `plan` in the search bar. The grid narrows to the matching notes as you type, with the
     match highlighted in the title and `?q=plan` in the address bar. Press `Esc` to clear it,
     then open **Filter** and sort by title.
-11. In the top bar, press the **theme** button to step through dark, light and system, and the
+12. In the top bar, press the **theme** button to step through dark, light and system, and the
     **view** button to show the notes as a list. Refresh the page: both are remembered, with no
     white flash. They are saved to the account, so another browser gets them after login.
-12. On a card, open **More actions → Download as…** and pick Markdown, then open the file. On the
+13. On a card, open **More actions → Download as…** and pick Markdown, then open the file. On the
     **Profile** page, **Export all notes** saves everything to one JSON file.
-13. Log in to the same account in a second browser (or a private window) and put the two side by
+14. Log in to the same account in a second browser (or a private window) and put the two side by
     side. Create, colour or delete a note in one: the other follows at once. The terminal shows
     `socket.connected` for each.
-14. Optional: narrow the window to show the sidebar turning into a drawer and the grid
+15. Optional: narrow the window to show the sidebar turning into a drawer and the grid
     reflowing.
-15. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
+16. Optional: open the user menu, then **Profile**, to show the note counts, the password form and
     the delete-account check. Don't change the demo password (`npm run seed` restores it).
 
 ## 4. Validation error from the API (3:00 to 3:45)

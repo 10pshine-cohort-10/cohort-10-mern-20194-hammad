@@ -1,5 +1,6 @@
 // npm run seed: creates the demo account (demo@inkwell.dev / Demo1234) and its notes in the
 // database from backend/.env. Safe to run again. Refuses to run in production.
+import { createFileStorage } from '../config/cloudinary';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { Label } from '../models/label.model';
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
         trashRetentionDays: env.TRASH_RETENTION_DAYS,
       }),
       passwords: createPasswordHasher(),
+      files: createFileStorage(env, logger),
     });
     logger.info(
       {

@@ -1,12 +1,14 @@
 import { Router, type RequestHandler } from 'express';
 import type { NoteController } from '../controllers/note.controller';
 import type { TransferController } from '../controllers/transfer.controller';
-import { uploadImport } from '../middlewares/uploadImport';
+import type { UploadController } from '../controllers/upload.controller';
+import { uploadAttachment, uploadImport } from '../middlewares/uploadFile';
 import { validate } from '../middlewares/validate';
 import { clientContext } from '../utils/clientContext';
 import { idParamsSchema } from '../validators/common.schemas';
 import { setNoteLabelsBodySchema } from '../validators/label.schemas';
 import {
+  attachmentParamsSchema,
   checklistItemParamsSchema,
   checklistItemStateBodySchema,
   createNoteBodySchema,
@@ -22,12 +24,14 @@ import { exportQuerySchema } from '../validators/transfer.schemas';
 export interface NoteRouterDeps {
   controller: NoteController;
   transferController: TransferController;
+  uploadController: UploadController;
   requireAuth: RequestHandler;
 }
 
 export function createNoteRouter({
   controller,
   transferController,
+  uploadController,
   requireAuth,
 }: NoteRouterDeps): Router {
   const router = Router();
@@ -493,6 +497,67 @@ export function createNoteRouter({
    *       '429': { $ref: '#/components/responses/TooManyRequests' }
    */
   router.delete('/:id/permanent', withId, controller.deletePermanently);
+
+  /**
+   * @openapi
+   * /notes/{id}/attachments:
+   *   post:
+   *     tags: [Notes]
+   *     summary: Attach a picture or a document
+   *     description: >-
+   *       JPG, PNG, WebP or GIF up to 5 MB; PDF, TXT or DOCX up to 10 MB; five a note.
+   *     parameters:
+   *       - $ref: '#/components/parameters/id'
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         multipart/form-data:
+   *           schema:
+   *             type: object
+   *             required: [file]
+   *             properties:
+   *               file: { type: string, format: binary }
+   *     responses:
+   *       '201': { $ref: '#/components/responses/Note' }
+   *       '400': { $ref: '#/components/responses/InvalidFile' }
+   *       '401': { $ref: '#/components/responses/Unauthorized' }
+   *       '404': { $ref: '#/components/responses/NoteNotFound' }
+   *       '409': { $ref: '#/components/responses/NoRoomForFile' }
+   *       '413': { $ref: '#/components/responses/FileTooLarge' }
+   *       '429': { $ref: '#/components/responses/TooManyRequests' }
+   *       '502': { $ref: '#/components/responses/UploadFailed' }
+   *       '503': { $ref: '#/components/responses/UploadsUnavailable' }
+   */
+  router.post(
+    '/:id/attachments',
+    withId,
+    uploadAttachment,
+    clientContext,
+    uploadController.addAttachment,
+  );
+
+  /**
+   * @openapi
+   * /notes/{id}/attachments/{attId}:
+   *   delete:
+   *     tags: [Notes]
+   *     summary: Remove an attachment and delete its file
+   *     parameters:
+   *       - $ref: '#/components/parameters/id'
+   *       - $ref: '#/components/parameters/attId'
+   *     responses:
+   *       '200': { $ref: '#/components/responses/Note' }
+   *       '400': { $ref: '#/components/responses/Invalid' }
+   *       '401': { $ref: '#/components/responses/Unauthorized' }
+   *       '404': { $ref: '#/components/responses/NoteOrAttachmentNotFound' }
+   *       '409': { $ref: '#/components/responses/NoteInTrash' }
+   *       '429': { $ref: '#/components/responses/TooManyRequests' }
+   */
+  router.delete(
+    '/:id/attachments/:attId',
+    validate({ params: attachmentParamsSchema }),
+    uploadController.removeAttachment,
+  );
 
   return router;
 }

@@ -1,5 +1,7 @@
 import { Router, type RequestHandler } from 'express';
+import type { UploadController } from '../controllers/upload.controller';
 import type { UserController } from '../controllers/user.controller';
+import { uploadAvatar } from '../middlewares/uploadFile';
 import { validate } from '../middlewares/validate';
 import {
   changePasswordBodySchema,
@@ -10,11 +12,16 @@ import {
 
 export interface UserRouterDeps {
   controller: UserController;
+  uploadController: UploadController;
   requireAuth: RequestHandler;
 }
 
 /** The logged-in user's own account. There are no routes for other users. */
-export function createUserRouter({ controller, requireAuth }: UserRouterDeps): Router {
+export function createUserRouter({
+  controller,
+  uploadController,
+  requireAuth,
+}: UserRouterDeps): Router {
   const router = Router();
   router.use(requireAuth);
 
@@ -132,6 +139,47 @@ export function createUserRouter({ controller, requireAuth }: UserRouterDeps): R
     validate({ body: changePasswordBodySchema }),
     controller.changePassword,
   );
+
+  /**
+   * @openapi
+   * /users/me/avatar:
+   *   post:
+   *     tags: [Profile]
+   *     summary: Set your profile picture
+   *     description: >-
+   *       JPG, PNG, WebP or GIF up to 5 MB; cropped to a square.
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         multipart/form-data:
+   *           schema:
+   *             type: object
+   *             required: [file]
+   *             properties:
+   *               file: { type: string, format: binary }
+   *     responses:
+   *       '200': { $ref: '#/components/responses/User' }
+   *       '400': { $ref: '#/components/responses/InvalidFile' }
+   *       '401': { $ref: '#/components/responses/Unauthorized' }
+   *       '413': { $ref: '#/components/responses/FileTooLarge' }
+   *       '429': { $ref: '#/components/responses/TooManyRequests' }
+   *       '502': { $ref: '#/components/responses/UploadFailed' }
+   *       '503': { $ref: '#/components/responses/UploadsUnavailable' }
+   */
+  router.post('/me/avatar', uploadAvatar, uploadController.setAvatar);
+
+  /**
+   * @openapi
+   * /users/me/avatar:
+   *   delete:
+   *     tags: [Profile]
+   *     summary: Remove your profile picture
+   *     responses:
+   *       '200': { $ref: '#/components/responses/User' }
+   *       '401': { $ref: '#/components/responses/Unauthorized' }
+   *       '429': { $ref: '#/components/responses/TooManyRequests' }
+   */
+  router.delete('/me/avatar', uploadController.removeAvatar);
 
   return router;
 }

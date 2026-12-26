@@ -1,3 +1,4 @@
+import { noFiles, type FileRemover } from '../config/cloudinary';
 import { MAX_TITLE_LENGTH } from '../models/note.model';
 import type { LabelRepository } from '../repositories/label.repository';
 import type {
@@ -28,7 +29,7 @@ export interface NoteService {
   get(userId: string, noteId: string): Promise<NoteView>;
   create(userId: string, input: NewNoteInput): Promise<NoteRecord>;
   update(userId: string, noteId: string, input: UpdateNoteBody): Promise<NoteRecord>;
-  /** A new note with the same content, colour, type, checklist and labels, first in order. */
+  /** A new note with the same content, colour, type, checklist and labels, but no files. */
   copy(userId: string, noteId: string): Promise<NoteRecord>;
   /** Saves a new manual order; every note must be the user's. */
   reorder(userId: string, items: NotePosition[]): Promise<void>;
@@ -74,6 +75,8 @@ export interface NoteServiceDeps {
   trashRetentionDays: number;
   /** Tells the user's other tabs about every change. */
   realtime?: RealtimeEmitter;
+  /** Deletes the files of notes that are deleted for good. */
+  files?: FileRemover;
 }
 
 /** Same answer for "doesn't exist" and "belongs to someone else", so ids can't be probed. */
@@ -81,7 +84,7 @@ export function noteNotFound(): NotFoundError {
   return new NotFoundError('Note not found', 'NOTE_NOT_FOUND');
 }
 
-function noteInTrash(): ConflictError {
+export function noteInTrash(): ConflictError {
   return new ConflictError('This note is in the trash. Restore it first.', 'NOTE_IN_TRASH');
 }
 
@@ -188,6 +191,7 @@ export function createNoteService({
   labels,
   trashRetentionDays,
   realtime = noRealtime,
+  files = noFiles,
 }: NoteServiceDeps): NoteService {
   function withPurgeCountdown(note: NoteRecord): NoteView {
     if (!note.trashedAt) return note;
@@ -375,16 +379,17 @@ export function createNoteService({
     },
 
     async deletePermanently(userId, noteId) {
-      if (!(await notes.deleteTrashedForUser(noteId, userId))) {
-        throw await explainMiss(userId, noteId);
-      }
+      const deleted = await notes.deleteTrashedForUser(noteId, userId);
+      if (!deleted) throw await explainMiss(userId, noteId);
+      void files.remove(deleted.files);
       realtime.emitToUser(userId, 'note:deleted', { noteId, permanent: true });
     },
 
     async emptyTrash(userId) {
       const deleted = await notes.deleteAllTrashedByUser(userId);
-      if (deleted > 0) realtime.emitToUser(userId, 'notes:changed', {});
-      return deleted;
+      void files.remove(deleted.files);
+      if (deleted.count > 0) realtime.emitToUser(userId, 'notes:changed', {});
+      return deleted.count;
     },
   };
 }

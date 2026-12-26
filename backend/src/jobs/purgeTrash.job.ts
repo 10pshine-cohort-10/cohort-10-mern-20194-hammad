@@ -1,5 +1,6 @@
 import { schedule, type ScheduledTask } from 'node-cron';
 import type { Logger } from 'pino';
+import type { FileRemover } from '../config/cloudinary';
 import type { NoteRepository } from '../repositories/note.repository';
 import { MS_PER_DAY } from '../utils/duration';
 
@@ -8,15 +9,22 @@ export const PURGE_TRASH_SCHEDULE = '0 3 * * *';
 
 export interface PurgeTrashDeps {
   notes: Pick<NoteRepository, 'deleteTrashedBefore'>;
+  files: FileRemover;
   retentionDays: number;
   log: Pick<Logger, 'info' | 'error'>;
 }
 
 /** Deletes the notes that have been in the trash for longer than the retention period. */
-export async function purgeTrash({ notes, retentionDays, log }: PurgeTrashDeps): Promise<void> {
+export async function purgeTrash({
+  notes,
+  files,
+  retentionDays,
+  log,
+}: PurgeTrashDeps): Promise<void> {
   try {
     const cutoff = new Date(Date.now() - retentionDays * MS_PER_DAY);
-    const deletedCount = await notes.deleteTrashedBefore(cutoff);
+    const { count: deletedCount, files: left } = await notes.deleteTrashedBefore(cutoff);
+    await files.remove(left);
     log.info({ deletedCount, retentionDays }, 'trash.purged');
   } catch (err) {
     // Nothing is lost: the next run deletes whatever this one could not.

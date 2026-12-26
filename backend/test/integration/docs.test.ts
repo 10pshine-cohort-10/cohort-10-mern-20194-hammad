@@ -10,6 +10,7 @@ import { createContainer } from '../../src/container';
 import { createApiRouter } from '../../src/routes';
 import type { ApiErrorBody, ApiSuccess } from '../../src/types/api';
 import { buildRegisterInput, newId } from '../helpers/factories';
+import { fakeStorage, SAMPLES } from '../helpers/files';
 import { useMemoryDb } from '../helpers/memoryDb';
 
 interface Operation {
@@ -96,7 +97,7 @@ describe('API documentation (integration)', () => {
 
 describe('API documentation against real answers (integration)', () => {
   const ai = { askJson: sinon.stub(), chat: sinon.stub() };
-  const app = createApp(createContainer({ ai: ai }));
+  const app = createApp(createContainer({ ai: ai, files: fakeStorage() }));
   const ajv = new Ajv({ strict: false, validateFormats: false });
   ajv.addSchema(document, 'api');
   const seen = new Set<string>();
@@ -196,6 +197,19 @@ describe('API documentation against real answers (integration)', () => {
     );
     fits('post', '/notes/{id}/copy', await agent.post(`${url}/copy`));
 
+    const attached = await agent
+      .post(`${url}/attachments`)
+      .attach('file', SAMPLES.pdf, 'tickets.pdf');
+    fits('post', '/notes/{id}/attachments', attached);
+    fits('post', '/notes/{id}/attachments', await agent.post(`${url}/attachments`));
+    const attId = dataOf<{ note: { attachments: { id: string }[] } }>(attached).note.attachments[0]
+      ?.id;
+    fits(
+      'delete',
+      '/notes/{id}/attachments/{attId}',
+      await agent.delete(`${url}/attachments/${attId}`),
+    );
+
     const file = fits('get', '/notes/export', await agent.get('/api/notes/export'));
     fits('get', '/notes/{id}/export', await agent.get(`${url}/export?format=json`));
     const upload = (content: string): request.Test =>
@@ -223,6 +237,12 @@ describe('API documentation against real answers (integration)', () => {
       await agent.post('/api/ai/assistant').send({ messages: [{ role: 'user', content: 'Hi' }] }),
     );
 
+    fits(
+      'post',
+      '/users/me/avatar',
+      await agent.post('/api/users/me/avatar').attach('file', SAMPLES.png, 'me.png'),
+    );
+    fits('delete', '/users/me/avatar', await agent.delete('/api/users/me/avatar'));
     fits('get', '/users/me', await agent.get('/api/users/me'));
     fits('patch', '/users/me', await agent.patch('/api/users/me').send({ name: 'Grace' }));
     fits('get', '/users/me/stats', await agent.get('/api/users/me/stats'));

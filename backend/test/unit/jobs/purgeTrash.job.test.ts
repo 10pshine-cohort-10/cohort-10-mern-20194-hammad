@@ -5,14 +5,17 @@ import { purgeTrash, startPurgeTrashJob } from '../../../src/jobs/purgeTrash.job
 import { mockLogger } from '../../helpers/mockReqRes';
 
 const DAY = 86_400_000;
+const FILES = [{ publicId: 'inkwell/u/1', kind: 'image' }];
 
 function deps(): {
   notes: { deleteTrashedBefore: sinon.SinonStub };
+  files: { remove: sinon.SinonStub };
   log: ReturnType<typeof mockLogger>;
   retentionDays: number;
 } {
   return {
-    notes: { deleteTrashedBefore: sinon.stub().resolves(3) },
+    notes: { deleteTrashedBefore: sinon.stub().resolves({ count: 3, files: FILES }) },
+    files: { remove: sinon.stub().resolves() },
     log: mockLogger(),
     retentionDays: 30,
   };
@@ -35,6 +38,7 @@ describe('purge trash job', () => {
     expect(d.notes.deleteTrashedBefore).to.have.been.calledOnceWithExactly(
       new Date(clock.now - 30 * DAY),
     );
+    expect(d.files.remove).to.have.been.calledOnceWithExactly(FILES);
     expect(d.log.info).to.have.been.calledOnceWithExactly(
       { deletedCount: 3, retentionDays: 30 },
       'trash.purged',

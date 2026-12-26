@@ -15,6 +15,7 @@ export function createApiRouter(container: Container): Router {
     authController,
     noteController,
     transferController,
+    uploadController,
     labelController,
     userController,
     aiController,
@@ -30,10 +31,18 @@ export function createApiRouter(container: Container): Router {
   );
   router.use(
     '/notes',
-    createNoteRouter({ controller: noteController, transferController, requireAuth }),
+    createNoteRouter({
+      controller: noteController,
+      transferController,
+      uploadController,
+      requireAuth,
+    }),
   );
   router.use('/labels', createLabelRouter({ controller: labelController, requireAuth }));
-  router.use('/users', createUserRouter({ controller: userController, requireAuth }));
+  router.use(
+    '/users',
+    createUserRouter({ controller: userController, uploadController, requireAuth }),
+  );
   router.use(
     '/ai',
     createAiRouter({ controller: aiController, requireAuth, rateLimiter: rateLimiters.ai }),

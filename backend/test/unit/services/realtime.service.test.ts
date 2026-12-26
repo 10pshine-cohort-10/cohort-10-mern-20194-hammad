@@ -101,8 +101,8 @@ describe('services tell the other tabs', () => {
       setLabelsForUser: sinon.stub().resolves(result),
       setChecklistItemForUser: sinon.stub().resolves(result),
       setReminderForUser: sinon.stub().resolves(result),
-      deleteTrashedForUser: sinon.stub().resolves(found),
-      deleteAllTrashedByUser: sinon.stub().resolves(found ? 2 : 0),
+      deleteTrashedForUser: sinon.stub().resolves(found ? { count: 1, files: [] } : null),
+      deleteAllTrashedByUser: sinon.stub().resolves({ count: found ? 2 : 0, files: [] }),
       reorderForUser: sinon.stub().resolves(found),
     };
     const emitToUser = sinon.stub();
@@ -222,7 +222,10 @@ describe('services tell the other tabs', () => {
         changePassword: sinon.stub().resolves(user),
         deleteById: sinon.stub().resolves(true),
       },
-      notes: { getStatsForUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(0) },
+      notes: {
+        getStatsForUser: sinon.stub(),
+        deleteAllByUser: sinon.stub().resolves({ count: 0, files: [] }),
+      },
       labels: { countByUser: sinon.stub(), deleteAllByUser: sinon.stub().resolves(0) },
       authTokens: {
         deleteAllByUser: sinon.stub().resolves(0),

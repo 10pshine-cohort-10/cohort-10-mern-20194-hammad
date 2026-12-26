@@ -112,4 +112,22 @@ describe('notesApi', () => {
     await expect(notesApi.importNotes(upload)).resolves.toBe(result);
     expect(mockedApi.upload).toHaveBeenCalledWith('/notes/import', upload);
   });
+
+  it('attachments are uploaded with their progress, and removed by id', async () => {
+    const note = buildNote();
+    const file = new File(['x'], 'a.txt');
+    const onProgress = jest.fn();
+    mockedApi.upload.mockResolvedValue({ note });
+    await expect(notesApi.addAttachment('a/b', file, onProgress)).resolves.toBe(note);
+    const [url, sent, config] = mockedApi.upload.mock.calls[0] ?? [];
+    expect([url, sent]).toEqual(['/notes/a%2Fb/attachments', file]);
+    const progress = { loaded: 1, bytes: 1, lengthComputable: true };
+    config?.onUploadProgress?.({ ...progress, progress: 0.4 });
+    config?.onUploadProgress?.(progress);
+    expect(onProgress.mock.calls).toEqual([[0.4], [0]]);
+
+    mockedApi.delete.mockResolvedValue({ note });
+    await expect(notesApi.removeAttachment('n1', 'f1')).resolves.toBe(note);
+    expect(mockedApi.delete).toHaveBeenCalledWith('/notes/n1/attachments/f1');
+  });
 });

@@ -31,7 +31,7 @@ function setup(): {
     | 'findOne'
     | 'create'
     | 'findOneAndUpdate'
-    | 'deleteOne'
+    | 'findOneAndDelete'
     | 'deleteMany'
     | 'aggregate'
     | 'bulkWrite'
@@ -47,7 +47,7 @@ function setup(): {
     findOne: sinon.stub(),
     create: sinon.stub(),
     findOneAndUpdate: sinon.stub(),
-    deleteOne: sinon.stub(),
+    findOneAndDelete: sinon.stub(),
     deleteMany: sinon.stub(),
     aggregate: sinon.stub(),
     bulkWrite: sinon.stub(),
@@ -454,50 +454,76 @@ describe('note repository', () => {
   it('deleteTrashedForUser() deletes by id AND owner, only from the trash', async () => {
     const { model, repo } = setup();
     const id = newId();
-    model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 1 }) });
-    expect(await repo.deleteTrashedForUser(id, userId)).to.equal(true);
-    expect(model.deleteOne.firstCall.args[0]).to.deep.equal({
+    const file = { publicId: 'inkwell/u/1', kind: 'image', url: 'https://cdn.test/1.png' };
+    model.findOneAndDelete.returns(fakeQuery({ attachments: [file] }));
+    expect(await repo.deleteTrashedForUser(id, userId)).to.deep.equal({
+      count: 1,
+      files: [{ publicId: 'inkwell/u/1', kind: 'image' }],
+    });
+    expect(model.findOneAndDelete.firstCall.args[0]).to.deep.equal({
       _id: id,
       user: userId,
       trashedAt: trusted({ $ne: null }),
     });
 
-    model.deleteOne.returns({ exec: sinon.stub().resolves({ deletedCount: 0 }) });
-    expect(await repo.deleteTrashedForUser(id, userId)).to.equal(false);
+    model.findOneAndDelete.returns(fakeQuery(null));
+    expect(await repo.deleteTrashedForUser(id, userId)).to.equal(null);
   });
 
-  it('deleteAllTrashedByUser() empties only that user’s trash', async () => {
-    const { model, repo } = setup();
-    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 2 }) });
-
-    expect(await repo.deleteAllTrashedByUser(userId)).to.equal(2);
-    expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
-      user: userId,
-      trashedAt: trusted({ $ne: null }),
-    });
-    expect(await repo.deleteAllTrashedByUser('nope')).to.equal(0);
-    expect(model.deleteMany).to.have.been.calledOnce;
-  });
-
-  it('deleteTrashedBefore() deletes every note trashed before the cutoff', async () => {
-    const { model, repo } = setup();
+  describe('deleting many notes', () => {
+    const none = { count: 0, files: [] };
     const cutoff = new Date('2027-01-01T03:00:00Z');
-    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 5 }) });
 
-    expect(await repo.deleteTrashedBefore(cutoff)).to.equal(5);
-    expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
-      trashedAt: trusted({ $lt: cutoff }),
+    function deleting(count: number): ReturnType<typeof setup> {
+      const parts = setup();
+      parts.model.find.returns(fakeQuery([]));
+      parts.model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: count }) });
+      return parts;
+    }
+
+    it('deleteAllTrashedByUser() empties only that user’s trash', async () => {
+      const { model, repo } = deleting(2);
+      expect(await repo.deleteAllTrashedByUser(userId)).to.deep.equal({ count: 2, files: [] });
+      expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
+        user: userId,
+        trashedAt: trusted({ $ne: null }),
+      });
+      expect(await repo.deleteAllTrashedByUser('nope')).to.deep.equal(none);
+      expect(model.deleteMany).to.have.been.calledOnce;
     });
-  });
 
-  it('deleteAllByUser() deletes only that user’s notes and returns the count', async () => {
-    const { model, repo } = setup();
-    model.deleteMany.returns({ exec: sinon.stub().resolves({ deletedCount: 4 }) });
+    it('deleteTrashedBefore() deletes every note trashed before the cutoff', async () => {
+      const { model, repo } = deleting(5);
+      expect(await repo.deleteTrashedBefore(cutoff)).to.deep.equal({ count: 5, files: [] });
+      expect(model.deleteMany.firstCall.args[0]).to.deep.equal({
+        trashedAt: trusted({ $lt: cutoff }),
+      });
+    });
 
-    expect(await repo.deleteAllByUser(userId)).to.equal(4);
-    expect(model.deleteMany).to.have.been.calledOnceWithExactly({ user: userId });
-    expect(await repo.deleteAllByUser('nope')).to.equal(0);
-    expect(model.deleteMany).to.have.been.calledOnce;
+    it('deleteAllByUser() deletes only that user’s notes', async () => {
+      const { model, repo } = deleting(4);
+      expect(await repo.deleteAllByUser(userId)).to.deep.equal({ count: 4, files: [] });
+      expect(model.deleteMany).to.have.been.calledOnceWithExactly({ user: userId });
+      expect(await repo.deleteAllByUser('nope')).to.deep.equal(none);
+      expect(model.deleteMany).to.have.been.calledOnce;
+    });
+
+    it('leaves out the files of a note that was restored meanwhile', async () => {
+      const { model, repo } = deleting(1);
+      const [gone, restored] = [new Types.ObjectId(), new Types.ObjectId()];
+      const file = (publicId: string): object => ({ publicId, kind: 'file' });
+      model.find.onFirstCall().returns(
+        fakeQuery([
+          { _id: gone, attachments: [file('a'), file('b')] },
+          { _id: restored, attachments: [file('c')] },
+        ]),
+      );
+      model.find.onSecondCall().returns(fakeQuery([{ _id: restored }]));
+      expect(await repo.deleteAllTrashedByUser(userId)).to.deep.equal({
+        count: 1,
+        files: [file('a'), file('b')],
+      });
+    });
   });
 
   it('getStatsForUser() matches the owner by ObjectId and defaults to zeros', async () => {
@@ -528,7 +554,8 @@ describe('note repository', () => {
     expect(await repo.updateForUser('nope', userId, { title: 'x' })).to.equal(null);
     expect(await repo.setStateForUser(newId(), 'nope', { isPinned: true })).to.equal(null);
     expect(await repo.restoreForUser('nope', userId)).to.equal(null);
-    expect(await repo.deleteTrashedForUser('nope', userId)).to.equal(false);
+    expect(await repo.deleteTrashedForUser('nope', userId)).to.equal(null);
+    expect(await repo.removeAttachmentForUser(newId(), userId, 'nope')).to.equal(null);
     for (const stub of Object.values(model)) expect(stub).to.not.have.been.called;
   });
 
