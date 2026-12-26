@@ -9,7 +9,7 @@ import { useNotes } from '../hooks/useNotes';
 import { useRealtimeEvent } from '../hooks/useRealtimeEvent';
 import { useToast } from '../hooks/useToast';
 import type { Note } from '../types/models';
-import { listPathOf } from '../utils/noteViews';
+import { pageUnderEditor } from '../utils/noteViews';
 
 /**
  * /notes/new, /notes/:id and /archive/notes/:id: the editor over its list. The URL survives a
@@ -21,7 +21,7 @@ export function NoteEditorRoute(): ReactElement | null {
   const navigate = useNavigate();
   // Closing keeps the dashboard's search and filters.
   const { pathname, search } = useLocation();
-  const listPath = listPathOf(pathname) ?? '/';
+  const listPath = pageUnderEditor(pathname);
   const toast = useToast();
   const { notes, status } = useNotes();
   const [fetched, setFetched] = useState<Note | null>(null);

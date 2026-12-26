@@ -1,7 +1,7 @@
 # Inkwell demo script (about 5 minutes)
 
 A click-through for showing the app to mentors. It covers the features built so far (steps 1
-to 25 and 27 of the [roadmap](ROADMAP.md)).
+to 25, 27 and 28 of the [roadmap](ROADMAP.md)).
 
 ## Before the demo (5 minutes beforehand)
 

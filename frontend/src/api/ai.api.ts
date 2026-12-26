@@ -19,10 +19,31 @@ export interface TagsInput {
   labelIds: Label['id'][];
 }
 
+export interface AssistantMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Something the assistant changed. */
+export interface AssistantAction {
+  tool: string;
+  noteId: string;
+  /** For the user: 'Archived "Trip"'. */
+  summary: string;
+}
+
+export interface AssistantAnswer {
+  reply: string;
+  actions: AssistantAction[];
+}
+
 /** Longer than the 15 seconds the server gives the AI. */
 const config = { timeout: 20_000 };
 
-/** Writing help. The content is the editor's HTML, saved or not; nothing is changed. */
+/** It may ask the AI five times for one answer. */
+const assistantConfig = { timeout: 90_000 };
+
+/** Writing help takes the editor's HTML, saved or not, and changes nothing; the assistant may. */
 export const aiApi = {
   title: async (content: string): Promise<string> =>
     (await api.ask<{ title: string }>('/ai/title', { content }, config)).title,
@@ -32,4 +53,8 @@ export const aiApi = {
 
   tags: async (input: TagsInput): Promise<LabelSuggestion[]> =>
     (await api.ask<{ labels: LabelSuggestion[] }>('/ai/tags', input, config)).labels,
+
+  /** Answers the last of these messages. The server doesn't keep the conversation. */
+  assistant: (messages: AssistantMessage[], timeZone: string): Promise<AssistantAnswer> =>
+    api.post<AssistantAnswer>('/ai/assistant', { messages, timeZone }, assistantConfig),
 };

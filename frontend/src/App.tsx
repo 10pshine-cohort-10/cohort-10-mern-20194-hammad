@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import { AppLayout } from './components/layout/AppLayout';
+import { AssistantPage } from './pages/AssistantPage';
 import { AuthPage } from './pages/AuthPage';
 import { ArchivePage } from './pages/ArchivePage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -36,6 +37,9 @@ export function App(): ReactElement {
             <Route path="notes/:id" element={editor} />
           </Route>
           <Route path="/reminders" element={<RemindersPage />}>
+            <Route path="notes/:id" element={editor} />
+          </Route>
+          <Route path="/assistant" element={<AssistantPage />}>
             <Route path="notes/:id" element={editor} />
           </Route>
           <Route path="/archive" element={<ArchivePage />}>

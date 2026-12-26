@@ -26,6 +26,14 @@ export function listPathOf(pathname: string): string | null {
   return Object.values(VIEW_PATHS).includes(base) || LABEL_PAGE.test(base) ? base : null;
 }
 
+export const ASSISTANT_PATH = '/assistant';
+
+/** Where closing the editor leads: the page it is open over. */
+export function pageUnderEditor(pathname: string): string {
+  if (pathname.startsWith(`${ASSISTANT_PATH}/`)) return ASSISTANT_PATH;
+  return listPathOf(pathname) ?? '/';
+}
+
 /** The label whose page this is (also while one of its notes is open), if any. */
 export function labelOfPath(pathname: string): string | undefined {
   const match = LABEL_PAGE.exec(listPathOf(pathname) ?? '');

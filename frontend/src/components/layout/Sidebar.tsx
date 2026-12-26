@@ -8,10 +8,11 @@ import styles from './Sidebar.module.css';
 
 type SidebarLink = { to: string; label: string; icon: IconName };
 
-/** Notes and Reminders first, then the user's labels and "Edit labels", then Archive and Trash. */
+/** Notes, Reminders and the assistant first, then the user's labels and "Edit labels", then Archive and Trash. */
 const TOP: SidebarLink[] = [
   { to: '/', label: 'Notes', icon: 'notes' },
   { to: '/reminders', label: 'Reminders', icon: 'bell' },
+  { to: '/assistant', label: 'Assistant', icon: 'sparkles' },
 ];
 const PLACES: SidebarLink[] = [
   { to: '/archive', label: 'Archive', icon: 'archive' },
