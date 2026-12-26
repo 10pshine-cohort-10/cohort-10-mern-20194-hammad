@@ -1,0 +1,155 @@
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 6rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 0;
+  border-radius: var(--radius-sm);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--color-surface-2);
+}
+
+.handle,
+.handleSpace {
+  flex: none;
+  width: 1.5rem;
+  height: 1.75rem;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+
+.row:hover .handle,
+.row:focus-within .handle,
+.handle:focus-visible {
+  opacity: 1;
+}
+
+.checkbox {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.text:focus {
+  outline: none;
+  border-bottom-color: var(--color-accent);
+}
+
+.text::placeholder {
+  color: var(--color-text-muted);
+}
+
+.done .text {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0;
+}
+
+.remove:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.row:hover .remove,
+.row:focus-within .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+
+.newItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-left: calc(1.5rem + var(--space-2));
+  color: var(--color-text-muted);
+}
+
+.limit {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.completed {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.completedToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.completedToggle:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+/* Touch screens have no hover: keep the buttons visible. */
+@media (hover: none) {
+  .handle,
+  .remove {
+    opacity: 1;
+  }
+}

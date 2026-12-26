@@ -1,0 +1,149 @@
+/* Reset and base styles. Tokens live in variables.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--leading-tight);
+  overflow-wrap: break-word;
+}
+
+p {
+  overflow-wrap: break-word;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* A visible focus ring for keyboard users only. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}
+
+/* Hidden visually but still read by screen readers. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* A coloured note (card or editor): data-note-color="red" etc. "default" keeps the surface. */
+[data-note-color='red'] {
+  --note-bg: var(--note-red);
+}
+[data-note-color='orange'] {
+  --note-bg: var(--note-orange);
+}
+[data-note-color='yellow'] {
+  --note-bg: var(--note-yellow);
+}
+[data-note-color='green'] {
+  --note-bg: var(--note-green);
+}
+[data-note-color='teal'] {
+  --note-bg: var(--note-teal);
+}
+[data-note-color='blue'] {
+  --note-bg: var(--note-blue);
+}
+[data-note-color='purple'] {
+  --note-bg: var(--note-purple);
+}
+[data-note-color='pink'] {
+  --note-bg: var(--note-pink);
+}
+[data-note-color='brown'] {
+  --note-bg: var(--note-brown);
+}
+[data-note-color='gray'] {
+  --note-bg: var(--note-gray);
+}
+
+[data-note-color]:not([data-note-color='default']) {
+  --color-text-muted: var(--note-text-muted);
+  --color-accent: var(--note-accent);
+  --color-accent-hover: var(--note-accent-hover);
+  --color-danger: var(--note-danger);
+  border-color: transparent;
+  background-color: var(--note-bg);
+}

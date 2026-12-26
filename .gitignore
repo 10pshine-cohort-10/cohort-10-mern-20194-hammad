@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Environment files (keep the examples)
+.env
+.env.*
+!.env.example
+
+# Build and test output
+dist/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# SonarQube scanner
+.scannerwork/
+
+# Generated PR body (see docs/ROADMAP.md section 9)
+.github/pr-body.md
+
+# Claude Code local settings (your PC only)
+.claude/settings.local.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
