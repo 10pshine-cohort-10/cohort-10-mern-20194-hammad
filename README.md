@@ -25,6 +25,9 @@ The full build plan is in [docs/ROADMAP.md](docs/ROADMAP.md), the data model in
 - **Rich-text editor (TipTap):** bold, italic, underline, strike, inline code, headings, bullet
   and numbered lists, quotes, code blocks and links. `Ctrl+S` saves, `Ctrl+K` adds a link, and
   closing with unsaved changes asks first.
+- **AI writing help:** the **AI** button in the editor suggests a title, corrects spelling and
+  grammar (with a preview to accept or discard), and suggests labels. Nothing changes until you
+  accept it. It needs a Groq API key; see [AI](#ai).
 - **Safe HTML:** note HTML is sanitized on the server before it is saved (sanitize-html) and
   again in the browser before it is shown (DOMPurify).
 - **Dashboard:** a responsive grid of note cards (pinned first, then in your own order, with new
@@ -274,6 +277,9 @@ repositories`. Every success response is `{ success: true, data }`.
 | DELETE | `/api/users/me`                    | Yes  | Delete your account and notes (`password`)                                  |
 | GET    | `/api/users/me/stats`              | Yes  | Counts: total, pinned, archived, trashed, labels, reminders, checklists     |
 | PATCH  | `/api/users/me/password`           | Yes  | Change your password (`currentPassword`, `newPassword`)                     |
+| POST   | `/api/ai/title`                    | Yes  | Suggest a title for `content`                                               |
+| POST   | `/api/ai/grammar`                  | Yes  | Correct `content` (up to 8000 characters); answers `content`, `changed`     |
+| POST   | `/api/ai/tags`                     | Yes  | Suggest up to 3 `labels` from `title`, `content` and the note's `labelIds`  |
 
 `GET /api/notes` takes these query parameters, all optional. An invalid value answers 400:
 
@@ -331,6 +337,21 @@ To see the emails in development, run `docker compose up -d mailpit`, set `SMTP_
 and `SMTP_PORT=1025` in `backend/.env`, restart the backend and open <http://localhost:8025>.
 Nothing reaches a real inbox. Without `SMTP_HOST` no email is sent (the log says
 `email.skipped`) and everything else works.
+
+### AI
+
+The AI features use [Groq](https://groq.com). Create a free key at
+<https://console.groq.com/keys>, set `GROQ_API_KEY` in `backend/.env` and restart the backend.
+`GROQ_MODEL` picks another model (default `openai/gpt-oss-120b`); it must support strict JSON
+schemas. Without a key everything else works, and these requests answer 503 `AI_UNAVAILABLE`.
+
+Using one of them sends that note's text to Groq; suggesting labels also sends the note's title and
+your label names. Nothing is sent otherwise, and logs contain only who used what and how long it
+took. The answers are suggestions: these endpoints save nothing, and corrected HTML is sanitized
+like any other. A label in the answer without an `id` is new and isn't created until you add it.
+
+Errors: 400 `NOTE_EMPTY`, 429 `AI_BUSY` when Groq's limits are reached (the free plan allows few
+requests a minute), and 502 `AI_FAILED` if Groq fails, takes over 15 seconds or answers nonsense.
 
 ### Realtime events
 

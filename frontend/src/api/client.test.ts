@@ -5,7 +5,7 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import { api, ApiRequestError, normalizeError, setUnauthorizedHandler } from './client';
+import { api, ApiRequestError, normalizeError, setUnauthorizedHandler, writes } from './client';
 
 /** An axios adapter that answers like the server would, without any network. */
 function respond(status: number, data: unknown): AxiosAdapter {
@@ -44,6 +44,25 @@ describe('api client', () => {
       adapter: respond(200, { success: true, data: { id: 'u1' } }),
     });
     expect(user).toEqual({ id: 'u1' });
+  });
+
+  it('ask sends a POST that does not count as a change', async () => {
+    const before = writes.count();
+    let busy = true;
+    const adapter: AxiosAdapter = (config) => {
+      busy = writes.busy();
+      expect(config.method).toBe('post');
+      return respond(200, { success: true, data: { title: 'Hi' } })(config);
+    };
+    await expect(api.ask('/ai/title', { content: 'x' }, { adapter })).resolves.toEqual({
+      title: 'Hi',
+    });
+    expect(busy).toBe(false);
+    expect(writes.count()).toBe(before);
+
+    await api.post('/x', {}, { adapter });
+    expect(busy).toBe(true);
+    expect(writes.count()).toBe(before + 1);
   });
 
   it('download gives the text as sent, even JSON, and the name', async () => {
