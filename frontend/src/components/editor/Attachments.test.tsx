@@ -121,7 +121,16 @@ describe('Attachments in the editor', () => {
   });
 
   it('downloads a file, and says when that fails', async () => {
-    const user = await openEditor(buildNote({ attachments: [ticket] }));
+    const picture = {
+      ...photo,
+      url: 'https://res.cloudinary.com/c/image/upload/v1/beach.png',
+    };
+    const user = await openEditor(buildNote({ attachments: [picture, ticket] }));
+    await user.click(screen.getByRole('button', { name: 'Download beach.png' }));
+    expect(downloadFrom).toHaveBeenCalledWith(
+      'https://res.cloudinary.com/c/image/upload/fl_original/v1/beach.png',
+      'beach.png',
+    );
     const button = screen.getByRole('button', { name: 'Download ticket.pdf' });
     await user.click(button);
     expect(downloadFrom).toHaveBeenCalledWith(ticket.url, 'ticket.pdf');

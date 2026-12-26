@@ -1,4 +1,4 @@
-import { fileProblem, formatBytes, sizedImage } from './attachments';
+import { fileProblem, formatBytes, originalFile, sizedImage } from './attachments';
 
 const file = (name: string, size = 1): File => {
   const made = new File(['x'], name);
@@ -26,6 +26,14 @@ describe('fileProblem', () => {
 
 it('formatBytes picks a unit', () => {
   expect([12, 2048, 1.5 * MB].map(formatBytes)).toEqual(['12 B', '2 KB', '1.5 MB']);
+});
+
+it('originalFile asks Cloudinary for a picture as it was uploaded', () => {
+  expect(originalFile('https://res.cloudinary.com/c/image/upload/v1/inkwell/a.png')).toBe(
+    'https://res.cloudinary.com/c/image/upload/fl_original/v1/inkwell/a.png',
+  );
+  const raw = 'https://res.cloudinary.com/c/raw/upload/v1/inkwell/a.pdf';
+  expect(originalFile(raw)).toBe(raw);
 });
 
 it('sizedImage asks Cloudinary, and nobody else, for a smaller picture', () => {

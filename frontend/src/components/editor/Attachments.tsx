@@ -2,7 +2,7 @@ import { useRef, useState, type ReactElement } from 'react';
 import { errorMessage } from '../../context/noteMoves';
 import { useToast } from '../../hooks/useToast';
 import type { Attachment } from '../../types/models';
-import { formatBytes, sizedImage } from '../../utils/attachments';
+import { formatBytes, originalFile, sizedImage } from '../../utils/attachments';
 import { downloadFrom } from '../../utils/download';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { Icon } from '../common/Icon';
@@ -43,7 +43,7 @@ export function Attachments({
 
   const download = async ({ url, originalName }: Attachment): Promise<void> => {
     try {
-      await downloadFrom(url, originalName);
+      await downloadFrom(originalFile(url), originalName);
     } catch (err) {
       toast.error(`Could not download “${originalName}”. ${errorMessage(err)}`);
     }

@@ -37,10 +37,14 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / MB).toFixed(1)} MB`;
 }
 
+const CLOUDINARY_IMAGE = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/;
+
 /** A smaller version of a Cloudinary picture, in the best format for the browser. */
 export function sizedImage(url: string, width: number): string {
-  return url.replace(
-    /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/,
-    `$1c_limit,w_${width},q_auto,f_auto/`,
-  );
+  return url.replace(CLOUDINARY_IMAGE, `$1c_limit,w_${width},q_auto,f_auto/`);
+}
+
+/** The file as it was uploaded: Cloudinary may otherwise compress a picture or change its type. */
+export function originalFile(url: string): string {
+  return url.replace(CLOUDINARY_IMAGE, '$1fl_original/');
 }
