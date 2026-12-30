@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+.scannerwork
+package-lock.json
+# Owned by the original repo; never reformat
+.coderabbit.yaml

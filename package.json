@@ -1,0 +1,34 @@
+{
+  "name": "inkwell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Inkwell: a full-stack notes app (MongoDB, Express, React, Node, TypeScript)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev -w backend --if-present\" \"npm run dev -w frontend --if-present\"",
+    "dev:backend": "npm run dev -w backend --if-present",
+    "dev:frontend": "npm run dev -w frontend --if-present",
+    "build": "npm run build -w backend --if-present && npm run build -w frontend --if-present",
+    "typecheck": "npm run typecheck -w backend --if-present && npm run typecheck -w frontend --if-present",
+    "lint": "npm run lint -w backend --if-present && npm run lint -w frontend --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test -w backend --if-present && npm run test -w frontend --if-present",
+    "test:coverage": "npm run test:coverage -w backend --if-present && npm run test:coverage -w frontend --if-present",
+    "seed": "npm run seed -w backend --if-present",
+    "sonar:up": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\"",
+    "sonar:scan": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\"",
+    "sonar:down": "node -e \"console.error('Sonar setup is not available yet (step 13).');process.exit(1)\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9"
+  }
+}

@@ -1,0 +1,7 @@
+# Keep LF line endings in the repo on every OS (Prettier expects LF)
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.ps1 text eol=crlf
