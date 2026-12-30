@@ -955,8 +955,13 @@ Show me curl examples for each endpoint.
 ```text
 Branch chore/frontend-foundation. Follow CLAUDE.md.
 1. Set up Vite + React with the react-ts template (TypeScript) in frontend without deleting existing folders or the
-   Jest config from step 4. Install react-router-dom, axios.
-2. src/config.ts: API_URL (VITE_API_URL, default /api), SOCKET_URL.
+   Jest config from step 4 (jest.config.cjs, jest.resolver.cjs, babel.config.cjs, jest.setup.ts,
+   __mocks__). Merge the template's tsconfig settings into the existing frontend/tsconfig.json
+   (keep "types": jest + @testing-library/jest-dom; add vite/client). React 19 is already
+   installed. Install react-router-dom, axios.
+2. src/config.ts: API_URL (VITE_API_URL, default /api), SOCKET_URL. Keep
+   __mocks__/config.ts exporting the same names; add src/config.test.ts proving Jest loads
+   the stand-in (jest.resolver.cjs).
 3. types/models.ts: ApiError and the shared shapes (User now, Note later).
    api/client.ts: typed axios helpers (get<T>, post<T>...), withCredentials, 10s timeout, interceptor that unwraps
    { success, data } and normalizes errors to { code, message, details };
@@ -1418,7 +1423,9 @@ Branch feat/security-hardening. Follow CLAUDE.md.
 2. rateLimiter.ts: auth (10 / 15 min per IP on login, register, forgot, reset), ai
    (20 / min per user), api (300 / 15 min). 429 via TooManyRequestsError, log
    rate_limit.hit, off in tests unless a test enables it.
-3. CORS allowlist from CLIENT_URL (comma-separated), credentials.
+3. CORS allowlist from a new CORS_ORIGINS env var (comma-separated origins, each validated
+   like CLIENT_URL; defaults to CLIENT_URL), credentials. CLIENT_URL stays ONE public
+   frontend origin, because email links (steps 24, 25) are built from it.
 4. npm audit: fix high/critical. Test that logger redaction hides passwords/tokens/cookies.
 5. Tests.
 ```

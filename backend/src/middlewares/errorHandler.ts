@@ -109,6 +109,20 @@ export function normalizeError(err: unknown): NormalizedError {
     };
   }
 
+  // e.g. "Content-Type: application/json; charset=iso-8859-1" or "Content-Encoding: br".
+  if (
+    isBodyParserError(err) &&
+    (err.type === 'charset.unsupported' || err.type === 'encoding.unsupported')
+  ) {
+    return {
+      statusCode: 415,
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+      message: 'Request body must be UTF-8 JSON (gzip, deflate or no compression)',
+      details: [],
+      expose: true,
+    };
+  }
+
   return {
     statusCode: 500,
     code: 'INTERNAL_ERROR',
