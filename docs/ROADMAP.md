@@ -82,20 +82,14 @@ In your repo folder, create `.claude/settings.local.json` (this file stays on yo
       "PowerShell(winget *)"
     ],
     "deny": [
-      "Bash(git push --force*)",
-      "Bash(git push *--force*)",
-      "Bash(git push -f*)",
-      "Bash(git push * -f*)",
-      "Bash(git push *+*)",
-      "Bash(git reset --hard*)",
-      "Bash(git reset *--hard*)",
-      "PowerShell(git push --force*)",
-      "PowerShell(git push *--force*)",
-      "PowerShell(git push -f*)",
-      "PowerShell(git push * -f*)",
-      "PowerShell(git push *+*)",
-      "PowerShell(git reset --hard*)",
-      "PowerShell(git reset *--hard*)",
+      "Bash(git *--force*)",
+      "Bash(git * -f*)",
+      "Bash(git *--hard*)",
+      "Bash(git *push*+*)",
+      "PowerShell(git *--force*)",
+      "PowerShell(git * -f*)",
+      "PowerShell(git *--hard*)",
+      "PowerShell(git *push*+*)",
       "Read(./.env)",
       "Read(./backend/.env)"
     ]
@@ -107,7 +101,7 @@ What this does:
 
 - `acceptEdits` lets Claude Code create and edit files in the repo without asking each time.
 - The `allow` list lets it run npm, git, gh, docker, node and winget commands without asking.
-- The `deny` list blocks force-pushes (`--force`, `-f` or a `+branch` refspec anywhere in the command) and hard resets, the git commands that can lose your work. Pattern rules are a safety net, not a guarantee: still review any push or reset Claude Code proposes.
+- The `deny` list blocks any git command containing `--force`, `-f` or `--hard`, and any push with a `+branch` refspec, wherever they appear (so `git -C . reset --hard` is caught too). That covers force-pushes, hard resets, `git clean -f` and `git checkout -f`, the git commands that can lose your work. Pattern rules are a safety net, not a guarantee: still review any push, reset or clean Claude Code proposes.
 - The `Read` rules stop Claude Code's file-reading tool from opening `.env`, but they are **not** a secret boundary: allowed commands such as `node` or `npm` can still read the file. Never paste secrets into the chat, and keep production secrets out of this machine's `.env`. What keeps `.env` files **out of git** is `.gitignore`, which step 1 sets up. Check `git status` never lists a `.env` file before you commit.
 
 Rule syntax is from the [Claude Code permissions docs](https://code.claude.com/docs/en/permissions). Restart the Claude Code session after saving. Claude Code also has a "bypass permissions" mode with zero prompts, but the docs recommend it only inside containers or VMs, so I don't recommend it on your own laptop.
@@ -230,7 +224,7 @@ I read [github.com/ajawad06/jotter](https://github.com/ajawad06/jotter). It's a 
 | Monorepo       | npm workspaces (`backend`, `frontend`)                                                                                                                                              |
 | Language       | **TypeScript 5** (strict mode), `typescript-eslint`                                                                                                                                 |
 | Backend        | Node.js 24 LTS, **Express 4** (`express@4` + `@types/express@4`), `tsx` for dev, `tsc` build to `dist/` (CommonJS output)                                                           |
-| Database       | MongoDB (Atlas M0 or Docker `mongo:7`), **Mongoose 8**                                                                                                                              |
+| Database       | MongoDB (Atlas M0 or Docker `mongo:7`), **Mongoose 9** (9.13.4+; every 8.x bundles a MongoDB driver with critical advisories)                                                       |
 | Validation     | `zod` (schemas also give the TypeScript types via `z.infer`)                                                                                                                        |
 | Auth           | `bcryptjs`, `jsonwebtoken`, httpOnly cookie, `cookie-parser`                                                                                                                        |
 | Logging        | `pino`, `pino-http`, `pino-pretty` (dev only)                                                                                                                                       |
@@ -541,26 +535,26 @@ Why embed vs reference: checklist items and attachments are always read with the
 
 Everything is under `/api`. All `/notes`, `/labels`, `/users`, `/ai` routes need auth.
 
-| Method           | Path                                                                                                   | Step     |
-| ---------------- | ------------------------------------------------------------------------------------------------------ | -------- |
-| GET              | `/health`                                                                                              | 2        |
-| POST             | `/auth/register`, `/auth/login`, `/auth/logout` · GET `/auth/me`                                       | 5        |
-| GET/POST         | `/notes` (GET: `view=active                                                                            | archived | trash                                       | reminders`, `q`, `label`, `color`, `type`, `sort`, `page`, `limit`) | 8, 14, 15 |
-| GET/PATCH/DELETE | `/notes/:id`                                                                                           | 8, 15    |
-| GET/PATCH/DELETE | `/users/me` · GET `/users/me/stats` · PATCH `/users/me/password`                                       | 12       |
-| PATCH            | `/notes/:id/pin`, `/archive`, `/unarchive`, `/restore` · DELETE `/notes/:id/permanent`, `/notes/trash` | 15       |
-| POST             | `/notes/:id/copy` · PATCH `/notes/reorder`                                                             | 17       |
-| CRUD             | `/labels`, `/labels/:id` · PUT `/notes/:id/labels`                                                     | 18       |
-| PATCH            | `/notes/:id/checklist/:itemId`                                                                         | 19       |
-| PUT/DELETE       | `/notes/:id/reminder`                                                                                  | 20       |
-| PATCH            | `/users/me/preferences`                                                                                | 21       |
-| GET              | `/notes/:id/export?format=txt                                                                          | md       | json`, `/notes/export`· POST`/notes/import` | 22                                                                  |
-| GET              | `/auth/verify-email?token=` · POST `/auth/resend-verification`                                         | 24       |
-| POST             | `/auth/forgot-password`, `/auth/reset-password`                                                        | 25       |
-| POST/DELETE      | `/notes/:id/attachments`, `/notes/:id/attachments/:attId` · POST `/users/me/avatar`                    | 26       |
-| POST             | `/ai/title`, `/ai/grammar`, `/ai/tags`                                                                 | 27       |
-| POST             | `/ai/assistant`                                                                                        | 28       |
-| GET              | `/docs`, `/docs.json`                                                                                  | 30       |
+| Method           | Path                                                                                                              | Step      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
+| GET              | `/health`                                                                                                         | 2         |
+| POST             | `/auth/register`, `/auth/login`, `/auth/logout` · GET `/auth/me`                                                  | 5         |
+| GET/POST         | `/notes` (GET: `view=active\|archived\|trash\|reminders`, `q`, `label`, `color`, `type`, `sort`, `page`, `limit`) | 8, 14, 15 |
+| GET/PATCH/DELETE | `/notes/:id`                                                                                                      | 8, 15     |
+| GET/PATCH/DELETE | `/users/me` · GET `/users/me/stats` · PATCH `/users/me/password`                                                  | 12        |
+| PATCH            | `/notes/:id/pin`, `/archive`, `/unarchive`, `/restore` · DELETE `/notes/:id/permanent`, `/notes/trash`            | 15        |
+| POST             | `/notes/:id/copy` · PATCH `/notes/reorder`                                                                        | 17        |
+| CRUD             | `/labels`, `/labels/:id` · PUT `/notes/:id/labels`                                                                | 18        |
+| PATCH            | `/notes/:id/checklist/:itemId`                                                                                    | 19        |
+| PUT/DELETE       | `/notes/:id/reminder`                                                                                             | 20        |
+| PATCH            | `/users/me/preferences`                                                                                           | 21        |
+| GET              | `/notes/:id/export?format=txt\|md\|json`, `/notes/export` · POST `/notes/import`                                  | 22        |
+| GET              | `/auth/verify-email?token=` · POST `/auth/resend-verification`                                                    | 24        |
+| POST             | `/auth/forgot-password`, `/auth/reset-password`                                                                   | 25        |
+| POST/DELETE      | `/notes/:id/attachments`, `/notes/:id/attachments/:attId` · POST `/users/me/avatar`                               | 26        |
+| POST             | `/ai/title`, `/ai/grammar`, `/ai/tags`                                                                            | 27        |
+| POST             | `/ai/assistant`                                                                                                   | 28        |
+| GET              | `/docs`, `/docs.json`                                                                                             | 30        |
 
 Response shapes (from step 3 on):
 
@@ -822,7 +816,7 @@ Directory structure: use ROADMAP.md section 5 exactly.
 
 ```text
 Branch chore/backend-foundation. Follow CLAUDE.md.
-1. Install: express@4, mongoose@8, dotenv, zod, pino, pino-http, cors, cookie-parser;
+1. Install: express@4, mongoose@^9.13.4, dotenv, zod, pino, pino-http, cors, cookie-parser;
    dev: tsx, pino-pretty, @types/express@4, @types/cors, @types/cookie-parser,
    @types/node. tsconfig.build.json extends tsconfig.json with rootDir src, include src
    only, so the build output is dist/server.js (not dist/src/server.js).

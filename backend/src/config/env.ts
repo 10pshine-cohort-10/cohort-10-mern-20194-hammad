@@ -1,0 +1,35 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config({ quiet: true });
+
+const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  CLIENT_URL: z.url().default('http://localhost:5173'),
+  MONGODB_URI: z
+    .string({ error: 'MONGODB_URI is required (see backend/.env.example)' })
+    .regex(/^mongodb(\+srv)?:\/\//, 'MONGODB_URI must start with mongodb:// or mongodb+srv://'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Validates environment variables and returns a frozen config object.
+ * Throws one error listing every problem, so the server refuses to start with bad config.
+ */
+export function parseEnv(source: NodeJS.ProcessEnv): Readonly<Env> {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${problems}`);
+  }
+  return Object.freeze(result.data);
+}
+
+export const env = parseEnv(process.env);

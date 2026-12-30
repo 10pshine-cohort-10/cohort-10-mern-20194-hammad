@@ -27,7 +27,7 @@ Standing rules for every step of the Inkwell Notes App. The full plan is in
 
 ## Stack
 
-- Backend: Express 4 (`express@4`, never upgrade to 5) + Mongoose 8, run with `tsx` in dev and
+- Backend: Express 4 (`express@4`, never upgrade to 5) + Mongoose 9 (9.13.4+, for driver security fixes), run with `tsx` in dev and
   built with `tsc` to `dist/` (CommonJS output).
 - Frontend: React + Vite (react-ts), React Router, Context API, axios.
 - Tests: Mocha/Chai/Sinon on the backend (`mongodb-memory-server` for integration tests),
